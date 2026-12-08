@@ -594,21 +594,21 @@ const DEFAULT_TEAM_DATA = {
         }
     ],
     "impactContent": {
-        "heroTag": "🇮🇳 Pan-India Movement • 5,000+ Voices",
+        "heroTag": "PAN-INDIA YOUTH & INDUSTRY ECOSYSTEM • 6,000+ MEMBERS",
         "heroTitle": "WHERE NERVOUS TALKERS BECOME NATIONAL LEADERS.",
-        "heroLead": "InteractUp was born with a singular mission: to eradicate stage anxiety, dismantle transactional networking, and build a peer-led sanctuary where college students, young MBAs, and aspiring professionals discover the power of their voice.",
+        "heroLead": "InteractUp was founded on a clear institutional mission: eliminate stage anxiety, replace transactional networking with high-trust capability building, and empower students across every academic stream, working professionals, and builders across India.",
         "metrics": [
-            { "id": "m1", "num": "5,000+", "label": "Active Student Members", "sub": "Across 45+ premier institutions" },
-            { "id": "m2", "num": "120+", "label": "National Showcases", "sub": "Impromptu & parliamentary formats" },
-            { "id": "m3", "num": "45+", "label": "Campus Chapters", "sub": "Tier-1 B-schools to regional universities" },
-            { "id": "m4", "num": "15,000+", "label": "Peer Connections", "sub": "Zero business-card transactional bias" },
-            { "id": "m5", "num": "98%", "label": "Anxiety Reduction", "sub": "Reported within first 3 speaking cohorts" }
+            { "id": "m1", "num": "6,000+", "label": "Community Members", "sub": "Pan-India across 45+ institutions & cities" },
+            { "id": "m2", "num": "120+", "label": "National Showcases", "sub": "Impromptu & parliamentary debate formats" },
+            { "id": "m3", "num": "45+", "label": "Campus Chapters", "sub": "Universities & colleges across all disciplines" },
+            { "id": "m4", "num": "15,000+", "label": "Verified Connections", "sub": "Zero business-card transactional bias" },
+            { "id": "m5", "num": "98%", "label": "Confidence Gain", "sub": "Reported within first 3 speaking cohorts" }
         ],
         "pillars": [
-            { "id": "p1", "icon": "🎙️", "title": "Fearless Impromptu Expression", "desc": "We throw away rehearsed scripts. Members practice spontaneous 2-minute table topics with instant, loving feedback, making fear on stage vanish forever." },
-            { "id": "p2", "icon": "🤝", "title": "Non-Transactional Fellowship", "desc": "No corporate pretenses or resume bragging. First-year undergrads connect as genuine peers with top-tier MBA scholars and startup builders." },
-            { "id": "p3", "icon": "💼", "title": "Placement & Corporate Edge", "desc": "Members master spontaneous case studies, unstructured group discussions, and high-pressure interview storytelling that wins dream placements." },
-            { "id": "p4", "icon": "🤍", "title": "Mental Wellness & Sanctuary", "desc": "Academic burnout and social isolation are real. Our weekly curated wellness mixers offer an empathetic space to de-stress and be heard." }
+            { "id": "p1", "icon": "01", "title": "Fearless Impromptu Expression", "desc": "We replace rehearsed scripts with structured 2-minute spontaneous table topics and constructive adjudication so stage anxiety disappears permanently." },
+            { "id": "p2", "icon": "02", "title": "Non-Transactional Fellowship", "desc": "Zero corporate pretense or ego. Students across Engineering, Medical, Law, Management, Commerce, and Arts connect alongside working professionals as genuine peers." },
+            { "id": "p3", "icon": "03", "title": "Placement & Career Edge", "desc": "Members master spontaneous case studies, unstructured group discussions, live industry projects, and high-pressure interview storytelling." },
+            { "id": "p4", "icon": "04", "title": "Connect Circles & Wellbeing", "desc": "Academic burnout and career isolation are real. Our curated weekly Connect Circles offer an empathetic, grounded community to grow together." }
         ],
         "hallOfFame": [
             { "id": "h1", "tag": "Flagship Event", "title": "National Inter-College Impromptu Debate Championship", "desc": "Over 1,200 delegates from across 35 campuses competed in spontaneous clash rounds, adjudicated by seasoned debate masters and corporate alumni." },
@@ -616,12 +616,12 @@ const DEFAULT_TEAM_DATA = {
             { "id": "h3", "tag": "Executive Mentorship", "title": "Corporate Leaders Fireside & Casing Conclave", "desc": "Partnered with industry directors and McKinsey/BCG alumni to deliver practical casing masterclasses and boardroom communication simulations." }
         ],
         "testimonials": [
-            { "id": "t1", "emoji": "🎓", "quote": "In my first week at B-school, I shook every time a professor called my name. Four weeks at InteractUp completely rewired my confidence. I ended up placing in top-bracket consulting.", "name": "Arjun S.", "role": "MBA Student, Class of 2026" },
-            { "id": "t2", "emoji": "✨", "quote": "Most college clubs are about ego and hierarchy. InteractUp is the complete opposite. It is an authentic safe space where people genuinely cheer for your growth.", "name": "Rhea K.", "role": "Undergraduate Leader, Delhi Chapter" },
-            { "id": "t3", "emoji": "🤍", "quote": "The Connect Circles saved my mental health during placement season. Having a group of 5,000 supportive peers behind you makes you unstoppable.", "name": "Tanvi M.", "role": "Core Committee Member" }
+            { "id": "t1", "emoji": "AS", "quote": "In my first semester at university, I shook every time a professor called my name. Four weeks at InteractUp completely rewired my confidence. I ended up placing in a top-bracket role.", "name": "Arjun S.", "role": "Postgraduate Fellow, Class of 2026" },
+            { "id": "t2", "emoji": "RK", "quote": "Most college clubs are about ego and hierarchy. InteractUp is the complete opposite. It is an authentic safe space where people genuinely cheer for your growth.", "name": "Rhea K.", "role": "Undergraduate Leader, Delhi Chapter" },
+            { "id": "t3", "emoji": "TM", "quote": "The Connect Circles saved my mental health during placement season. Having a group of 6,000+ supportive peers behind you makes you unstoppable.", "name": "Tanvi M.", "role": "Core Committee Member" }
         ],
         "ctaHeading": "Ready to Experience the Movement?",
-        "ctaBody": "Join 5,000+ ambitious students across India. Participate in our next impromptu speaking challenge or bring an InteractUp chapter to your college.",
+        "ctaBody": "Join 6,000+ ambitious students across every stream and working professionals across India. Participate in our next speaking showcase or bring an InteractUp chapter to your college.",
         "ctaWhatsappUrl": "https://chat.whatsapp.com/HrgxdxPQEn9DAlp4PFH6d0",
         "ctaPartnerUrl": "https://forms.gle/EJ5njy2RpcLyCZdo7"
     },
@@ -974,11 +974,11 @@ function renderLiveEventsCarousel() {
     const impactSlide = {
         id: "event-impact-branding",
         title: "National Impact & Achievements Showcase",
-        badge: "🌟 Brand Impact & Footprint",
-        desc: "5,000+ Students Empowered across 45+ Premier Colleges • 120+ Public Speaking & Debate Showcases. Discover how InteractUp creates real student goodwill & leadership across India.",
+        badge: "Brand Impact & Footprint",
+        desc: "6,000+ Community Members across 45+ Premier Campuses • 120+ Public Speaking & Debate Showcases. Discover how InteractUp builds real leadership, live projects & national impact across India.",
         link: "#impact-showcase",
         template: "impact",
-        icon: "🌟",
+        icon: "01",
         isImpact: true
     };
     
@@ -1019,10 +1019,10 @@ function renderLiveEventsCarousel() {
                 <div class="event-card-header">
                     <span class="event-card-badge ${badgeClass}">${safeBadge}</span>
                 </div>
-                <h4 style="color: #f59e0b;">${safeTitle}</h4>
+                <h4>${safeTitle}</h4>
                 <p>${safeDesc}</p>
-                <button type="button" class="btn btn-primary btn-open-impact-showcase" style="background: linear-gradient(135deg, #f59e0b, #ef4444); border: none; font-weight: 800; width: 100%;">
-                    ✨ Explore Impact & Achievements ➜
+                <button type="button" class="btn btn-primary btn-open-impact-showcase" style="width: 100%; font-weight: 700;">
+                    Explore Impact Report &rarr;
                 </button>
             `;
         } else {
@@ -3224,6 +3224,272 @@ function setupModalsController() {
         });
     }
 
+    // Home Page: Audience Quick-Jump, Live Projects Sub-Boxes, Initiatives Filter, & Partner Modal
+    document.querySelectorAll(".audience-pill[data-scroll-target]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const targetId = btn.getAttribute("data-scroll-target");
+            const el = document.getElementById(targetId);
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+            playClickSound();
+        });
+    });
+
+    const LIVE_PROJECT_TRACKS = {
+        "mystery-audit": {
+            status: "✓ Past Live Project • Pan-India",
+            cohort: "Pan-India Multidisciplinary Cohort",
+            title: "Mystery Audit",
+            desc: "On-ground customer experience evaluations, branch service-quality checks, and compliance reporting executed seamlessly across multiple Indian cities by trained student & campus observers."
+        },
+        "fixed-asset-audit": {
+            status: "✓ Past Live Project • Pan-India",
+            cohort: "Pan-India Audit & Operations Taskforce",
+            title: "Fixed Asset Audit",
+            desc: "Physical asset verification, asset tagging, serial reconciliation, and branch condition reporting executed across distributed corporate offices, clinics, and retail locations."
+        },
+        "stock-audit": {
+            status: "✓ Past Live Project • Pan-India",
+            cohort: "Trained Pan-India Field Audit Teams",
+            title: "Stock Audit",
+            desc: "Physical inventory counting, SKU-level reconciliation, expiry/damage checks, and warehouse verification conducted across regional hubs with disciplined reporting."
+        },
+        "market-research": {
+            status: "★ Pan-India Live Project Track",
+            cohort: "45+ Campus Research Network",
+            title: "Pan-India Market & Youth Research",
+            desc: "Structured primary field surveys, retail shelf-checks, competitor benchmarking, and authentic Gen-Z / campus consumer insights gathered across Tier-1, Tier-2 & Tier-3 cities."
+        },
+        "campus-activation": {
+            status: "★ Pan-India Live Project Track",
+            cohort: "National Corporate & Skill Teams",
+            title: "Campus Activation & Youth Awareness",
+            desc: "High-trust youth awareness campaigns, campus ambassador sprints, product sampling, and interactive workshops reaching 6,000+ community members across premier Indian colleges."
+        },
+        "managed-competitions": {
+            status: "★ Pan-India Live Project Track",
+            cohort: "Turnkey Competition Operations",
+            title: "Managed Corporate Competitions",
+            desc: "End-to-end execution of flagship national case challenges, pitch battles, and talent scouting contests—from problem design and campus outreach to industry jury panels."
+        }
+    };
+
+    document.querySelectorAll(".lp-sub-box[data-lp-key]").forEach(box => {
+        box.addEventListener("click", () => {
+            const key = box.getAttribute("data-lp-key");
+            const info = LIVE_PROJECT_TRACKS[key];
+            if (!info) return;
+            document.querySelectorAll(".lp-sub-box").forEach(b => b.classList.remove("active"));
+            box.classList.add("active");
+            const statusEl = document.getElementById("lp-spotlight-status");
+            const cohortEl = document.getElementById("lp-spotlight-cohort");
+            const titleEl = document.getElementById("lp-spotlight-title");
+            const descEl = document.getElementById("lp-spotlight-desc");
+            if (statusEl) statusEl.textContent = info.status;
+            if (cohortEl) cohortEl.textContent = info.cohort;
+            if (titleEl) titleEl.textContent = info.title;
+            if (descEl) descEl.textContent = info.desc;
+            playClickSound();
+        });
+    });
+
+    document.querySelectorAll("#initiatives-filter-bar .init-filter-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+            const filter = pill.getAttribute("data-init-filter");
+            document.querySelectorAll("#initiatives-filter-bar .init-filter-pill").forEach(p => p.classList.remove("active"));
+            pill.classList.add("active");
+            document.querySelectorAll("#initiatives-cards-grid .initiative-item-card").forEach(card => {
+                const cat = card.getAttribute("data-init-cat");
+                card.style.display = (filter === "all" || cat === filter) ? "block" : "none";
+            });
+            playClickSound();
+        });
+    });
+
+    const partnerModal = document.getElementById("modal-partner-inquiry");
+    const btnClosePartner = document.getElementById("btn-close-partner-modal");
+    document.querySelectorAll(".btn-open-partner-modal").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (partnerModal) partnerModal.classList.add("active");
+            playClickSound();
+        });
+    });
+    if (btnClosePartner) {
+        btnClosePartner.addEventListener("click", () => {
+            if (partnerModal) partnerModal.classList.remove("active");
+            playClickSound();
+        });
+    }
+    if (partnerModal) {
+        partnerModal.addEventListener("click", (e) => {
+            if (e.target === partnerModal) partnerModal.classList.remove("active");
+        });
+    }
+    document.querySelectorAll(".partner-choice-btn[data-wa-msg]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const msg = btn.getAttribute("data-wa-msg");
+            if (partnerModal) partnerModal.classList.remove("active");
+            playClickSound();
+            window.open(`https://wa.me/918383848516?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+        });
+    });
+
+    // Unified College Chapter "Benefits That You Cannot Ignore" Slider
+    const campusTrack = document.getElementById("campus-benefits-track");
+    const btnCampusPrev = document.getElementById("btn-campus-slider-prev");
+    const btnCampusNext = document.getElementById("btn-campus-slider-next");
+    const campusCounter = document.getElementById("campus-slider-counter");
+    const campusDotsWrap = document.getElementById("campus-slider-dots");
+
+    if (campusTrack) {
+        const slides = Array.from(campusTrack.querySelectorAll(".campus-benefit-slide"));
+        const totalSlides = slides.length;
+        let currentSlideIdx = 0;
+        let pendingTargetIdx = null;
+        let pendingTimer = null;
+
+        if (campusDotsWrap && totalSlides > 0) {
+            campusDotsWrap.innerHTML = "";
+            slides.forEach((_, idx) => {
+                const dot = document.createElement("button");
+                dot.type = "button";
+                dot.className = idx === 0 ? "campus-slider-dot active" : "campus-slider-dot";
+                dot.setAttribute("role", "tab");
+                dot.setAttribute("aria-label", `Go to benefit ${idx + 1} of ${totalSlides}`);
+                dot.setAttribute("aria-selected", idx === 0 ? "true" : "false");
+                dot.addEventListener("click", () => {
+                    scrollToSlideIndex(idx);
+                    playClickSound();
+                });
+                campusDotsWrap.appendChild(dot);
+            });
+        }
+
+        function getMaxScroll() {
+            return Math.max(0, campusTrack.scrollWidth - campusTrack.clientWidth);
+        }
+
+        function getSlideTargetLeft(idx) {
+            if (totalSlides <= 1) return 0;
+            const maxScroll = getMaxScroll();
+            if (idx >= totalSlides - 1) return maxScroll;
+            const firstLeft = slides[0].offsetLeft;
+            return Math.min(maxScroll, Math.max(0, slides[idx].offsetLeft - firstLeft));
+        }
+
+        function applyIndicatorState(activeIdx) {
+            currentSlideIdx = activeIdx;
+            if (campusCounter) {
+                campusCounter.textContent = `${activeIdx + 1} / ${totalSlides}`;
+            }
+
+            slides.forEach((slide, idx) => {
+                slide.classList.toggle("is-current", idx === activeIdx);
+            });
+
+            if (campusDotsWrap) {
+                campusDotsWrap.querySelectorAll(".campus-slider-dot").forEach((dot, idx) => {
+                    const isActive = idx === activeIdx;
+                    dot.classList.toggle("active", isActive);
+                    dot.setAttribute("aria-selected", isActive ? "true" : "false");
+                });
+            }
+
+            if (btnCampusPrev) {
+                btnCampusPrev.disabled = activeIdx <= 0;
+            }
+            if (btnCampusNext) {
+                btnCampusNext.disabled = activeIdx >= totalSlides - 1;
+            }
+        }
+
+        function syncSliderFromScroll() {
+            if (totalSlides === 0) return;
+            const maxScroll = getMaxScroll();
+            const currentLeft = campusTrack.scrollLeft;
+
+            if (pendingTargetIdx !== null) {
+                const expectedLeft = getSlideTargetLeft(pendingTargetIdx);
+                if (Math.abs(currentLeft - expectedLeft) <= 4) {
+                    const settled = pendingTargetIdx;
+                    pendingTargetIdx = null;
+                    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
+                    applyIndicatorState(settled);
+                }
+                return;
+            }
+
+            if (maxScroll <= 2) {
+                applyIndicatorState(0);
+                return;
+            }
+
+            if (currentLeft >= maxScroll - 4) {
+                applyIndicatorState(totalSlides - 1);
+                return;
+            }
+
+            const firstLeft = slides[0].offsetLeft;
+            let closestIdx = 0;
+            let smallestDist = Infinity;
+            slides.forEach((slide, idx) => {
+                const slidePos = Math.min(maxScroll, Math.max(0, slide.offsetLeft - firstLeft));
+                const dist = Math.abs(slidePos - currentLeft);
+                if (dist < smallestDist) {
+                    smallestDist = dist;
+                    closestIdx = idx;
+                }
+            });
+            applyIndicatorState(closestIdx);
+        }
+
+        function scrollToSlideIndex(idx) {
+            if (totalSlides <= 1) return;
+            const clamped = Math.min(totalSlides - 1, Math.max(0, idx));
+            const targetLeft = getSlideTargetLeft(clamped);
+            pendingTargetIdx = clamped;
+            if (pendingTimer) clearTimeout(pendingTimer);
+            pendingTimer = setTimeout(() => {
+                pendingTargetIdx = null;
+                pendingTimer = null;
+            }, 600);
+            applyIndicatorState(clamped);
+            campusTrack.scrollTo({ left: targetLeft, behavior: "smooth" });
+        }
+
+        if (btnCampusPrev) {
+            btnCampusPrev.addEventListener("click", () => {
+                scrollToSlideIndex(currentSlideIdx - 1);
+                playClickSound();
+            });
+        }
+
+        if (btnCampusNext) {
+            btnCampusNext.addEventListener("click", () => {
+                scrollToSlideIndex(currentSlideIdx + 1);
+                playClickSound();
+            });
+        }
+
+        campusTrack.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight") {
+                e.preventDefault();
+                scrollToSlideIndex(currentSlideIdx + 1);
+            } else if (e.key === "ArrowLeft") {
+                e.preventDefault();
+                scrollToSlideIndex(currentSlideIdx - 1);
+            }
+        });
+
+        let sliderScrollRaf = null;
+        campusTrack.addEventListener("scroll", () => {
+            if (sliderScrollRaf) cancelAnimationFrame(sliderScrollRaf);
+            sliderScrollRaf = requestAnimationFrame(syncSliderFromScroll);
+        }, { passive: true });
+
+        window.addEventListener("resize", () => applyIndicatorState(currentSlideIdx));
+        applyIndicatorState(0);
+    }
+
     // Leaderboard search filter
     const searchInput = document.getElementById("leaderboard-search-input");
     if (searchInput) {
@@ -4803,9 +5069,9 @@ function renderImpactShowcase() {
 
     body.innerHTML = `
         <!-- Hero Banner -->
-        <div class="impact-hero-banner">
+        <section class="impact-hero-banner">
             ${isAdmin ? `<div class="impact-admin-edit-bar">
-                <button type="button" class="btn-impact-edit" id="btn-edit-impact-hero">✏️ Edit Hero Text</button>
+                <button type="button" class="btn-impact-edit" id="btn-edit-impact-hero">Edit Hero Copy</button>
             </div>` : ''}
             <span class="impact-hero-tag">${esc(ic.heroTag)}</span>
             <h2 class="impact-hero-title">${esc(ic.heroTitle)}</h2>
@@ -4817,89 +5083,109 @@ function renderImpactShowcase() {
                 <input type="text" id="ieh-title" value="${esc(ic.heroTitle)}">
                 <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);">Lead Paragraph</label>
                 <textarea id="ieh-lead">${esc(ic.heroLead)}</textarea>
-                <button type="button" class="impact-inline-save-btn" id="btn-save-impact-hero">💾 Save Hero</button>
+                <button type="button" class="impact-inline-save-btn" id="btn-save-impact-hero">Save Hero</button>
             </div>` : ''}
-        </div>
+        </section>
 
-        <!-- Proof of Impact Metrics -->
-        <h4 style="font-size:1.15rem;font-weight:800;margin:0 0 16px 0;">📊 Our Scale &amp; Verifiable Impact</h4>
-        <div class="impact-metrics-grid">
-            ${(ic.metrics || []).map(m => `
-                <div class="impact-metric-card impact-card-wrap" data-metric-id="${esc(m.id)}">
-                    ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-metric" data-id="${esc(m.id)}" title="Remove metric">✕</button>` : ''}
-                    <div class="impact-metric-num" contenteditable="${isAdmin}" data-field="num" data-metric-id="${esc(m.id)}">${esc(m.num)}</div>
-                    <div class="impact-metric-label" contenteditable="${isAdmin}" data-field="label" data-metric-id="${esc(m.id)}">${esc(m.label)}</div>
-                    <div class="impact-metric-sub" contenteditable="${isAdmin}" data-field="sub" data-metric-id="${esc(m.id)}">${esc(m.sub)}</div>
-                </div>
-            `).join('')}
-        </div>
-        ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
-            <button type="button" class="btn-impact-add" id="btn-add-metric">➕ Add Metric</button>
-        </div>` : ''}
+        <!-- 01. Scale & Verifiable Impact Metrics -->
+        <section class="impact-section">
+            <div class="impact-section-head">
+                <span class="impact-section-eyebrow">01 / Verifiable Scale</span>
+                <h4 class="impact-section-title">National Footprint &amp; Ecosystem Metrics</h4>
+            </div>
+            <div class="impact-metrics-grid">
+                ${(ic.metrics || []).map(m => `
+                    <div class="impact-metric-card impact-card-wrap" data-metric-id="${esc(m.id)}">
+                        ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-metric" data-id="${esc(m.id)}" title="Remove metric">&times;</button>` : ''}
+                        <div class="impact-metric-num" contenteditable="${isAdmin}" data-field="num" data-metric-id="${esc(m.id)}">${esc(m.num)}</div>
+                        <div class="impact-metric-label" contenteditable="${isAdmin}" data-field="label" data-metric-id="${esc(m.id)}">${esc(m.label)}</div>
+                        <div class="impact-metric-sub" contenteditable="${isAdmin}" data-field="sub" data-metric-id="${esc(m.id)}">${esc(m.sub)}</div>
+                    </div>
+                `).join('')}
+            </div>
+            ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
+                <button type="button" class="btn-impact-add" id="btn-add-metric">+ Add Metric</button>
+            </div>` : ''}
+        </section>
 
-        <!-- Core Pillars -->
-        <h4 style="font-size:1.15rem;font-weight:800;margin:28px 0 16px 0;">🛡️ The Goodwill Foundations of InteractUp</h4>
-        <div class="impact-pillars-grid">
-            ${(ic.pillars || []).map(p => `
-                <div class="impact-pillar-card impact-card-wrap" data-pillar-id="${esc(p.id)}">
-                    ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-pillar" data-id="${esc(p.id)}" title="Remove pillar">✕</button>` : ''}
-                    <div class="impact-pillar-icon" contenteditable="${isAdmin}" data-field="icon" data-pillar-id="${esc(p.id)}">${esc(p.icon)}</div>
-                    <h5 class="impact-pillar-title" contenteditable="${isAdmin}" data-field="title" data-pillar-id="${esc(p.id)}">${esc(p.title)}</h5>
-                    <p class="impact-pillar-desc" contenteditable="${isAdmin}" data-field="desc" data-pillar-id="${esc(p.id)}">${esc(p.desc)}</p>
-                </div>
-            `).join('')}
-        </div>
-        ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
-            <button type="button" class="btn-impact-add" id="btn-add-pillar">➕ Add Pillar</button>
-        </div>` : ''}
+        <!-- 02. Core Institutional Pillars -->
+        <section class="impact-section">
+            <div class="impact-section-head">
+                <span class="impact-section-eyebrow">02 / Institutional Foundations</span>
+                <h4 class="impact-section-title">The Goodwill Pillars of InteractUp</h4>
+            </div>
+            <div class="impact-pillars-grid">
+                ${(ic.pillars || []).map(p => `
+                    <div class="impact-pillar-card impact-card-wrap" data-pillar-id="${esc(p.id)}">
+                        ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-pillar" data-id="${esc(p.id)}" title="Remove pillar">&times;</button>` : ''}
+                        <div class="impact-pillar-icon" contenteditable="${isAdmin}" data-field="icon" data-pillar-id="${esc(p.id)}">${esc(p.icon)}</div>
+                        <h5 class="impact-pillar-title" contenteditable="${isAdmin}" data-field="title" data-pillar-id="${esc(p.id)}">${esc(p.title)}</h5>
+                        <p class="impact-pillar-desc" contenteditable="${isAdmin}" data-field="desc" data-pillar-id="${esc(p.id)}">${esc(p.desc)}</p>
+                    </div>
+                `).join('')}
+            </div>
+            ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
+                <button type="button" class="btn-impact-add" id="btn-add-pillar">+ Add Pillar</button>
+            </div>` : ''}
+        </section>
 
-        <!-- Hall of Fame -->
-        <h4 style="font-size:1.15rem;font-weight:800;margin:28px 0 16px 0;">🏆 Landmark Milestones &amp; Hall of Fame</h4>
-        <div class="impact-hall-grid">
-            ${(ic.hallOfFame || []).map(h => `
-                <div class="impact-hall-card impact-card-wrap" data-hall-id="${esc(h.id)}">
-                    ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-hall" data-id="${esc(h.id)}" title="Remove milestone">✕</button>` : ''}
-                    <div style="font-size:0.76rem;font-weight:800;color:#f59e0b;text-transform:uppercase;" contenteditable="${isAdmin}" data-field="tag" data-hall-id="${esc(h.id)}">${esc(h.tag)}</div>
-                    <h5 style="margin:6px 0 8px 0;font-size:1.05rem;" contenteditable="${isAdmin}" data-field="title" data-hall-id="${esc(h.id)}">${esc(h.title)}</h5>
-                    <p style="margin:0;font-size:0.84rem;color:var(--text-secondary);line-height:1.5;" contenteditable="${isAdmin}" data-field="desc" data-hall-id="${esc(h.id)}">${esc(h.desc)}</p>
-                </div>
-            `).join('')}
-        </div>
-        ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
-            <button type="button" class="btn-impact-add" id="btn-add-hall">➕ Add Milestone</button>
-        </div>` : ''}
+        <!-- 03. Landmark Milestones & Hall of Fame -->
+        <section class="impact-section">
+            <div class="impact-section-head">
+                <span class="impact-section-eyebrow">03 / Institutional Track Record</span>
+                <h4 class="impact-section-title">Landmark Milestones &amp; Hall of Fame</h4>
+            </div>
+            <div class="impact-hall-grid">
+                ${(ic.hallOfFame || []).map(h => `
+                    <div class="impact-hall-card impact-card-wrap" data-hall-id="${esc(h.id)}">
+                        ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-hall" data-id="${esc(h.id)}" title="Remove milestone">&times;</button>` : ''}
+                        <div class="impact-hall-tag" contenteditable="${isAdmin}" data-field="tag" data-hall-id="${esc(h.id)}">${esc(h.tag)}</div>
+                        <h5 class="impact-hall-title" contenteditable="${isAdmin}" data-field="title" data-hall-id="${esc(h.id)}">${esc(h.title)}</h5>
+                        <p class="impact-hall-desc" contenteditable="${isAdmin}" data-field="desc" data-hall-id="${esc(h.id)}">${esc(h.desc)}</p>
+                    </div>
+                `).join('')}
+            </div>
+            ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
+                <button type="button" class="btn-impact-add" id="btn-add-hall">+ Add Milestone</button>
+            </div>` : ''}
+        </section>
 
-        <!-- Student Testimonials -->
-        <h4 style="font-size:1.15rem;font-weight:800;margin:28px 0 16px 0;">💬 Voices of Student Transformation</h4>
-        <div class="impact-testimonials-grid">
-            ${(ic.testimonials || []).map(t => `
-                <div class="impact-quote-card impact-card-wrap" data-test-id="${esc(t.id)}">
-                    ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-testimonial" data-id="${esc(t.id)}" title="Remove testimonial">✕</button>` : ''}
-                    <em style="display:block;margin-bottom:12px;line-height:1.55;font-size:0.9rem;" contenteditable="${isAdmin}" data-field="quote" data-test-id="${esc(t.id)}">"${esc(t.quote)}"</em>
-                    <div class="impact-quote-author">
-                        <div style="font-size:1.3rem;" contenteditable="${isAdmin}" data-field="emoji" data-test-id="${esc(t.id)}">${esc(t.emoji)}</div>
-                        <div>
-                            <strong style="font-size:0.85rem;display:block;" contenteditable="${isAdmin}" data-field="name" data-test-id="${esc(t.id)}">${esc(t.name)}</strong>
-                            <span class="impact-author-role" contenteditable="${isAdmin}" data-field="role" data-test-id="${esc(t.id)}">${esc(t.role)}</span>
+        <!-- 04. Member & Leadership Voices -->
+        <section class="impact-section">
+            <div class="impact-section-head">
+                <span class="impact-section-eyebrow">04 / Member Outcomes</span>
+                <h4 class="impact-section-title">Voices of Transformation</h4>
+            </div>
+            <div class="impact-testimonials-grid">
+                ${(ic.testimonials || []).map(t => `
+                    <div class="impact-quote-card impact-card-wrap" data-test-id="${esc(t.id)}">
+                        ${isAdmin ? `<button type="button" class="btn-impact-delete btn-delete-testimonial" data-id="${esc(t.id)}" title="Remove testimonial">&times;</button>` : ''}
+                        <blockquote class="impact-quote-text" contenteditable="${isAdmin}" data-field="quote" data-test-id="${esc(t.id)}">${esc(t.quote)}</blockquote>
+                        <div class="impact-quote-author">
+                            <div class="impact-quote-avatar" contenteditable="${isAdmin}" data-field="emoji" data-test-id="${esc(t.id)}">${esc(t.emoji)}</div>
+                            <div>
+                                <strong class="impact-quote-name" contenteditable="${isAdmin}" data-field="name" data-test-id="${esc(t.id)}">${esc(t.name)}</strong>
+                                <span class="impact-author-role" contenteditable="${isAdmin}" data-field="role" data-test-id="${esc(t.id)}">${esc(t.role)}</span>
+                            </div>
                         </div>
                     </div>
-                </div>
-            `).join('')}
-        </div>
-        ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
-            <button type="button" class="btn-impact-add" id="btn-add-testimonial">➕ Add Testimonial</button>
-        </div>` : ''}
-
-        <!-- CTA Banner -->
-        <div class="impact-cta-banner">
-            ${isAdmin ? `<div class="impact-admin-edit-bar" style="margin-bottom:12px;">
-                <button type="button" class="btn-impact-edit" id="btn-edit-impact-cta">✏️ Edit CTA Section</button>
+                `).join('')}
+            </div>
+            ${isAdmin ? `<div style="text-align:center;margin:8px 0 20px;">
+                <button type="button" class="btn-impact-add" id="btn-add-testimonial">+ Add Testimonial</button>
             </div>` : ''}
-            <h3 style="margin:0 0 8px 0;font-size:1.4rem;">${esc(ic.ctaHeading)}</h3>
-            <p style="margin:0 auto 20px auto;max-width:600px;font-size:0.9rem;color:var(--text-secondary);">${esc(ic.ctaBody)}</p>
-            <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-                <a href="${esc(ic.ctaWhatsappUrl)}" target="_blank" class="btn btn-primary" style="padding:10px 22px;font-weight:800;font-size:0.9rem;">📲 Join WhatsApp Community</a>
-                <a href="${esc(ic.ctaPartnerUrl)}" target="_blank" class="btn btn-secondary" style="padding:10px 22px;font-weight:800;font-size:0.9rem;">🤝 Partner / Start a Chapter</a>
+        </section>
+
+        <!-- Institutional CTA Banner -->
+        <section class="impact-cta-banner">
+            ${isAdmin ? `<div class="impact-admin-edit-bar">
+                <button type="button" class="btn-impact-edit" id="btn-edit-impact-cta">Edit CTA Section</button>
+            </div>` : ''}
+            <h3 class="impact-cta-title">${esc(ic.ctaHeading)}</h3>
+            <p class="impact-cta-body">${esc(ic.ctaBody)}</p>
+            <div class="impact-cta-actions">
+                <a href="${esc(ic.ctaWhatsappUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Join WhatsApp Community</a>
+                <a href="${esc(ic.ctaPartnerUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Partner / Start a Chapter</a>
             </div>
             ${isAdmin ? `<div id="form-edit-impact-cta" class="impact-inline-edit-form" style="display:none;margin-top:16px;">
                 <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);">CTA Heading</label>
@@ -4910,12 +5196,12 @@ function renderImpactShowcase() {
                 <input type="url" id="icta-wa" value="${esc(ic.ctaWhatsappUrl)}">
                 <label style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);">Partner / Chapter URL</label>
                 <input type="url" id="icta-partner" value="${esc(ic.ctaPartnerUrl)}">
-                <button type="button" class="impact-inline-save-btn" id="btn-save-impact-cta">💾 Save CTA</button>
+                <button type="button" class="impact-inline-save-btn" id="btn-save-impact-cta">Save CTA</button>
             </div>` : ''}
-        </div>
+        </section>
 
         ${isAdmin ? `<div style="text-align:center;margin:16px 0;padding:12px;background:rgba(239,68,68,0.06);border-radius:10px;border:1px dashed rgba(239,68,68,0.3);">
-            <span style="font-size:0.78rem;color:var(--text-muted);">🛡️ <strong>Admin Mode:</strong> Click on any text to edit it directly. Use ✕ buttons to remove items. Click 💾 to save text boxes, or just blur a field — contenteditable fields auto-save on focus-out.</span>
+            <span style="font-size:0.78rem;color:var(--text-muted);"><strong>Admin Mode:</strong> Click any text block to edit inline. Contenteditable fields auto-save on blur; use the save buttons for hero and CTA forms.</span>
         </div>` : ''}
     `;
 
@@ -5053,7 +5339,8 @@ function renderImpactShowcase() {
     body.querySelector('#btn-add-pillar')?.addEventListener('click', () => {
         if (!appTeamData.impactContent) appTeamData.impactContent = {};
         if (!Array.isArray(appTeamData.impactContent.pillars)) appTeamData.impactContent.pillars = [];
-        appTeamData.impactContent.pillars.push({ id: 'pillar-' + Date.now(), icon: '⭐', title: 'New Pillar', desc: 'Describe this pillar...' });
+        const nextNum = String(appTeamData.impactContent.pillars.length + 1).padStart(2, '0');
+        appTeamData.impactContent.pillars.push({ id: 'pillar-' + Date.now(), icon: nextNum, title: 'New Pillar', desc: 'Describe this pillar...' });
         saveTeamData(); renderImpactShowcase();
     });
     body.querySelector('#btn-add-hall')?.addEventListener('click', () => {
@@ -5065,7 +5352,7 @@ function renderImpactShowcase() {
     body.querySelector('#btn-add-testimonial')?.addEventListener('click', () => {
         if (!appTeamData.impactContent) appTeamData.impactContent = {};
         if (!Array.isArray(appTeamData.impactContent.testimonials)) appTeamData.impactContent.testimonials = [];
-        appTeamData.impactContent.testimonials.push({ id: 'test-' + Date.now(), emoji: '💬', quote: 'New testimonial quote here.', name: 'Member Name', role: 'Role & Chapter' });
+        appTeamData.impactContent.testimonials.push({ id: 'test-' + Date.now(), emoji: 'IN', quote: 'New testimonial quote here.', name: 'Member Name', role: 'Role & Chapter' });
         saveTeamData(); renderImpactShowcase();
     });
 }
@@ -5466,8 +5753,8 @@ function renderPortal() {
         { name: "Mind Nutrients Peer Network", desc: "Apply to the invite-only weekly hard-skills micro-sharing network.", icon: "🧠", url: "https://forms.gle/HPDf9FKAobU9k91t7" },
         { name: "Blueprint Syndicate Partners", desc: "Apply to co-create business ideas and co-lead startup projects.", icon: "📊", url: "https://forms.gle/HYiU5XBBmQqhFTzx6" },
         { name: "Weirdo Theatre Collective", desc: "Volunteer for writing, script-reading and live acting meetups.", icon: "🎭", url: "https://forms.gle/PW6s6u4vn4RMKpxs8" },
-        { name: "Professionals Group (MBA)", desc: "Submit details to join local MBA/CA city networking meetups.", icon: "💼", url: "https://forms.gle/VrsZXdP883nYTSEh6" },
-        { name: "Professionals Group (Non-MBA)", desc: "Submit details to unlock local corporate chapters and referrals.", icon: "👔", url: "https://forms.gle/LbWEk6DzjZNLBHP2A" }
+        { name: "Professionals Network (City Meetups)", desc: "Submit details to join local working-professional city networking meetups across all fields.", icon: "💼", url: "https://forms.gle/VrsZXdP883nYTSEh6" },
+        { name: "Professionals Network (Corporate & Referrals)", desc: "Submit details to unlock cross-industry corporate chapters and referrals across every domain.", icon: "👔", url: "https://forms.gle/LbWEk6DzjZNLBHP2A" }
     ];
     
     formsList.forEach((frm, idx) => {
@@ -5730,8 +6017,8 @@ function initHeroHologramSimulator() {
         const peers = [
             { angle: 0, label: "Student" },
             { angle: Math.PI / 3, label: "Founder" },
-            { angle: (2 * Math.PI) / 3, label: "CA/MBA" },
-            { angle: Math.PI, label: "Student" },
+            { angle: (2 * Math.PI) / 3, label: "Scholar" },
+            { angle: Math.PI, label: "Builder" },
             { angle: (4 * Math.PI) / 3, label: "Creative" },
             { angle: (5 * Math.PI) / 3, label: "Peer" }
         ];
@@ -5942,7 +6229,7 @@ const genZTopics = [
     "The operations strategy behind running a viral virtual Gen-Z community hub",
     "Why soft skills and emotional wellness are the ultimate modern hard skills",
     "If you had to launch a startup with the peer sitting next to you, what would you co-create?",
-    "Why CA/MBA students should dump transactional card-swapping for authentic wellness chapter circles",
+    "Why students across every branch should dump transactional card-swapping for authentic wellness chapter circles",
     "How modern theatre and script-reading help builders overcome speaking anxiety"
 ];
 
@@ -6047,11 +6334,11 @@ const COMPREHENSIVE_TOPIC_KNOWLEDGE = {
         alienKeywords: ["cooking", "cricket", "astrology", "horoscope"],
         disconnectPhrases: ["not related", "no sense", "unrelated", "nothing to do", "makes no sense", "is not related"]
     },
-    "ca/mba": {
+    "card-swapping": {
         domainTerms: [
             "corporate", "career", "human", "authentic", "connections", "network", "friend", "support", 
             "pressure", "exams", "placement", "internship", "business cards", "mental", "wellness", 
-            "peers", "finance", "consulting", "hustle", "burnout", "rat race", "sanity", "circle", "balance"
+            "peers", "engineering", "medical", "law", "management", "hustle", "burnout", "rat race", "sanity", "circle", "balance"
         ],
         alienKeywords: ["cooking", "cricket", "football", "gaming"],
         disconnectPhrases: ["not related", "no sense", "unrelated", "nothing to do", "makes no sense", "is not related"]
@@ -6756,9 +7043,9 @@ function initLinkedInFormatter() {
     if (!btnGenerate) return;
     
     const postsTemplates = {
-        fluency: (win) => `🚀 UNLOCKED: Impromptu Speaking Milestone at InteractUp!\n\nI used to feel absolute stage anxiety when handed a microphone. Today, I made a breakthrough:\n\n👉 "${win}"\n\nWeekly small-group fluency coaching batches with Mrs. Shweta Shukla are completely transforming my speaking confidence. There are only 4 peers in a batch, allowing personal attention. \n\nBest of all? The community is 100% free and supportive for all students, MBAs, CAs, and creatives.\n\nConsistent upskilling starts here. Upwards! 📈\n\n#InteractUp #PublicSpeaking #StageFear #Confidence #GenZBuilders`,
-        streak: (win) => `🎖️ SECURED: Streak Rewards Ladder Milestone verified!\n\nConsistency beats talent. I just locked in a verified certificate rank on the InteractUp Streak Rewards ladder:\n\n👉 "${win}"\n\nThe most unique part? Progress saves on match losses, taking away the fear of reset and encouraging constant practice. \n\nIf you want to join an ego-free, supportive circle to practice soft skills and finance casings, let's connect! 🤝\n\n#SoftSkills #CareerGrowth #Discipline #Networking #InteractUp`,
-        casing: (win) => `📊 CASE STUDY CHALLENGE: Solved!\n\nToday, I collaborated in a co-ed team of student builders to solve a complex casing challenge inside the InteractUp chapter:\n\n👉 "${win}"\n\nNo transactional networking here—just mutual upskilling, operations casework, and friendly business casework games. \n\nExchange career plans, CV directories, and raise startup ideation checks with peers from top MBA, CA, and tech streams. 💡\n\n#Casing #Operations #MBA #GenZ #InteractUp`,
+        fluency: (win) => `🚀 UNLOCKED: Impromptu Speaking Milestone at InteractUp!\n\nI used to feel absolute stage anxiety when handed a microphone. Today, I made a breakthrough:\n\n👉 "${win}"\n\nWeekly small-group fluency coaching batches with Mrs. Shweta Shukla are completely transforming my speaking confidence. There are only 4 peers in a batch, allowing personal attention. \n\nBest of all? The community is 100% free and supportive for students, professionals, and creatives across every academic stream.\n\nConsistent upskilling starts here. Upwards! 📈\n\n#InteractUp #PublicSpeaking #StageFear #Confidence #GenZBuilders`,
+        streak: (win) => `🎖️ SECURED: Streak Rewards Ladder Milestone verified!\n\nConsistency beats talent. I just locked in a verified certificate rank on the InteractUp Streak Rewards ladder:\n\n👉 "${win}"\n\nThe most unique part? Progress saves on match losses, taking away the fear of reset and encouraging constant practice. \n\nIf you want to join an ego-free, supportive circle to practice soft skills and problem-solving, let's connect! 🤝\n\n#SoftSkills #CareerGrowth #Discipline #Networking #InteractUp`,
+        casing: (win) => `📊 CASE STUDY CHALLENGE: Solved!\n\nToday, I collaborated in an inclusive team of student builders to solve a complex casing challenge inside the InteractUp chapter:\n\n👉 "${win}"\n\nNo transactional networking here—just mutual upskilling, operations casework, and friendly interdisciplinary problem-solving. \n\nExchange career plans, CV directories, and raise startup ideation checks with peers across engineering, medical, law, management, and creative streams. 💡\n\n#Casing #Leadership #Collaboration #GenZ #InteractUp`,
         wellness: (win) => `🤍 STRANGERS BECOME FAMILY: Unlocking Mental Wellness Circles\n\nWe talk constantly about CVs and career growth, but emotional support is the ultimate soft skill. Today inside Connect Circle:\n\n👉 "${win}"\n\nCurated virtual groups of 10-12 peers sharing university bottlenecks, career anxieties, and milestones in a safe, judgment-free wellness circle. \n\nNo masks. Just real human support. 🤍\n\n#MentalHealth #SupportCircles #Wellness #StudentLife #InteractUp`,
         startup: (win) => `💡 PITCH INITIATED: Startup chapter check-ins\n\nWe tested, iterated, and pitched our early-stage startup framework to fellow builders inside the InteractUp Startup Check-ins:\n\n👉 "${win}"\n\nFrom marketing strategy check sheets to operational co-founder matchmaker circles, we are turning theories into execution. \n\n100% free and supportive launchpad for Gen-Z builders! 💡\n\n#Startup #Entrepreneurship #Builders #Launchpad #InteractUp`
     };
@@ -6857,7 +7144,7 @@ const galleryItems = [
         category: "talks",
         tag: "Leader Talks",
         title: "Leader Talk: CA & CFA Elite",
-        desc: "A dedicated masterclass for CA and CFA aspirants on breaking operational and corporate casework bottlenecks."
+        desc: "An open masterclass exploring operational rigor and structured corporate problem-solving, welcoming learners across every stream."
     },
     {
         id: "volvo_talk",
@@ -6956,7 +7243,7 @@ const galleryItems = [
         category: "workshops",
         tag: "Workshops & Meetups",
         title: "Professional Meetup Bangalore",
-        desc: "Offline city networking mixer bringing CA, MBA, and tech builders together in Bangalore."
+        desc: "Offline city networking mixer bringing students and professionals from every academic and career stream together in Bangalore."
     },
     {
         id: "startup_scaleup",

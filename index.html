@@ -42,6 +42,8 @@
     }
     </script>
 
+    <!-- Preconnect critical CDNs for faster startup -->
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <!-- Google Fonts: Montserrat (Bold Nike-style headers) & Inter (Comfortable body text) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -785,7 +787,7 @@
                             <span>↗</span> Open Full Page
                         </a>
                     </div>
-                    <iframe src="immersion.html" id="immersion-frame" title="InteractUp Academic Immersion Programme" style="width: 100%; height: calc(100vh - 170px); min-height: 820px; border: 1.5px solid var(--border-light); border-radius: 16px; background: #FAF9F6; box-shadow: 0 10px 30px rgba(0,0,0,0.1); display: block;" loading="eager"></iframe>
+                    <iframe data-src="immersion.html" id="immersion-frame" title="InteractUp Academic Immersion Programme" style="width: 100%; height: calc(100vh - 170px); min-height: 820px; border: 1.5px solid var(--border-light); border-radius: 16px; background: #FAF9F6; box-shadow: 0 10px 30px rgba(0,0,0,0.1); display: block;" loading="lazy"></iframe>
                 </div>
             </div>
 
@@ -2985,10 +2987,10 @@
     </div>
 
     <!-- Scripts -->
-    <!-- Firebase Cloud Sync SDKs (Vanilla Compat) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-    <script src="app.js"></script>
+    <!-- Firebase Cloud Sync SDKs (Vanilla Compat, deferred for non-blocking render) -->
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script defer src="app.js"></script>
 </body>
 </html>

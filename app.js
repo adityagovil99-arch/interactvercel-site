@@ -161,60 +161,8 @@ function attachSoundToButtons() {
 }
 
 // ==========================================================================
-// BACKGROUND CANVAS PARTICLES (HERO BG INTERACTION)
+// BACKGROUND CANVAS PARTICLES (Handled by 3D Morphing Stage Engine below)
 // ==========================================================================
-const bgCanvas = document.getElementById("particles-canvas");
-const bgCtx = bgCanvas ? bgCanvas.getContext("2d") : null;
-let bgParticles = [];
-
-if (bgCanvas && bgCtx) {
-    function resizeBgCanvas() {
-        bgCanvas.width = window.innerWidth;
-        bgCanvas.height = window.innerHeight;
-    }
-    window.addEventListener("resize", resizeBgCanvas);
-    resizeBgCanvas();
-    
-    class BgParticle {
-        constructor() {
-            this.x = Math.random() * bgCanvas.width;
-            this.y = Math.random() * bgCanvas.height;
-            this.size = Math.random() * 2 + 1;
-            this.vx = (Math.random() - 0.5) * 0.25;
-            this.vy = (Math.random() - 0.5) * 0.25;
-        }
-        draw() {
-            bgCtx.beginPath();
-            bgCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-            bgCtx.fillStyle = "rgba(15, 23, 42, 0.08)";
-            bgCtx.fill();
-        }
-        update() {
-            this.x += this.vx;
-            this.y += this.vy;
-            if (this.x < 0 || this.x > bgCanvas.width) this.vx = -this.vx;
-            if (this.y < 0 || this.y > bgCanvas.height) this.vy = -this.vy;
-            this.draw();
-        }
-    }
-    
-    function initBgParticles() {
-        bgParticles = [];
-        const num = Math.floor((bgCanvas.width * bgCanvas.height) / 22000);
-        for (let i = 0; i < Math.min(num, 75); i++) {
-            bgParticles.push(new BgParticle());
-        }
-    }
-    
-    function animateBgParticles() {
-        bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
-        bgParticles.forEach(p => p.update());
-        requestAnimationFrame(animateBgParticles);
-    }
-    
-    initBgParticles();
-    animateBgParticles();
-}
 
 // ==========================================================================
 // SCROLL-DRIVEN VISIBILITY OBSERVATIONS
@@ -1369,7 +1317,7 @@ function renderOrbitalStage(members) {
                 ${escapeHtml(m.trait || "Dedicated Student Leader | Empowering Peers")}
             </div>
             <div class="comm-card-photo-wrapper">
-                <img src="${m.image || 'assets/images/logo.png'}" alt="${escapeHtml(m.name)}" class="comm-card-img" onerror="this.src='assets/images/logo.png'">
+                <img src="${m.image || 'assets/images/logo.png'}" alt="${escapeHtml(m.name)}" class="comm-card-img" loading="lazy" decoding="async" onerror="this.src='assets/images/logo.png'">
                 <div class="comm-card-photo-overlay"></div>
             </div>
             <div class="comm-card-bottom">
@@ -1564,7 +1512,7 @@ function renderPlainGrid(members) {
                 ${escapeHtml(m.trait || "Dedicated Student Leader | Empowering Peers")}
             </div>
             <div class="comm-card-photo-wrapper">
-                <img src="${m.image || 'assets/images/logo.png'}" alt="${escapeHtml(m.name)}" class="comm-card-img" onerror="this.src='assets/images/logo.png'">
+                <img src="${m.image || 'assets/images/logo.png'}" alt="${escapeHtml(m.name)}" class="comm-card-img" loading="lazy" decoding="async" onerror="this.src='assets/images/logo.png'">
                 <div class="comm-card-photo-overlay"></div>
             </div>
             <div class="comm-card-bottom">
@@ -5883,11 +5831,11 @@ function initHeroHologramSimulator() {
     if (!canvas || !ctx) return;
     
     function resizeCanvas() {
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const rect = canvas.getBoundingClientRect();
         canvas.width = rect.width * dpr;
         canvas.height = rect.height * dpr;
-        ctx.scale(dpr, dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     
     window.addEventListener("resize", resizeCanvas);
@@ -5982,8 +5930,14 @@ function initHeroHologramSimulator() {
     });
     
     function drawScene() {
-        const w = canvas.width / (window.devicePixelRatio || 1);
-        const h = canvas.height / (window.devicePixelRatio || 1);
+        const homePanel = document.getElementById("view-home");
+        if (document.hidden || (homePanel && !homePanel.classList.contains("active"))) {
+            setTimeout(() => requestAnimationFrame(drawScene), 250);
+            return;
+        }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.width / dpr;
+        const h = canvas.height / dpr;
         
         ctx.clearRect(0, 0, w, h);
         time += 0.015;
@@ -7256,6 +7210,13 @@ const galleryItems = [
     }
 ];
 
+let isGalleryInitialized = false;
+function ensureGalleryInitialized() {
+    if (isGalleryInitialized) return;
+    isGalleryInitialized = true;
+    initLiveGallery();
+}
+
 function initLiveGallery() {
     const gridContainer = document.getElementById("gallery-grid-container");
     const lightboxModal = document.getElementById("gallery-lightbox-modal");
@@ -7291,7 +7252,7 @@ function initLiveGallery() {
                     <div class="video-indicator-play">▶</div>
                 `;
             } else {
-                mediaContent = `<img src="${item.src}" alt="${item.title}" loading="lazy">`;
+                mediaContent = `<img src="${item.src}" alt="${item.title}" loading="lazy" decoding="async">`;
             }
             
             card.innerHTML = `
@@ -7427,7 +7388,7 @@ const stageCanvas = document.getElementById("particles-canvas"); // Use body BG 
 const stageCtx = stageCanvas ? stageCanvas.getContext("2d") : null;
 
 let points = [];
-const numPoints = 250;
+const numPoints = (typeof window !== 'undefined' && window.innerWidth <= 768) ? 55 : 120;
 let targetShape = "sphere";
 const focalLength = 220;
 let rotateYAngle = 0.005;
@@ -7541,7 +7502,18 @@ if (stageCanvas && stageCtx) {
         }
     }
     
-    function render3DStage() {
+    let lastStageFrame = 0;
+    function render3DStage(ts) {
+        const loaderEl = document.getElementById("startup-loader");
+        if (document.hidden || (loaderEl && !loaderEl.classList.contains("slide-up"))) {
+            setTimeout(() => requestAnimationFrame(render3DStage), 180);
+            return;
+        }
+        if (ts && lastStageFrame && (ts - lastStageFrame) < 32) {
+            requestAnimationFrame(render3DStage);
+            return;
+        }
+        lastStageFrame = ts || 0;
         const w = stageCanvas.width;
         const h = stageCanvas.height;
         stageCtx.clearRect(0, 0, w, h);
@@ -7741,9 +7713,18 @@ function initDashboardNavigation() {
         document.body.className = `theme-${targetTheme}`;
 
         if (targetView === "home") morphStageToShape("sphere");
-        else if (targetView === "immersion") morphStageToShape("sphere");
+        else if (targetView === "immersion") {
+            morphStageToShape("sphere");
+            const immersionFrame = document.getElementById("immersion-frame");
+            if (immersionFrame && !immersionFrame.getAttribute("src") && immersionFrame.getAttribute("data-src")) {
+                immersionFrame.setAttribute("src", immersionFrame.getAttribute("data-src"));
+            }
+        }
         else if (targetView === "booth") morphStageToShape("soundwave");
-        else if (targetView === "gallery") morphStageToShape("sphere");
+        else if (targetView === "gallery") {
+            morphStageToShape("sphere");
+            if (typeof ensureGalleryInitialized === "function") ensureGalleryInitialized();
+        }
         else if (targetView === "streak") morphStageToShape("ladder");
         else if (targetView === "matchmaker") morphStageToShape("constellation");
         else if (targetView === "announcements") morphStageToShape("sphere");
@@ -7875,7 +7856,11 @@ document.addEventListener("DOMContentLoaded", () => {
     safeInit("initMicroSpeakerBooth", initMicroSpeakerBooth);
     safeInit("initCoEdPeerDirectory", initCoEdPeerDirectory);
     safeInit("initLinkedInFormatter", initLinkedInFormatter);
-    safeInit("initLiveGallery", initLiveGallery);
+    if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(() => safeInit("ensureGalleryInitialized", ensureGalleryInitialized), { timeout: 1500 });
+    } else {
+        setTimeout(() => safeInit("ensureGalleryInitialized", ensureGalleryInitialized), 1200);
+    }
     
     safeInit("buildLadder", buildLadder);
     safeInit("updateLadderUI", updateLadderUI);
@@ -7887,7 +7872,7 @@ document.addEventListener("DOMContentLoaded", () => {
     safeInit("setupModalsController", setupModalsController);
     safeInit("initMemberPortal", initMemberPortal);
     
-    // 3. Guarantee that the loader ALWAYS slides up to reveal the website
+    // 3. Reveal website quickly (short 450ms entrance instead of 3.4s forced block)
     const startupLoader = document.getElementById("startup-loader");
     if (startupLoader) {
         setTimeout(() => {
@@ -7900,7 +7885,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 stop3DLoaderEngine();
             } catch (e) {}
-        }, 3400);
+        }, 450);
     } else {
         try {
             attachSoundToButtons();

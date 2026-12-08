@@ -3247,11 +3247,52 @@ function setupModalsController() {
             pill.classList.add("active");
             document.querySelectorAll("#initiatives-cards-grid .initiative-item-card").forEach(card => {
                 const cat = card.getAttribute("data-init-cat");
-                card.style.display = (filter === "all" || cat === filter) ? "block" : "none";
+                const visible = (filter === "all" || cat === filter);
+                card.style.display = visible ? "flex" : "none";
+                const vid = card.querySelector("video.init-motion-video");
+                if (vid) {
+                    if (visible) {
+                        if (!vid.getAttribute("src") && vid.getAttribute("data-src")) {
+                            vid.setAttribute("src", vid.getAttribute("data-src"));
+                        }
+                        vid.play().catch(() => {});
+                    } else {
+                        vid.pause();
+                    }
+                }
             });
             playClickSound();
         });
     });
+
+    // Lazy viewport-driven 5-second motion video playback (zero initial load lag)
+    (function setupInitiativeVideos() {
+        const vids = document.querySelectorAll("video.init-motion-video");
+        if (!vids.length) return;
+        const activateVideo = (vid) => {
+            if (!vid.getAttribute("src") && vid.getAttribute("data-src")) {
+                vid.setAttribute("src", vid.getAttribute("data-src"));
+            }
+            vid.play().catch(() => {});
+        };
+        if (typeof IntersectionObserver !== "undefined") {
+            const vidObserver = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    const vid = entry.target;
+                    const card = vid.closest(".initiative-item-card");
+                    if (card && card.style.display === "none") return;
+                    if (entry.isIntersecting) {
+                        activateVideo(vid);
+                    } else {
+                        vid.pause();
+                    }
+                });
+            }, { rootMargin: "120px 0px", threshold: 0.1 });
+            vids.forEach(v => vidObserver.observe(v));
+        } else {
+            vids.forEach(activateVideo);
+        }
+    })();
 
     const partnerModal = document.getElementById("modal-partner-inquiry");
     const btnClosePartner = document.getElementById("btn-close-partner-modal");

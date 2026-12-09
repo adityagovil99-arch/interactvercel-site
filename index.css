@@ -8995,3 +8995,83 @@ body.admin-standalone-body {
         max-height: none;
     }
 }
+
+/* ==========================================================================
+   HOME PUBLIC SPEAKING FAQ SECTION
+   ========================================================================== */
+.home-seo-faq-section {
+    padding: 56px 0 36px;
+}
+
+.home-faq-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.home-faq-item {
+    background: var(--bg-white);
+    border: 1.5px solid var(--border-light);
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.home-faq-item[open] {
+    border-color: var(--primary);
+    box-shadow: 0 10px 26px rgba(91, 33, 182, 0.08);
+}
+
+.home-faq-item summary {
+    cursor: pointer;
+    font-family: var(--font-heading);
+    font-weight: 800;
+    font-size: 0.96rem;
+    color: var(--text-primary);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.home-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+.home-faq-item summary::after {
+    content: "+";
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--primary);
+    flex-shrink: 0;
+}
+
+.home-faq-item[open] summary::after {
+    content: "−";
+}
+
+.home-faq-item p {
+    margin: 10px 0 0 0;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.home-faq-item a {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+[data-theme="dark"] .home-faq-item {
+    background: #0f172a;
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+@media (max-width: 768px) {
+    .home-faq-grid {
+        grid-template-columns: 1fr;
+    }
+}

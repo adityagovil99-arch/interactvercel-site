@@ -8151,8 +8151,89 @@ function initDashboardNavigation() {
         return SPA_ROUTE_MAP[viewId] ? viewId : "home";
     }
 
+    const ROUTE_SEO_META = {
+        home: {
+            title: "InteractUp — Free Global Public Speaking, Debate & Leadership Community",
+            desc: "Free global public speaking & leadership community. Overcome stage fear, practice impromptu speaking and live debates online, and grow with 6,000+ speakers worldwide.",
+            path: "/"
+        },
+        booth: {
+            title: "30-Second Speaker Booth — Free Impromptu Public Speaking Practice | InteractUp",
+            desc: "Practice impromptu public speaking free online with real-time speech pacing, filler-word tracking, and stage confidence diagnostics.",
+            path: "/booth"
+        },
+        immersion: {
+            title: "University Immersion Programme — Experiential Leadership | InteractUp",
+            desc: "Interactive campus immersion cohorts combining public speaking, case sprints, leadership workshops, and cross-cultural exchange.",
+            path: "/immersion"
+        },
+        gallery: {
+            title: "Live Experience Gallery — Public Speaking & Debate Highlights | InteractUp",
+            desc: "Watch speakers, Turncoat debaters, Mock Press rounds, and global community sessions across InteractUp.",
+            path: "/gallery"
+        },
+        streak: {
+            title: "Certificate Streak System — Public Speaking Consistency | InteractUp",
+            desc: "Build daily public speaking momentum, fluency streaks, and verified communication leadership badges.",
+            path: "/streak"
+        },
+        matchmaker: {
+            title: "Circle Matchmaker — Find Your Global Speaking & Career Circle | InteractUp",
+            desc: "Match into supportive public speaking clubs, Connect Circles, debate teams, and leadership cohorts.",
+            path: "/matchmaker"
+        },
+        announcements: {
+            title: "Announcements & Newsletters — Public Speaking Competitions | InteractUp",
+            desc: "Latest updates on global public speaking championships, speaker talks, and community initiatives.",
+            path: "/announcements"
+        },
+        committee: {
+            title: "National Core Committee — Student & Leadership Directory | InteractUp",
+            desc: "Meet the Core Committee driving global public speaking fluency, live corporate projects, and campus chapters.",
+            path: "/committee"
+        },
+        "committee-benefits": {
+            title: "Core Committee Benefits & Global Exposure | InteractUp",
+            desc: "Explore leadership pathways, international delegation exposure, and verified recognition on InteractUp.",
+            path: "/committee-benefits"
+        },
+        startup: {
+            title: "Startup Launchpad & Funding Expos | InteractUp",
+            desc: "Pitch decks, startup funding expos, product prototyping, and entrepreneur networking for builders.",
+            path: "/startup"
+        },
+        nutrients: {
+            title: "Mind Nutrients — AI Workflows, Valuation & Strategy | InteractUp",
+            desc: "High-leverage workshops on AI skills, corporate strategy, valuation, and practical communication.",
+            path: "/nutrients"
+        },
+        impact: {
+            title: "Our Impact & Global Reach — 6,000+ Members | InteractUp",
+            desc: "Discover InteractUp's measurable community impact across public speaking, social welfare, campus chapters, and live projects.",
+            path: "/impact"
+        }
+    };
+
+    function applySeoForRoute(routeKey) {
+        if (isStandaloneAdminPage()) return;
+        const meta = ROUTE_SEO_META[routeKey] || ROUTE_SEO_META.home;
+        const canonicalUrl = `https://interactup.in${meta.path === "/" ? "/" : meta.path}`;
+        document.title = meta.title;
+        const descTag = document.querySelector('meta[name="description"]');
+        if (descTag) descTag.setAttribute("content", meta.desc);
+        const canTag = document.querySelector('link[rel="canonical"]');
+        if (canTag) canTag.setAttribute("href", canonicalUrl);
+        const ogUrlTag = document.querySelector('meta[property="og:url"]');
+        if (ogUrlTag) ogUrlTag.setAttribute("content", canonicalUrl);
+        const ogTitleTag = document.querySelector('meta[property="og:title"]');
+        if (ogTitleTag) ogTitleTag.setAttribute("content", meta.title);
+        const ogDescTag = document.querySelector('meta[property="og:description"]');
+        if (ogDescTag) ogDescTag.setAttribute("content", meta.desc);
+    }
+
     function updateBrowserRouteUrl(routeKey, options = {}) {
         const targetPath = SPA_ROUTE_MAP[routeKey] || "/";
+        applySeoForRoute(routeKey);
         if (isHttpOrigin() && window.history && typeof window.history.pushState === "function") {
             const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
             const normalizedTarget = targetPath === "/" ? "/" : targetPath;
@@ -8187,6 +8268,7 @@ function initDashboardNavigation() {
 
     function activateRoute(routeKey, options = {}) {
         const normalized = SPA_ROUTE_MAP[routeKey] ? routeKey : "home";
+        applySeoForRoute(normalized);
 
         if (normalized === "impact") {
             if (typeof openImpactShowcase === "function") {

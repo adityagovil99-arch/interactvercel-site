@@ -657,11 +657,128 @@ function isHttpOrigin() {
     return typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol);
 }
 
-function refreshAllUIViews() {
-    if (typeof renderLeaderboardTable === 'function') renderLeaderboardTable();
-    if (typeof renderCoreCommitteeMainView === 'function') renderCoreCommitteeMainView();
-    if (typeof renderLiveEventsCarousel === 'function') renderLiveEventsCarousel();
-    if (typeof renderAllEventsTable === 'function') renderAllEventsTable();
+function isStandaloneAdminPage() {
+    return typeof document !== 'undefined' && Boolean(document.getElementById("admin-standalone-console"));
+}
+
+function getAdminPageUrl() {
+    return isHttpOrigin() ? "/admin" : "admin.html";
+}
+
+function getHomePageUrl() {
+    return isHttpOrigin() ? "/" : "index.html";
+}
+
+let isRedirectingToAdmin = false;
+let isManualLoginInFlight = false;
+let manualHandledLoginUid = null;
+let standaloneLoginErrorReason = null;
+let hasHydratedPortalData = false;
+let portalFetchInFlightUid = null;
+let portalFetchInFlightPromise = null;
+let hasHydratedAdminCloudData = !isHttpOrigin();
+
+function updateAdminSessionBadge(text, bgColor, retryable) {
+    const badge = document.getElementById("admin-session-status-badge");
+    if (!badge) return;
+    badge.textContent = text;
+    if (bgColor) badge.style.background = bgColor;
+    badge.style.cursor = retryable ? "pointer" : "default";
+    badge.title = retryable ? "Click to retry loading live cloud data" : "";
+    if (!badge.dataset.retryBound) {
+        badge.dataset.retryBound = "true";
+        badge.addEventListener("click", () => {
+            if (isHttpOrigin() && !hasHydratedAdminCloudData && auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID) {
+                updateAdminSessionBadge("⏳ Syncing live data...", "#2563eb", false);
+                fetchPortalDataFromBackend(auth.currentUser);
+            }
+        });
+    }
+}
+
+function showStandaloneAdminChecking() {
+    const checking = document.getElementById("admin-standalone-auth-checking");
+    const login = document.getElementById("admin-standalone-login");
+    const consoleEl = document.getElementById("admin-standalone-console");
+    if (checking) checking.style.display = "block";
+    if (login) login.style.display = "none";
+    if (consoleEl) consoleEl.style.display = "none";
+}
+
+function showStandaloneAdminLogin(reason) {
+    const checking = document.getElementById("admin-standalone-auth-checking");
+    const login = document.getElementById("admin-standalone-login");
+    const consoleEl = document.getElementById("admin-standalone-console");
+    const errEl = document.getElementById("admin-standalone-error");
+    if (checking) checking.style.display = "none";
+    if (consoleEl) consoleEl.style.display = "none";
+    if (login) login.style.display = "block";
+    if (reason === "clear") {
+        standaloneLoginErrorReason = null;
+    } else if (reason) {
+        standaloneLoginErrorReason = reason;
+    }
+    if (errEl) {
+        if (standaloneLoginErrorReason === "non_admin") {
+            errEl.textContent = "This account is not a Master Admin. Sign in with Master Admin credentials or return to the website.";
+            errEl.style.display = "block";
+        } else {
+            errEl.style.display = "none";
+        }
+    }
+    const backLink = document.getElementById("link-admin-back-home");
+    if (backLink) backLink.setAttribute("href", getHomePageUrl());
+}
+
+function renderAdminPanelForTab(tabId) {
+    if (tabId === "tab-points") {
+        if (typeof renderAdminCommitteePointsSummary === 'function') renderAdminCommitteePointsSummary();
+        if (typeof renderAdminLeaderboardList === 'function') renderAdminLeaderboardList();
+        if (typeof renderAdminDemeritDropdown === 'function') renderAdminDemeritDropdown();
+        if (typeof renderAdminDemeritsList === 'function') renderAdminDemeritsList();
+        if (typeof renderAdminWarningDropdown === 'function') renderAdminWarningDropdown();
+        if (typeof renderAdminWarningsList === 'function') renderAdminWarningsList();
+        if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
+        if (typeof renderAdminAppreciationDropdown === 'function') renderAdminAppreciationDropdown();
+        if (typeof renderAdminAppreciationsList === 'function') renderAdminAppreciationsList();
+    } else if (tabId === "tab-committee") {
+        if (typeof renderAdminTenureChips === 'function') renderAdminTenureChips();
+        if (typeof renderAdminCommitteeTenureDropdown === 'function') renderAdminCommitteeTenureDropdown();
+        if (typeof renderAdminCommitteeRosterList === 'function') renderAdminCommitteeRosterList();
+    } else if (tabId === "tab-tasks") {
+        if (typeof renderAdminTasksList === 'function') renderAdminTasksList();
+    } else if (tabId === "tab-ratings") {
+        if (typeof renderAdminRatingsFeed === 'function') renderAdminRatingsFeed();
+    } else if (tabId === "tab-events") {
+        if (typeof renderAdminEventsList === 'function') renderAdminEventsList();
+    } else if (tabId === "tab-vault-admin") {
+        if (typeof renderAdminVaultSettings === 'function') renderAdminVaultSettings();
+    } else if (tabId === "tab-passwords") {
+        const teamInput = document.getElementById("admin-edit-team-passcode");
+        const adminInput = document.getElementById("admin-edit-admin-passcode");
+        if (teamInput) teamInput.value = "";
+        if (adminInput) adminInput.value = "";
+    } else if (tabId === "tab-export") {
+        if (typeof renderAdminExportCode === 'function') renderAdminExportCode({ immediate: true });
+    } else if (tabId === "tab-winner-certs") {
+        if (typeof renderAdminWinnerCertsTab === 'function') renderAdminWinnerCertsTab();
+    }
+}
+
+function renderAllAdminPanels() {
+    const teamInput = document.getElementById("admin-edit-team-passcode");
+    const adminInput = document.getElementById("admin-edit-admin-passcode");
+    if (teamInput) teamInput.value = "";
+    if (adminInput) adminInput.value = "";
+
+    if (isStandaloneAdminPage()) {
+        const activeTabEl = document.querySelector("#admin-standalone-console .admin-tab-content.active");
+        const activeTabId = activeTabEl ? activeTabEl.id : "tab-points";
+        renderAdminPanelForTab(activeTabId);
+        return;
+    }
+
+    if (typeof renderAdminCommitteePointsSummary === 'function') renderAdminCommitteePointsSummary();
     if (typeof renderAdminLeaderboardList === 'function') renderAdminLeaderboardList();
     if (typeof renderAdminDemeritDropdown === 'function') renderAdminDemeritDropdown();
     if (typeof renderAdminDemeritsList === 'function') renderAdminDemeritsList();
@@ -669,11 +786,8 @@ function refreshAllUIViews() {
     if (typeof renderAdminWarningsList === 'function') renderAdminWarningsList();
     if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
     if (typeof renderAdminVaultSettings === 'function') renderAdminVaultSettings();
-    if (typeof renderMemberVaultTab === 'function') renderMemberVaultTab();
     if (typeof renderAdminAppreciationDropdown === 'function') renderAdminAppreciationDropdown();
     if (typeof renderAdminAppreciationsList === 'function') renderAdminAppreciationsList();
-    if (typeof renderPublicLeaderboardLogsBin === 'function') renderPublicLeaderboardLogsBin();
-    if (typeof renderMemberLogsBinTab === 'function') renderMemberLogsBinTab();
     if (typeof renderAdminTenureChips === 'function') renderAdminTenureChips();
     if (typeof renderAdminCommitteeTenureDropdown === 'function') renderAdminCommitteeTenureDropdown();
     if (typeof renderAdminCommitteeRosterList === 'function') renderAdminCommitteeRosterList();
@@ -681,7 +795,40 @@ function refreshAllUIViews() {
     if (typeof renderAdminRatingsFeed === 'function') renderAdminRatingsFeed();
     if (typeof renderAdminEventsList === 'function') renderAdminEventsList();
     if (typeof renderAdminExportCode === 'function') renderAdminExportCode();
-    if (typeof renderImpactShowcase === 'function') renderImpactShowcase();
+    if (typeof renderAdminWinnerCertsTab === 'function') renderAdminWinnerCertsTab();
+}
+
+function showStandaloneAdminConsole() {
+    standaloneLoginErrorReason = null;
+    const checking = document.getElementById("admin-standalone-auth-checking");
+    const login = document.getElementById("admin-standalone-login");
+    const consoleEl = document.getElementById("admin-standalone-console");
+    if (checking) checking.style.display = "none";
+    if (login) login.style.display = "none";
+    if (consoleEl) consoleEl.style.display = "block";
+    isAdminModeActive = true;
+    document.body.classList.add("admin-mode-active");
+    if (!hasHydratedAdminCloudData && isHttpOrigin()) {
+        updateAdminSessionBadge("⏳ Syncing live data...", "#2563eb");
+    } else {
+        updateAdminSessionBadge("👑 Session Active", "#10b981");
+    }
+    renderAllAdminPanels();
+}
+
+function refreshAllUIViews() {
+    const standaloneAdmin = isStandaloneAdminPage();
+    if (!standaloneAdmin) {
+        if (typeof renderLeaderboardTable === 'function') renderLeaderboardTable();
+        if (typeof renderCoreCommitteeMainView === 'function') renderCoreCommitteeMainView();
+        if (typeof renderLiveEventsCarousel === 'function') renderLiveEventsCarousel();
+        if (typeof renderAllEventsTable === 'function') renderAllEventsTable();
+        if (typeof renderMemberVaultTab === 'function') renderMemberVaultTab();
+        if (typeof renderPublicLeaderboardLogsBin === 'function') renderPublicLeaderboardLogsBin();
+        if (typeof renderMemberLogsBinTab === 'function') renderMemberLogsBinTab();
+        if (typeof renderImpactShowcase === 'function') renderImpactShowcase();
+    }
+    renderAllAdminPanels();
 }
 
 function clearPrivateDataFromState() {
@@ -754,11 +901,12 @@ function applyCloudData(cloud) {
 }
 
 async function fetchPublicDataFromBackend() {
-    if (!isHttpOrigin()) return false;
+    if (!isHttpOrigin() || hasHydratedPortalData) return false;
     try {
         const res = await fetch('/api/public-data', { cache: 'no-store' });
         if (!res.ok) return false;
         const json = await res.json();
+        if (hasHydratedPortalData) return true;
         if (json && json.ok && json.data) {
             applyCloudData(json.data);
             return true;
@@ -769,36 +917,73 @@ async function fetchPublicDataFromBackend() {
     return false;
 }
 
-async function fetchPortalDataFromBackend(user) {
-    if (!isHttpOrigin() || !user || typeof user.getIdToken !== 'function') return null;
-    try {
-        const token = await user.getIdToken();
-        const res = await fetch('/api/portal-data', {
-            method: 'GET',
-            headers: { 'Authorization': 'Bearer ' + token },
-            cache: 'no-store'
-        });
-        if (res.status === 503 || res.status === 404) return null; // Not configured yet
-        const json = await res.json();
-        if (!res.ok) return { error: json && json.error ? json.error : 'unauthorized' };
-
-        if (json.role === 'admin' && json.data) {
-            applyCloudData(json.data);
-            return { role: 'admin' };
+function fetchPortalDataFromBackend(user) {
+    if (!isHttpOrigin() || !user || typeof user.getIdToken !== 'function') {
+        if (user && user.uid === ADMIN_AUTH_UID) {
+            hasHydratedAdminCloudData = true;
+            updateAdminSessionBadge("👑 Session Active", "#10b981", false);
         }
-        if (json.role === 'member' && json.member) {
-            if (json.privateData) {
-                appTeamData.demerits = Array.isArray(json.privateData.demerits) ? json.privateData.demerits : [];
-                appTeamData.warnings = Array.isArray(json.privateData.warnings) ? json.privateData.warnings : [];
-                appTeamData.offerLetterRequests = Array.isArray(json.privateData.offerLetterRequests) ? json.privateData.offerLetterRequests : [];
-                appTeamData.peerRatings = Array.isArray(json.privateData.peerRatings) ? json.privateData.peerRatings : [];
-            }
-            return { role: 'member', member: json.member };
-        }
-    } catch (e) {
-        console.warn('Portal backend fetch skipped:', e);
+        return Promise.resolve(null);
     }
-    return null;
+
+    if (portalFetchInFlightPromise && portalFetchInFlightUid === user.uid) {
+        return portalFetchInFlightPromise;
+    }
+
+    portalFetchInFlightUid = user.uid;
+    let hydratedAdminOk = false;
+    portalFetchInFlightPromise = (async () => {
+        try {
+            const token = await user.getIdToken();
+            const res = await fetch('/api/portal-data', {
+                method: 'GET',
+                headers: { 'Authorization': 'Bearer ' + token },
+                cache: 'no-store'
+            });
+            if (res.status === 503 || res.status === 404) {
+                if (user.uid === ADMIN_AUTH_UID) hydratedAdminOk = true;
+                return null; // Not configured yet
+            }
+            const json = await res.json();
+            if (!res.ok) return { error: json && json.error ? json.error : 'unauthorized' };
+
+            if (json.role === 'admin' && json.data) {
+                hasHydratedPortalData = true;
+                hydratedAdminOk = true;
+                applyCloudData(json.data);
+                return { role: 'admin' };
+            }
+            if (json.role === 'member' && json.member) {
+                hasHydratedPortalData = true;
+                if (json.privateData) {
+                    appTeamData.demerits = Array.isArray(json.privateData.demerits) ? json.privateData.demerits : [];
+                    appTeamData.warnings = Array.isArray(json.privateData.warnings) ? json.privateData.warnings : [];
+                    appTeamData.offerLetterRequests = Array.isArray(json.privateData.offerLetterRequests) ? json.privateData.offerLetterRequests : [];
+                    appTeamData.peerRatings = Array.isArray(json.privateData.peerRatings) ? json.privateData.peerRatings : [];
+                }
+                return { role: 'member', member: json.member };
+            }
+        } catch (e) {
+            console.warn('Portal backend fetch skipped:', e);
+        }
+        return null;
+    })().finally(() => {
+        if (user && user.uid === ADMIN_AUTH_UID) {
+            if (hydratedAdminOk) {
+                hasHydratedAdminCloudData = true;
+                updateAdminSessionBadge("👑 Session Active", "#10b981", false);
+            } else {
+                hasHydratedAdminCloudData = false;
+                updateAdminSessionBadge("⚠️ Sync Failed (Retry)", "#ef4444", true);
+            }
+        }
+        if (portalFetchInFlightUid === user.uid) {
+            portalFetchInFlightUid = null;
+            portalFetchInFlightPromise = null;
+        }
+    });
+
+    return portalFetchInFlightPromise;
 }
 
 async function sendMemberActionToBackend(payload) {
@@ -824,16 +1009,28 @@ try {
         if (!firebase.apps.length) {
             firebase.initializeApp(firebaseConfig);
         }
-        db = firebase.firestore();
+        db = (typeof firebase.firestore === 'function') ? firebase.firestore() : null;
         if (typeof firebase.auth === 'function') {
             auth = firebase.auth();
             auth.onAuthStateChanged(async (user) => {
+                if (isRedirectingToAdmin || isManualLoginInFlight) return;
+                if (user && manualHandledLoginUid === user.uid) return;
                 sessionStorage.removeItem("interactup_is_admin");
                 sessionStorage.removeItem("interactup_member_id");
                 if (user && user.uid === ADMIN_AUTH_UID) {
-                    await fetchPortalDataFromBackend(user);
-                    if (typeof activateAdminMode === 'function') activateAdminMode();
+                    if (isStandaloneAdminPage()) {
+                        manualHandledLoginUid = user.uid;
+                        showStandaloneAdminConsole();
+                        fetchPortalDataFromBackend(user);
+                    } else {
+                        if (typeof activateAdminMode === 'function') activateAdminMode();
+                        await fetchPortalDataFromBackend(user);
+                    }
                 } else if (user) {
+                    if (isStandaloneAdminPage()) {
+                        showStandaloneAdminLogin("non_admin");
+                        return;
+                    }
                     if (typeof isAdminModeActive !== 'undefined' && isAdminModeActive && typeof deactivateAdminMode === 'function') {
                         isAdminModeActive = false;
                         document.body.classList.remove("admin-mode-active");
@@ -859,8 +1056,17 @@ try {
                         auth.signOut().catch(() => {});
                     }
                 } else {
+                    manualHandledLoginUid = null;
                     currentLoggedInMember = null;
+                    hasHydratedPortalData = false;
+                    hasHydratedAdminCloudData = !isHttpOrigin();
                     clearPrivateDataFromState();
+                    if (isStandaloneAdminPage()) {
+                        if (typeof isAdminModeActive !== 'undefined') isAdminModeActive = false;
+                        document.body.classList.remove("admin-mode-active");
+                        showStandaloneAdminLogin();
+                        return;
+                    }
                     if (typeof isAdminModeActive !== 'undefined' && isAdminModeActive) {
                         isAdminModeActive = false;
                         document.body.classList.remove("admin-mode-active");
@@ -878,27 +1084,34 @@ try {
         }
         console.log("🔥 Firebase initialized. Loading public & cloud data...");
 
-        // Prefer secure Vercel backend endpoint for public data
-        fetchPublicDataFromBackend().then((loadedFromApi) => {
-            if (loadedFromApi) return;
-            // Fallback to direct Firestore listener if backend env is not configured yet
-            db.collection("interactup_config").doc("team_data").onSnapshot((doc) => {
-                if (doc.exists) {
-                    applyCloudData(doc.data());
-                } else if (!READ_ONLY_SHOWCASE_MODE && !isFirestoreSeeded && auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID) {
-                    isFirestoreSeeded = true;
-                    console.log("🔥 Initializing Firestore document with current team data...");
-                    db.collection("interactup_config").doc("team_data").set(appTeamData)
-                        .then(() => console.log("🔥 Successfully seeded Firestore with initial team data!"))
-                        .catch(err => console.error("Firestore seed error:", err));
-                }
-            }, (err) => {
-                console.warn("Firestore sync warning (falling back to local cache):", err);
+        // Prefer secure Vercel backend endpoint for public data (skip on standalone admin page to avoid extra startup network work)
+        if (!isStandaloneAdminPage()) {
+            fetchPublicDataFromBackend().then((loadedFromApi) => {
+                if (loadedFromApi || !db) return;
+                // Fallback to direct Firestore listener if backend env is not configured yet
+                db.collection("interactup_config").doc("team_data").onSnapshot((doc) => {
+                    if (doc.exists) {
+                        applyCloudData(doc.data());
+                    } else if (!READ_ONLY_SHOWCASE_MODE && !isFirestoreSeeded && auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID) {
+                        isFirestoreSeeded = true;
+                        console.log("🔥 Initializing Firestore document with current team data...");
+                        db.collection("interactup_config").doc("team_data").set(appTeamData)
+                            .then(() => console.log("🔥 Successfully seeded Firestore with initial team data!"))
+                            .catch(err => console.error("Firestore seed error:", err));
+                    }
+                }, (err) => {
+                    console.warn("Firestore sync warning (falling back to local cache):", err);
+                });
             });
-        });
+        }
+    } else if (isStandaloneAdminPage()) {
+        showStandaloneAdminLogin();
     }
 } catch (e) {
     console.warn("Firebase initialization skipped or failed:", e);
+    if (isStandaloneAdminPage()) {
+        showStandaloneAdminLogin();
+    }
 }
 
 let liveEvents = appTeamData.competitions;
@@ -1133,6 +1346,10 @@ let adminCommPhotoData = "";
 
 function saveTeamData() {
     if (READ_ONLY_SHOWCASE_MODE) return;
+    if (isStandaloneAdminPage() && isHttpOrigin() && !hasHydratedAdminCloudData) {
+        alert("Still syncing latest cloud data. Please wait a moment and try again.");
+        return;
+    }
     try {
         localStorage.setItem("interactup_team_portal_data", JSON.stringify(appTeamData));
         localStorage.setItem("interactup_events", JSON.stringify(appTeamData.competitions));
@@ -1171,6 +1388,12 @@ function saveTeamData() {
                     })
                     .catch(err => {
                         console.error("Cloud sync error:", err);
+                        const cloudSyncStatus = document.getElementById("cloud-sync-status");
+                        if (cloudSyncStatus) {
+                            cloudSyncStatus.style.display = "block";
+                            cloudSyncStatus.style.color = "#ef4444";
+                            cloudSyncStatus.textContent = "❌ Auto-save to cloud failed. Please check connection and retry Save & Export.";
+                        }
                     });
             } else if (db) {
                 db.collection("interactup_config").doc("team_data").set(appTeamData)
@@ -1182,23 +1405,14 @@ function saveTeamData() {
         console.error("Failed to save team data to localStorage", e);
     }
     liveEvents = appTeamData.competitions;
-    renderLeaderboardTable();
-    renderCoreCommitteeMainView();
-    renderAdminLeaderboardList();
-    if (typeof renderAdminDemeritDropdown === 'function') renderAdminDemeritDropdown();
-    if (typeof renderAdminDemeritsList === 'function') renderAdminDemeritsList();
-    if (typeof renderAdminWarningDropdown === 'function') renderAdminWarningDropdown();
-    if (typeof renderAdminWarningsList === 'function') renderAdminWarningsList();
-    if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
-    if (typeof renderAdminVaultSettings === 'function') renderAdminVaultSettings();
-    if (typeof renderMemberVaultTab === 'function') renderMemberVaultTab();
-    renderAdminTenureChips();
-    renderAdminCommitteeTenureDropdown();
-    renderAdminCommitteeRosterList();
-    if (typeof renderAdminTasksList === 'function') renderAdminTasksList();
-    if (typeof renderAdminRatingsFeed === 'function') renderAdminRatingsFeed();
-    if (typeof renderMemberPortal === 'function' && typeof currentLoggedInMember !== 'undefined' && currentLoggedInMember) renderMemberPortal();
-    renderAdminExportCode();
+    const standaloneAdmin = isStandaloneAdminPage();
+    if (!standaloneAdmin) {
+        renderLeaderboardTable();
+        renderCoreCommitteeMainView();
+        if (typeof renderMemberVaultTab === 'function') renderMemberVaultTab();
+        if (typeof renderMemberPortal === 'function' && typeof currentLoggedInMember !== 'undefined' && currentLoggedInMember) renderMemberPortal();
+    }
+    renderAllAdminPanels();
 }
 
 function renderCommitteeBenefitsContent() {
@@ -1629,6 +1843,137 @@ function renderLeaderboardTable(filterText = "") {
     }).join("");
 }
 
+function getMemberPointsSummary(memberOrName) {
+    const member = typeof memberOrName === 'string' ? { name: memberOrName } : (memberOrName || {});
+    const cleanName = (member.name || "").trim().toLowerCase();
+    const leaderItem = (appTeamData.leaderboard || []).find(
+        l => l && l.name && cleanName && l.name.trim().toLowerCase() === cleanName
+    );
+    const appreciationPoints = leaderItem ? (Number(leaderItem.points) || 0) : 0;
+
+    const myDemerits = (appTeamData.demerits || []).filter(d =>
+        d && (
+            (d.memberId && member.id && d.memberId === member.id) ||
+            (d.memberName && cleanName && d.memberName.trim().toLowerCase() === cleanName)
+        )
+    );
+    const negativePoints = myDemerits.reduce((acc, d) => acc + (Number(d.points) || 0), 0);
+
+    const myCitations = (appTeamData.appreciations || []).filter(a =>
+        a && (
+            (a.memberId && member.id && a.memberId === member.id) ||
+            (a.memberName && cleanName && a.memberName.trim().toLowerCase() === cleanName)
+        )
+    );
+    const citationPoints = myCitations.reduce((acc, a) => acc + (Number(a.points) || 0), 0);
+
+    const myWarnings = (appTeamData.warnings || []).filter(w =>
+        w && (
+            (w.memberId && member.id && w.memberId === member.id) ||
+            (w.memberName && cleanName && w.memberName.trim().toLowerCase() === cleanName)
+        )
+    );
+
+    return {
+        appreciationPoints,
+        negativePoints,
+        demeritCount: myDemerits.length,
+        citationPoints,
+        citationCount: myCitations.length,
+        warningCount: myWarnings.length
+    };
+}
+
+function renderAdminCommitteePointsSummary() {
+    const tbody = document.getElementById("admin-committee-points-summary-tbody");
+    const countBadge = document.getElementById("admin-comm-points-count-badge");
+    const totalsBar = document.getElementById("admin-comm-points-totals-bar");
+    const tenureFilter = document.getElementById("admin-comm-points-tenure-filter");
+    const searchInput = document.getElementById("admin-comm-points-search");
+    if (!tbody) return;
+
+    const tenures = Array.isArray(appTeamData.tenures) ? appTeamData.tenures : [];
+    if (tenureFilter) {
+        const prevVal = tenureFilter.value || "__all__";
+        tenureFilter.innerHTML = `<option value="__all__">All Tenures</option>` +
+            tenures.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+        if (prevVal === "__all__" || tenures.includes(prevVal)) {
+            tenureFilter.value = prevVal;
+        }
+        if (!tenureFilter.dataset.bound) {
+            tenureFilter.dataset.bound = "true";
+            tenureFilter.addEventListener("change", renderAdminCommitteePointsSummary);
+        }
+    }
+
+    if (searchInput && !searchInput.dataset.bound) {
+        searchInput.dataset.bound = "true";
+        searchInput.addEventListener("input", renderAdminCommitteePointsSummary);
+    }
+
+    const selectedTenure = tenureFilter ? tenureFilter.value : "__all__";
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+
+    const allMembers = Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : [];
+    const filtered = allMembers.filter(m => {
+        if (!m) return false;
+        if (selectedTenure !== "__all__" && m.tenure !== selectedTenure) return false;
+        if (query) {
+            const hay = `${m.name || ""} ${m.desc || ""} ${m.tenure || ""}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+        }
+        return true;
+    });
+
+    if (countBadge) {
+        countBadge.textContent = `${filtered.length} Member${filtered.length === 1 ? "" : "s"}`;
+    }
+
+    let totalAppreciation = 0;
+    let totalNegative = 0;
+    const rows = filtered.map(m => {
+        const s = getMemberPointsSummary(m);
+        totalAppreciation += s.appreciationPoints;
+        totalNegative += s.negativePoints;
+        return { member: m, summary: s };
+    });
+
+    if (totalsBar) {
+        totalsBar.innerHTML = `
+            <span class="admin-points-pill-pos">🌟 Total Appreciation: ${totalAppreciation} pts</span>
+            <span class="${totalNegative < 0 ? 'admin-points-pill-neg' : 'admin-points-pill-zero'}">⚠️ Total Negative: ${totalNegative} pts</span>
+        `;
+    }
+
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 18px; color: var(--text-muted); font-size: 0.84rem;">No committee members match the current filter.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = rows.map(({ member: m, summary: s }) => {
+        const negClass = s.negativePoints < 0 ? "admin-points-pill-neg" : "admin-points-pill-zero";
+        const negLabel = s.negativePoints < 0
+            ? `⚠️ ${s.negativePoints} pts (${s.demeritCount})`
+            : `0 pts`;
+        return `
+            <tr>
+                <td>
+                    <div style="font-weight: 800; font-size: 0.86rem; color: var(--text-primary);">${escapeHtml(m.name || "")}</div>
+                    <div style="font-size: 0.72rem; color: var(--text-muted);">${escapeHtml(m.desc || "Member")} &bull; ${escapeHtml(m.tenure || "")}</div>
+                </td>
+                <td>
+                    <span class="admin-points-pill-pos">🌟 ${s.appreciationPoints} pts</span>
+                    ${s.citationCount > 0 ? `<div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 2px;">${s.citationCount} citation${s.citationCount === 1 ? "" : "s"} (+${s.citationPoints} pts)</div>` : ''}
+                </td>
+                <td>
+                    <span class="${negClass}">${negLabel}</span>
+                    ${s.warningCount > 0 ? `<div style="font-size: 0.7rem; color: #ea580c; font-weight: 700; margin-top: 2px;">${s.warningCount} warning${s.warningCount === 1 ? "" : "s"}</div>` : ''}
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
 // 3. ADMIN: DIRECT POINTS REWRITER & LEADERBOARD TABLE
 function renderAdminLeaderboardList() {
     const tbody = document.getElementById("admin-leaderboard-list");
@@ -1637,15 +1982,24 @@ function renderAdminLeaderboardList() {
     const sorted = [...appTeamData.leaderboard].sort((a, b) => (b.points || 0) - (a.points || 0));
     
     if (sorted.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 20px; color: var(--text-muted);">No members added yet. Add one on the left!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">No members added yet. Add one on the left!</td></tr>`;
         return;
     }
     
-    tbody.innerHTML = sorted.map((m, idx) => `
+    tbody.innerHTML = sorted.map((m, idx) => {
+        const commMatch = (appTeamData.committeeMembers || []).find(
+            c => c && c.name && m.name && c.name.trim().toLowerCase() === m.name.trim().toLowerCase()
+        );
+        const s = getMemberPointsSummary(commMatch || m);
+        const negClass = s.negativePoints < 0 ? "admin-points-pill-neg" : "admin-points-pill-zero";
+        return `
         <tr>
             <td style="font-size: 0.88rem; color: var(--text-primary); font-weight: 700;">
                 <span style="color: var(--primary); font-weight: 800; font-size: 0.78rem; margin-right: 4px;">#${idx + 1}</span>
                 <strong>${escapeHtml(m.name)}</strong>
+            </td>
+            <td>
+                <span class="${negClass}">${s.negativePoints < 0 ? `⚠️ ${s.negativePoints} pts` : '0 pts'}</span>
             </td>
             <td>
                 <div style="display: flex; align-items: center; gap: 4px;">
@@ -1665,7 +2019,8 @@ function renderAdminLeaderboardList() {
                 <button type="button" class="btn-delete-row" data-id="${m.id}" title="Remove Member">✕</button>
             </td>
         </tr>
-    `).join("");
+    `;
+    }).join("");
     
     // Wire Direct Rewrite Set buttons
     tbody.querySelectorAll(".btn-set-points").forEach(btn => {
@@ -2359,12 +2714,15 @@ function renderAdminCommitteeRosterList() {
         return;
     }
     
-    list.innerHTML = members.map((m, idx) => `
-        <div class="admin-comm-item-card" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; ${m.portalHidden ? 'opacity: 0.6;' : ''}">
-            <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+    list.innerHTML = members.map((m, idx) => {
+        const s = getMemberPointsSummary(m);
+        const negClass = s.negativePoints < 0 ? "admin-points-pill-neg" : "admin-points-pill-zero";
+        return `
+        <div class="admin-comm-item-card" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; ${m.portalHidden ? 'opacity: 0.6;' : ''}">
+            <div style="display: flex; align-items: center; gap: 12px; flex: 1 1 220px; min-width: 0;">
                 <span style="font-weight: 800; font-size: 0.82rem; color: var(--primary); min-width: 26px;">#${idx + 1}</span>
                 <img src="${m.image || 'assets/images/logo.png'}" alt="${escapeHtml(m.name)}" class="admin-comm-item-img" onerror="this.src='assets/images/logo.png'">
-                <div class="admin-comm-item-info">
+                <div class="admin-comm-item-info" style="min-width: 0;">
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <span class="admin-comm-item-name" style="font-weight: 800; font-size: 0.95rem;">${escapeHtml(m.name)}</span>
                         <span style="font-size: 0.72rem; background: rgba(37, 99, 235, 0.1); color: var(--primary); padding: 1px 8px; border-radius: 4px; font-weight: 700;">
@@ -2376,6 +2734,10 @@ function renderAdminCommitteeRosterList() {
                     <span class="admin-comm-item-tenure" style="font-size: 0.76rem; color: var(--text-muted);">${escapeHtml(m.tenure)}</span>
                     <p class="admin-comm-item-desc" style="font-size: 0.8rem; margin: 4px 0 0 0; color: var(--text-secondary);">${escapeHtml(m.desc)}</p>
                     ${m.trait ? `<div style="font-size: 0.74rem; color: #ea580c; font-weight: 700; margin-top: 2px;">🏷️ ${escapeHtml(m.trait)}</div>` : ''}
+                    <div class="admin-comm-points-pills">
+                        <span class="admin-points-pill-pos">🌟 Appreciation: ${s.appreciationPoints} pts</span>
+                        <span class="${negClass}">⚠️ Negative: ${s.negativePoints} pts${s.demeritCount > 0 ? ` (${s.demeritCount})` : ''}</span>
+                    </div>
                 </div>
             </div>
             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
@@ -2387,7 +2749,8 @@ function renderAdminCommitteeRosterList() {
                 <button type="button" class="btn-order-delete btn-delete-row" data-id="${m.id}" title="Delete Member & Portal">🗑️</button>
             </div>
         </div>
-    `).join("");
+    `;
+    }).join("");
     
     list.querySelectorAll(".btn-edit-comm-member").forEach(btn => {
         btn.addEventListener("click", function() {
@@ -2774,9 +3137,13 @@ function renderAdminRatingsFeed() {
 }
 
 // 9. ADMIN: EXPORT CODE GENERATOR
-function renderAdminExportCode() {
+function renderAdminExportCode(options = {}) {
     const textarea = document.getElementById("admin-export-textarea");
     if (!textarea) return;
+    const exportTab = document.getElementById("tab-export");
+    if (!options.immediate && isStandaloneAdminPage() && exportTab && !exportTab.classList.contains("active")) {
+        return;
+    }
     textarea.value = `const DEFAULT_TEAM_DATA = ${JSON.stringify(appTeamData, null, 4)};`;
 }
 
@@ -2785,34 +3152,12 @@ let isAdminModeActive = false;
 
 function openAdminMasterConsole() {
     if (READ_ONLY_SHOWCASE_MODE || !auth || !auth.currentUser || auth.currentUser.uid !== ADMIN_AUTH_UID) return;
-    const adminMasterModal = document.getElementById("admin-master-modal");
-    if (!adminMasterModal) return;
-    
-    // Populate admin fields
-    const teamInput = document.getElementById("admin-edit-team-passcode");
-    const adminInput = document.getElementById("admin-edit-admin-passcode");
-    if (teamInput) teamInput.value = "";
-    if (adminInput) adminInput.value = "";
-    
-    renderAdminLeaderboardList();
-    renderAdminDemeritDropdown();
-    renderAdminDemeritsList();
-    renderAdminWarningDropdown();
-    renderAdminWarningsList();
-    renderAdminOfferLetterRequestsList();
-    renderAdminVaultSettings();
-    renderAdminAppreciationDropdown();
-    renderAdminAppreciationsList();
-    renderAdminTenureChips();
-    renderAdminCommitteeTenureDropdown();
-    renderAdminCommitteeRosterList();
-    renderAdminTasksList();
-    renderAdminRatingsFeed();
-    renderAdminEventsList();
-    renderAdminExportCode();
-    if (typeof renderAdminWinnerCertsTab === 'function') renderAdminWinnerCertsTab();
-    
-    adminMasterModal.classList.add("active");
+    if (!isStandaloneAdminPage()) {
+        isRedirectingToAdmin = true;
+        window.location.assign(getAdminPageUrl());
+        return;
+    }
+    showStandaloneAdminConsole();
     playClickSound();
 }
 
@@ -2840,6 +3185,9 @@ function activateAdminMode() {
 
 function deactivateAdminMode() {
     isAdminModeActive = false;
+    isRedirectingToAdmin = false;
+    manualHandledLoginUid = null;
+    standaloneLoginErrorReason = null;
     sessionStorage.removeItem("interactup_is_admin");
     if (auth && auth.currentUser) {
         auth.signOut().catch(() => {});
@@ -2858,9 +3206,13 @@ function deactivateAdminMode() {
     
     const adminMasterModal = document.getElementById("admin-master-modal");
     if (adminMasterModal) adminMasterModal.classList.remove("active");
-    
-    renderCoreCommitteeMainView();
-    if (typeof renderImpactShowcase === 'function') renderImpactShowcase();
+
+    if (isStandaloneAdminPage()) {
+        showStandaloneAdminLogin("clear");
+    } else {
+        renderCoreCommitteeMainView();
+        if (typeof renderImpactShowcase === 'function') renderImpactShowcase();
+    }
     playClickSound();
 }
 
@@ -2917,8 +3269,12 @@ function setupModalsController() {
     const btnBrowseSite = document.getElementById("btn-admin-browse-site");
     if (btnBrowseSite) {
         btnBrowseSite.addEventListener("click", () => {
-            if (adminMasterModal) adminMasterModal.classList.remove("active");
             playClickSound();
+            if (isStandaloneAdminPage()) {
+                window.location.assign(getHomePageUrl());
+                return;
+            }
+            if (adminMasterModal) adminMasterModal.classList.remove("active");
         });
     }
     
@@ -2960,27 +3316,30 @@ function setupModalsController() {
     if (adminTrigger) {
         adminTrigger.addEventListener("click", (e) => {
             e.preventDefault();
-            openTeamLoginPrompt();
             playClickSound();
+            if (typeof currentLoggedInMember !== 'undefined' && currentLoggedInMember && !(auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID)) {
+                openMemberPortal(currentLoggedInMember);
+                return;
+            }
+            if (!isStandaloneAdminPage()) {
+                isRedirectingToAdmin = true;
+                window.location.assign(getAdminPageUrl());
+                return;
+            }
+            openTeamLoginPrompt();
         });
     }
-    
-    function openTeamLoginPrompt() {
-        if (isAdminModeActive) {
-            openAdminMasterConsole();
-            return;
-        }
-        if (currentLoggedInMember) {
-            openMemberPortal(currentLoggedInMember);
-            return;
-        }
-        if (teamLoginModal) {
-            teamLoginModal.classList.add("active");
-            if (passcodeField) {
-                passcodeField.value = "";
-                setTimeout(() => passcodeField.focus(), 150);
-            }
-        }
+
+    const linkOpenAdminPortalPage = document.getElementById("link-open-admin-portal-page");
+    if (linkOpenAdminPortalPage) {
+        linkOpenAdminPortalPage.setAttribute("href", getAdminPageUrl());
+        linkOpenAdminPortalPage.addEventListener("click", (e) => {
+            e.preventDefault();
+            playClickSound();
+            isRedirectingToAdmin = true;
+            if (teamLoginModal) teamLoginModal.classList.remove("active");
+            window.location.assign(getAdminPageUrl());
+        });
     }
     
     // Close buttons for Team Login, Leaderboard, Admin Master
@@ -3012,7 +3371,7 @@ function setupModalsController() {
     const btnValidatePasscode = document.getElementById("btn-validate-team-passcode");
     
     function validateTeamPasscode() {
-        if (READ_ONLY_SHOWCASE_MODE) return;
+        if (READ_ONLY_SHOWCASE_MODE || isManualLoginInFlight) return;
         const email = (emailField ? emailField.value : "").trim();
         const password = (passcodeField ? passcodeField.value : "").trim();
         if (!email || !password) {
@@ -3030,26 +3389,93 @@ function setupModalsController() {
             return;
         }
 
-        if (btnValidatePasscode) btnValidatePasscode.disabled = true;
+        isManualLoginInFlight = true;
+        if (btnValidatePasscode) {
+            btnValidatePasscode.disabled = true;
+            btnValidatePasscode.textContent = "Signing in...";
+        }
+        if (passcodeError) passcodeError.style.display = "none";
+
+        const resetLoginButton = () => {
+            isManualLoginInFlight = false;
+            if (btnValidatePasscode) {
+                btnValidatePasscode.disabled = false;
+                btnValidatePasscode.textContent = "Sign In to Portal";
+            }
+        };
+
         auth.signInWithEmailAndPassword(email, password)
             .then(async (cred) => {
-                if (btnValidatePasscode) btnValidatePasscode.disabled = false;
                 const user = cred.user;
                 if (passcodeError) passcodeError.style.display = "none";
                 if (passcodeField) passcodeField.value = "";
                 if (emailField) emailField.value = "";
 
-                const backendResult = await fetchPortalDataFromBackend(user);
-
                 if (user && user.uid === ADMIN_AUTH_UID) {
+                    isRedirectingToAdmin = true;
+                    isManualLoginInFlight = false;
+                    if (btnValidatePasscode) btnValidatePasscode.textContent = "Opening Admin Portal...";
                     if (teamLoginModal) teamLoginModal.classList.remove("active");
-                    activateAdminMode();
-                    openAdminMasterConsole();
+                    window.location.assign(getAdminPageUrl());
                     return;
                 }
 
+                const completeMemberLogin = (matchedMember) => {
+                    currentLoggedInMember = matchedMember;
+                    const btnTeam = document.getElementById("btn-team-login-trigger");
+                    if (btnTeam) {
+                        const label = btnTeam.querySelector(".nav-label");
+                        if (label) label.textContent = `👤 ${matchedMember.name}`;
+                        btnTeam.style.borderColor = "#10b981";
+                    }
+                    if (teamLoginModal) teamLoginModal.classList.remove("active");
+                    openMemberPortal(matchedMember);
+                };
+
+                const localMatchedMember = resolveCommitteeMemberFromUser(user);
+                if (localMatchedMember) {
+                    if (localMatchedMember.portalLocked) {
+                        await auth.signOut().catch(() => {});
+                        resetLoginButton();
+                        if (passcodeError) {
+                            passcodeError.textContent = "Your Member Portal is currently locked by the Master Admin.";
+                            passcodeError.style.display = "block";
+                        }
+                        return;
+                    }
+                    manualHandledLoginUid = user ? user.uid : null;
+                    resetLoginButton();
+                    completeMemberLogin(localMatchedMember);
+                    fetchPortalDataFromBackend(user).then((backendResult) => {
+                        if (!currentLoggedInMember) return;
+                        const isLocked = backendResult && (backendResult.error === 'portal_locked' || (backendResult.member && backendResult.member.portalLocked));
+                        const isMissingProfile = backendResult && backendResult.error === 'no_committee_profile';
+                        if (isLocked || isMissingProfile) {
+                            manualHandledLoginUid = null;
+                            if (typeof closeMemberPortal === 'function') closeMemberPortal();
+                            if (teamLoginModal) teamLoginModal.classList.add("active");
+                            if (passcodeError) {
+                                passcodeError.textContent = isLocked
+                                    ? "Your Member Portal is currently locked by the Master Admin."
+                                    : "No committee member profile linked to this email.";
+                                passcodeError.style.display = "block";
+                            }
+                            return;
+                        }
+                        if (backendResult && backendResult.member && currentLoggedInMember) {
+                            currentLoggedInMember = backendResult.member;
+                            if (typeof renderMemberPortal === 'function') renderMemberPortal();
+                        }
+                    });
+                    return;
+                }
+
+                if (btnValidatePasscode) btnValidatePasscode.textContent = "Loading your portal...";
+                const backendResult = await fetchPortalDataFromBackend(user);
+
                 if (backendResult && backendResult.error === 'portal_locked') {
-                    auth.signOut().catch(() => {});
+                    await auth.signOut().catch(() => {});
+                    resetLoginButton();
                     if (passcodeError) {
                         passcodeError.textContent = "Your Member Portal is currently locked by the Master Admin.";
                         passcodeError.style.display = "block";
@@ -3062,29 +3488,39 @@ function setupModalsController() {
                     : resolveCommitteeMemberFromUser(user);
                 if (matchedMember) {
                     if (matchedMember.portalLocked) {
-                        auth.signOut().catch(() => {});
+                        await auth.signOut().catch(() => {});
+                        resetLoginButton();
                         if (passcodeError) {
                             passcodeError.textContent = "Your Member Portal is currently locked by the Master Admin.";
                             passcodeError.style.display = "block";
                         }
                         return;
                     }
-                    if (teamLoginModal) teamLoginModal.classList.remove("active");
-                    openMemberPortal(matchedMember);
+                    manualHandledLoginUid = user ? user.uid : null;
+                    resetLoginButton();
+                    completeMemberLogin(matchedMember);
                     return;
                 }
 
                 // Authenticated user without a matching committee profile
-                auth.signOut().catch(() => {});
+                await auth.signOut().catch(() => {});
+                resetLoginButton();
                 if (passcodeError) {
                     passcodeError.textContent = "No committee member profile linked to this email.";
                     passcodeError.style.display = "block";
                 }
             })
-            .catch(() => {
-                if (btnValidatePasscode) btnValidatePasscode.disabled = false;
+            .catch((err) => {
+                resetLoginButton();
                 if (passcodeError) {
-                    passcodeError.textContent = "Invalid email or password. Please check with Master Admin.";
+                    const code = err && err.code ? err.code : "";
+                    if (code === "auth/network-request-failed") {
+                        passcodeError.textContent = "Network error while signing in. Please check your connection and try again.";
+                    } else if (code === "auth/too-many-requests") {
+                        passcodeError.textContent = "Too many failed attempts. Please wait a moment and try again.";
+                    } else {
+                        passcodeError.textContent = "Invalid email or password. Please check with Master Admin.";
+                    }
                     passcodeError.style.display = "block";
                     passcodeError.style.animation = 'none';
                     passcodeError.offsetHeight;
@@ -3497,17 +3933,7 @@ function setupModalsController() {
             const targetTab = document.getElementById(tabId);
             if (targetTab) targetTab.classList.add("active");
             
-            if (tabId === "tab-points") {
-                if (typeof renderAdminWarningDropdown === 'function') renderAdminWarningDropdown();
-                if (typeof renderAdminWarningsList === 'function') renderAdminWarningsList();
-                if (typeof renderAdminDemeritDropdown === 'function') renderAdminDemeritDropdown();
-                if (typeof renderAdminDemeritsList === 'function') renderAdminDemeritsList();
-                if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
-            } else if (tabId === "tab-vault-admin") {
-                if (typeof renderAdminVaultSettings === 'function') renderAdminVaultSettings();
-            } else if (tabId === "tab-winner-certs") {
-                if (typeof renderAdminWinnerCertsTab === 'function') renderAdminWinnerCertsTab();
-            }
+            renderAdminPanelForTab(tabId);
             playClickSound();
         });
     });
@@ -3755,11 +4181,15 @@ function setupModalsController() {
     const cloudSyncStatus = document.getElementById("cloud-sync-status");
     if (btnSyncCloud) {
         btnSyncCloud.addEventListener("click", () => {
-            if (!db) {
+            if (isStandaloneAdminPage() && isHttpOrigin() && !hasHydratedAdminCloudData) {
+                alert("Still syncing latest cloud data. Please wait a moment and try again.");
+                return;
+            }
+            if (!auth || !auth.currentUser || auth.currentUser.uid !== ADMIN_AUTH_UID) {
                 if (cloudSyncStatus) {
                     cloudSyncStatus.style.display = "block";
                     cloudSyncStatus.style.color = "#ef4444";
-                    cloudSyncStatus.innerHTML = "❌ Firebase not ready. Check internet connection or browser console.";
+                    cloudSyncStatus.innerHTML = "❌ Please sign in as Master Admin to sync live data.";
                 }
                 return;
             }
@@ -3770,27 +4200,53 @@ function setupModalsController() {
                 cloudSyncStatus.innerHTML = "⏳ Syncing to live cloud database...";
             }
 
-            db.collection("interactup_config").doc("team_data").set(appTeamData)
-                .then(() => {
-                    if (cloudSyncStatus) {
-                        cloudSyncStatus.style.color = "#10b981";
-                        cloudSyncStatus.innerHTML = "✓ Synced to Live Site! 🚀 Website is updated!";
-                        setTimeout(() => {
-                            if (cloudSyncStatus) cloudSyncStatus.style.display = "none";
-                        }, 5000);
-                    }
-                })
-                .catch(err => {
-                    console.error("Firebase sync error:", err);
-                    if (cloudSyncStatus) {
-                        cloudSyncStatus.style.color = "#ef4444";
-                        if (err.code === "permission-denied" || (err.message && err.message.toLowerCase().includes("permission"))) {
-                            cloudSyncStatus.innerHTML = "⚠️ Permission Denied: In Firebase Console &rarr; Firestore &rarr; Rules, change <code>allow read, write: if false;</code> to <code>allow read, write: if true;</code> and click Publish!";
+            const onSyncDone = () => {
+                if (cloudSyncStatus) {
+                    cloudSyncStatus.style.color = "#10b981";
+                    cloudSyncStatus.innerHTML = "✓ Synced to Live Site! 🚀 Website is updated!";
+                    setTimeout(() => {
+                        if (cloudSyncStatus) cloudSyncStatus.style.display = "none";
+                    }, 5000);
+                }
+            };
+
+            if (isHttpOrigin()) {
+                auth.currentUser.getIdToken()
+                    .then(token => fetch('/api/admin-save', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ' + token
+                        },
+                        body: JSON.stringify({ data: appTeamData })
+                    }))
+                    .then(res => {
+                        if (res.ok) {
+                            onSyncDone();
+                        } else if ((res.status === 503 || res.status === 404) && db) {
+                            return db.collection("interactup_config").doc("team_data").set(appTeamData).then(onSyncDone);
                         } else {
-                            cloudSyncStatus.innerHTML = "❌ Cloud Error: " + (err.message || "Failed to update");
+                            throw new Error("Admin save returned status " + res.status);
                         }
-                    }
-                });
+                    })
+                    .catch(err => {
+                        console.error("Firebase sync error:", err);
+                        if (cloudSyncStatus) {
+                            cloudSyncStatus.style.color = "#ef4444";
+                            cloudSyncStatus.innerHTML = "❌ Cloud Error: " + (err && err.message ? escapeHtml(err.message) : "Failed to update");
+                        }
+                    });
+            } else if (db) {
+                db.collection("interactup_config").doc("team_data").set(appTeamData)
+                    .then(onSyncDone)
+                    .catch(err => {
+                        console.error("Firebase sync error:", err);
+                        if (cloudSyncStatus) {
+                            cloudSyncStatus.style.color = "#ef4444";
+                            cloudSyncStatus.innerHTML = "❌ Cloud Error: " + (err && err.message ? escapeHtml(err.message) : "Failed to update");
+                        }
+                    });
+            }
         });
     }
 
@@ -3801,6 +4257,9 @@ function setupModalsController() {
             const textarea = document.getElementById("admin-export-textarea");
             const status = document.getElementById("export-copy-status");
             if (textarea) {
+                if (!textarea.value && typeof renderAdminExportCode === 'function') {
+                    renderAdminExportCode({ immediate: true });
+                }
                 textarea.focus();
                 textarea.select();
                 textarea.setSelectionRange(0, 999999);
@@ -4304,6 +4763,7 @@ function closeMemberPortal() {
     const memberFullscreenIcon = document.getElementById("member-fullscreen-icon");
     if (memberFullscreenIcon) memberFullscreenIcon.textContent = "⛶";
     currentLoggedInMember = null;
+    manualHandledLoginUid = null;
     sessionStorage.removeItem("interactup_member_id");
     if (auth && auth.currentUser && auth.currentUser.uid !== ADMIN_AUTH_UID) {
         auth.signOut().catch(() => {});
@@ -5506,21 +5966,41 @@ function initMemberPortal() {
 }
 
 function openTeamLoginPrompt() {
+    if (isAdminModeActive || (!READ_ONLY_SHOWCASE_MODE && auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID)) {
+        openAdminMasterConsole();
+        return;
+    }
+    if (typeof currentLoggedInMember !== 'undefined' && currentLoggedInMember) {
+        openMemberPortal(currentLoggedInMember);
+        return;
+    }
     const teamLoginModal = document.getElementById("team-login-modal");
     if (teamLoginModal) {
+        const emailInput = document.getElementById("team-login-email");
         const input = document.getElementById("team-passcode-input");
         const error = document.getElementById("team-passcode-error");
         if (input) input.value = "";
         if (error) error.style.display = "none";
         teamLoginModal.classList.add("active");
+        const focusTarget = (emailInput && !emailInput.value.trim()) ? emailInput : input;
+        if (focusTarget) {
+            setTimeout(() => focusTarget.focus(), 150);
+        }
     }
 }
 
 function checkHashAccess() {
     if (READ_ONLY_SHOWCASE_MODE) return;
-    if (window.location.hash === "#admin" || window.location.hash === "#team") {
+    if (window.location.hash === "#admin" && !isStandaloneAdminPage()) {
+        isRedirectingToAdmin = true;
+        window.location.assign(getAdminPageUrl());
+        return;
+    }
+    if (window.location.hash === "#team") {
         openTeamLoginPrompt();
-        window.history.replaceState(null, null, ' ');
+        if (window.history && typeof window.history.replaceState === "function") {
+            window.history.replaceState(null, null, window.location.pathname + window.location.search);
+        }
     }
 }
 
@@ -7752,6 +8232,9 @@ function initDashboardNavigation() {
         }
 
         document.body.className = `theme-${targetTheme}`;
+        if (isAdminModeActive) {
+            document.body.classList.add("admin-mode-active");
+        }
 
         if (targetView === "home") morphStageToShape("sphere");
         else if (targetView === "immersion") {
@@ -7835,9 +8318,103 @@ function initDashboardNavigation() {
 // ==========================================================================
 // 🌙 MIDNIGHT NEON / DAYLIGHT THEME ENGINE
 // ==========================================================================
+function setupStandaloneAdminAuth() {
+    if (!isStandaloneAdminPage()) return;
+
+    const form = document.getElementById("admin-standalone-login-form");
+    const emailInput = document.getElementById("admin-standalone-email");
+    const passInput = document.getElementById("admin-standalone-password");
+    const btnLogin = document.getElementById("btn-admin-standalone-login");
+    const errEl = document.getElementById("admin-standalone-error");
+
+    if (auth && auth.currentUser) {
+        if (auth.currentUser.uid === ADMIN_AUTH_UID) {
+            if (manualHandledLoginUid !== auth.currentUser.uid) {
+                manualHandledLoginUid = auth.currentUser.uid;
+                showStandaloneAdminConsole();
+                fetchPortalDataFromBackend(auth.currentUser);
+            }
+        } else {
+            showStandaloneAdminLogin("non_admin");
+        }
+    }
+
+    if (form) {
+        form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            if (READ_ONLY_SHOWCASE_MODE || isManualLoginInFlight) return;
+
+            const email = (emailInput ? emailInput.value : "").trim();
+            const password = (passInput ? passInput.value : "").trim();
+            if (!email || !password) {
+                if (errEl) {
+                    errEl.textContent = "Please enter both your email and password.";
+                    errEl.style.display = "block";
+                }
+                return;
+            }
+            if (!auth) {
+                if (errEl) {
+                    errEl.textContent = "Authentication service unavailable. Please refresh.";
+                    errEl.style.display = "block";
+                }
+                return;
+            }
+
+            standaloneLoginErrorReason = null;
+            isManualLoginInFlight = true;
+            if (btnLogin) {
+                btnLogin.disabled = true;
+                btnLogin.textContent = "Signing in...";
+            }
+            if (errEl) errEl.style.display = "none";
+
+            const resetBtn = () => {
+                isManualLoginInFlight = false;
+                if (btnLogin) {
+                    btnLogin.disabled = false;
+                    btnLogin.textContent = "Sign In to Admin Console";
+                }
+            };
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then(async (cred) => {
+                    const user = cred.user;
+                    if (passInput) passInput.value = "";
+                    if (user && user.uid === ADMIN_AUTH_UID) {
+                        manualHandledLoginUid = user.uid;
+                        resetBtn();
+                        if (emailInput) emailInput.value = "";
+                        showStandaloneAdminConsole();
+                        fetchPortalDataFromBackend(user);
+                    } else {
+                        await auth.signOut().catch(() => {});
+                        resetBtn();
+                        showStandaloneAdminLogin("non_admin");
+                    }
+                })
+                .catch((err) => {
+                    resetBtn();
+                    if (errEl) {
+                        const code = err && err.code ? err.code : "";
+                        if (code === "auth/network-request-failed") {
+                            errEl.textContent = "Network error while signing in. Please check your connection and try again.";
+                        } else if (code === "auth/too-many-requests") {
+                            errEl.textContent = "Too many failed attempts. Please wait a moment and try again.";
+                        } else {
+                            errEl.textContent = "Invalid email or password. Master Admin credentials required.";
+                        }
+                        errEl.style.display = "block";
+                    }
+                });
+        });
+    }
+}
+
 function initThemeEngine() {
     const btnToggle = document.getElementById("btn-theme-toggle");
     const mobileBtnToggle = document.getElementById("mobile-theme-toggle");
+    const loginBtnToggle = document.getElementById("btn-login-theme-toggle");
     const iconIndicator = document.getElementById("theme-icon-indicator");
     const labelIndicator = document.getElementById("theme-label-indicator");
     const mobileIcon = document.getElementById("mobile-theme-icon");
@@ -7848,11 +8425,13 @@ function initThemeEngine() {
             if (iconIndicator) iconIndicator.textContent = "☀️";
             if (labelIndicator) labelIndicator.textContent = "Daylight Mode";
             if (mobileIcon) mobileIcon.textContent = "☀️";
+            if (loginBtnToggle) loginBtnToggle.textContent = "☀️ Light";
         } else {
             document.documentElement.setAttribute("data-theme", "light");
             if (iconIndicator) iconIndicator.textContent = "🌙";
             if (labelIndicator) labelIndicator.textContent = "Midnight Neon";
             if (mobileIcon) mobileIcon.textContent = "🌙";
+            if (loginBtnToggle) loginBtnToggle.textContent = "🌙 Dark";
         }
     }
     
@@ -7869,20 +8448,14 @@ function initThemeEngine() {
     
     if (btnToggle) btnToggle.addEventListener("click", toggle);
     if (mobileBtnToggle) mobileBtnToggle.addEventListener("click", toggle);
+    if (loginBtnToggle) loginBtnToggle.addEventListener("click", toggle);
 }
 
 // ==========================================================================
 // DOM INITIALIZATION
 // ==========================================================================
 document.addEventListener("DOMContentLoaded", () => {
-    // 1. Safe start 3D Loader
-    try {
-        start3DLoaderEngine();
-    } catch (e) {
-        console.warn("Loader engine failed to start:", e);
-    }
-    
-    // 2. Safe execution helper
+    // Safe execution helper
     const safeInit = (name, fn) => {
         try {
             fn();
@@ -7890,6 +8463,23 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error(`Initialization error in ${name}:`, err);
         }
     };
+
+    if (isStandaloneAdminPage()) {
+        safeInit("initThemeEngine", initThemeEngine);
+        safeInit("setupModalsController", setupModalsController);
+        safeInit("setupStandaloneAdminAuth", setupStandaloneAdminAuth);
+        try {
+            attachSoundToButtons();
+        } catch (e) {}
+        return;
+    }
+
+    // 1. Safe start 3D Loader
+    try {
+        start3DLoaderEngine();
+    } catch (e) {
+        console.warn("Loader engine failed to start:", e);
+    }
     
     safeInit("initThemeEngine", initThemeEngine);
     safeInit("initHeroHologramSimulator", initHeroHologramSimulator);
@@ -8363,6 +8953,8 @@ document.addEventListener("DOMContentLoaded", () => {
             setTimeout(() => {
                 closeOfferLetterModal();
                 renderMemberVaultTab();
+                if (typeof renderAdminAppreciationDropdown === 'function') renderAdminAppreciationDropdown();
+                if (typeof renderAdminAppreciationsList === 'function') renderAdminAppreciationsList();
                 if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
             }, 1200);
         });
@@ -8378,10 +8970,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnResetVault = document.getElementById("btn-reset-vault-subtitles");
     if (btnResetVault) btnResetVault.addEventListener("click", resetAdminVaultSettings);
 
-    // Initial render of vault and warning components
-    if (typeof renderMemberVaultTab === 'function') renderMemberVaultTab();
-    if (typeof renderAdminVaultSettings === 'function') renderAdminVaultSettings();
-    if (typeof renderAdminWarningDropdown === 'function') renderAdminWarningDropdown();
-    if (typeof renderAdminWarningsList === 'function') renderAdminWarningsList();
-    if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
+    // Initial render of vault components on main site (admin panels render when console opens)
+    if (!isStandaloneAdminPage() && typeof renderMemberVaultTab === 'function') {
+        renderMemberVaultTab();
+    }
 });

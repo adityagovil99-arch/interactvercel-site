@@ -11,7 +11,8 @@
     { "source": "/committee-benefits", "destination": "/index.html" },
     { "source": "/startup", "destination": "/index.html" },
     { "source": "/nutrients", "destination": "/index.html" },
-    { "source": "/impact", "destination": "/index.html" }
+    { "source": "/impact", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/admin.html" }
   ],
   "headers": [
     {

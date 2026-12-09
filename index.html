@@ -48,6 +48,7 @@
 
     <!-- Preconnect critical CDNs for faster startup -->
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
     <!-- Google Fonts: Montserrat (Bold Nike-style headers) & Inter (Comfortable body text) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1540,6 +1541,10 @@
                 <button class="btn btn-primary" id="btn-validate-team-passcode" style="width: 100%;">Sign In to Portal</button>
             </div>
             <div class="passcode-error-msg" id="team-passcode-error">Invalid email or password. Please check with Master Admin.</div>
+            <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span style="font-size: 0.78rem; color: var(--text-muted);">Master Admin?</span>
+                <a href="/admin" id="link-open-admin-portal-page" class="admin-header-btn" style="text-decoration: none; font-size: 0.78rem; padding: 6px 12px;">🛡️ Open Admin Portal Page &rarr;</a>
+            </div>
         </div>
     </div>
 
@@ -2224,6 +2229,36 @@
                     </div>
 
                     <div class="admin-list-pane">
+                        <!-- Committee Members Points Summary (Appreciation vs Negative Points) -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
+                            <h4 style="margin: 0;">🏛️ Committee Members: Appreciation &amp; Negative Points</h4>
+                            <span id="admin-comm-points-count-badge" style="font-size: 0.72rem; background: rgba(91, 33, 182, 0.14); color: var(--primary); font-weight: 800; padding: 2px 10px; border-radius: 999px;">0 Members</span>
+                        </div>
+                        <p class="admin-list-subtitle">View every committee member's current appreciation points and negative (demerit) points at a glance.</p>
+                        <div class="admin-comm-points-controls">
+                            <input type="text" id="admin-comm-points-search" class="demerit-search-input" placeholder="🔍 Filter committee member by name or role..." style="margin-bottom: 0; flex: 1; min-width: 180px;">
+                            <select id="admin-comm-points-tenure-filter" style="padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.8rem; font-weight: 700;">
+                                <option value="__all__">All Tenures</option>
+                            </select>
+                        </div>
+                        <div id="admin-comm-points-totals-bar" class="admin-comm-points-totals"></div>
+                        <div class="admin-table-scroll" style="max-height: 360px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Committee Member</th>
+                                        <th>Appreciation Pts</th>
+                                        <th>Negative Pts</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-committee-points-summary-tbody">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <hr style="margin: 22px 0; border: none; border-top: 1.5px solid var(--border-light);">
+
                         <h4>📋 Direct Points Editor & Leaderboard Table</h4>
                         <p class="admin-list-subtitle">Directly rewrite any member's points to any number (e.g. 3, 4, 45, 120), or add custom points on the fly without retyping names.</p>
                         <div class="admin-table-scroll" style="max-height: 380px;">
@@ -2231,6 +2266,7 @@
                                 <thead>
                                     <tr>
                                         <th>Member</th>
+                                        <th>Negative Pts</th>
                                         <th>Current (Rewrite)</th>
                                         <th>Add Custom Points</th>
                                         <th>Action</th>
@@ -2691,7 +2727,7 @@
             <!-- TAB 5: SAVE & EXPORT -->
             <div class="admin-tab-content" id="tab-export">
                 <div class="admin-export-pane" style="max-width: 780px; margin: 0 auto; padding: 10px 0;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 20px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-bottom: 20px;">
                         
                         <!-- CARD 1: DIRECT CLOUD SYNC -->
                         <div style="background: rgba(16, 185, 129, 0.07); border: 2px solid #10b981; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between;">

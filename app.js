@@ -1153,7 +1153,7 @@ function renderLiveEventsCarousel() {
                     <span class="event-card-badge badge-speaking">System Status</span>
                 </div>
                 <h4>No live events at the moment</h4>
-                <p>Check back later or access the Admin Portal to upload a new live competition!</p>
+                <p>Check back soon for upcoming live competitions and national events.</p>
             </div>
         `;
         return;
@@ -1263,7 +1263,7 @@ function renderAllEventsTable() {
     tableBody.innerHTML = "";
     
     if (liveEvents.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 24px;">No active competitions listed. Open the Admin Portal to publish one!</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 24px;">No active competitions listed right now. Check back soon!</td></tr>`;
         return;
     }
     
@@ -3329,18 +3329,6 @@ function setupModalsController() {
             openTeamLoginPrompt();
         });
     }
-
-    const linkOpenAdminPortalPage = document.getElementById("link-open-admin-portal-page");
-    if (linkOpenAdminPortalPage) {
-        linkOpenAdminPortalPage.setAttribute("href", getAdminPageUrl());
-        linkOpenAdminPortalPage.addEventListener("click", (e) => {
-            e.preventDefault();
-            playClickSound();
-            isRedirectingToAdmin = true;
-            if (teamLoginModal) teamLoginModal.classList.remove("active");
-            window.location.assign(getAdminPageUrl());
-        });
-    }
     
     // Close buttons for Team Login, Leaderboard, Admin Master
     const btnCloseTeamLogin = document.getElementById("btn-close-team-login");
@@ -3414,7 +3402,6 @@ function setupModalsController() {
                 if (user && user.uid === ADMIN_AUTH_UID) {
                     isRedirectingToAdmin = true;
                     isManualLoginInFlight = false;
-                    if (btnValidatePasscode) btnValidatePasscode.textContent = "Opening Admin Portal...";
                     if (teamLoginModal) teamLoginModal.classList.remove("active");
                     window.location.assign(getAdminPageUrl());
                     return;
@@ -3519,7 +3506,7 @@ function setupModalsController() {
                     } else if (code === "auth/too-many-requests") {
                         passcodeError.textContent = "Too many failed attempts. Please wait a moment and try again.";
                     } else {
-                        passcodeError.textContent = "Invalid email or password. Please check with Master Admin.";
+                        passcodeError.textContent = "Invalid email or password. Please verify your credentials.";
                     }
                     passcodeError.style.display = "block";
                     passcodeError.style.animation = 'none';

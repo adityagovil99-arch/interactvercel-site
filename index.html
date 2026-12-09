@@ -1527,24 +1527,20 @@
         </div>
     </div>
 
-    <!-- 4. TEAM & ADMIN UNIFIED PASSCODE AUTHENTICATION MODAL -->
+    <!-- 4. TEAM ACCESS AUTHENTICATION MODAL -->
     <div class="modal-backdrop" id="team-login-modal">
         <div class="modal-card passcode-card">
             <div class="modal-header">
                 <h3>🔐 InteractUp Community Access</h3>
                 <button class="btn-close-modal" id="btn-close-team-login" aria-label="Close Modal">&times;</button>
             </div>
-            <p class="passcode-subtitle">Sign in with your InteractUp Email &amp; Password to access your Member Portal or Admin Console.</p>
+            <p class="passcode-subtitle">Sign in with your InteractUp Email &amp; Password to access your Member Portal.</p>
             <div class="passcode-form-group" style="flex-direction: column; gap: 10px;">
                 <input type="email" id="team-login-email" placeholder="Enter your email address..." autocomplete="email" style="width: 100%; box-sizing: border-box;">
                 <input type="password" id="team-passcode-input" placeholder="Enter your password..." autocomplete="current-password" style="width: 100%; box-sizing: border-box;">
                 <button class="btn btn-primary" id="btn-validate-team-passcode" style="width: 100%;">Sign In to Portal</button>
             </div>
-            <div class="passcode-error-msg" id="team-passcode-error">Invalid email or password. Please check with Master Admin.</div>
-            <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 0.78rem; color: var(--text-muted);">Master Admin?</span>
-                <a href="/admin" id="link-open-admin-portal-page" class="admin-header-btn" style="text-decoration: none; font-size: 0.78rem; padding: 6px 12px;">🛡️ Open Admin Portal Page &rarr;</a>
-            </div>
+            <div class="passcode-error-msg" id="team-passcode-error">Invalid email or password. Please verify your credentials.</div>
         </div>
     </div>
 

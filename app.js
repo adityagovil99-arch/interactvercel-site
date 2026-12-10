@@ -326,16 +326,13 @@ function ensureDemoCommitteeMembers(data) {
     }
     if (!Array.isArray(data.committeeMembers)) data.committeeMembers = [];
 
-    // Specifically purge Arpita and Kritika per explicit user instruction ("remove Kritika and Arpita")
-    // and old provisional dummy placeholders.
-    const purgedNames = ["arpita", "kritika"];
+    // Clean up old provisional dummy placeholders by exact legacy IDs/filenames only
     const oldIds = ["comm-member-1", "comm-member-2", "comm-member-7", "comm-member-10", "comm-member-11", "comm-devain"];
     data.committeeMembers = data.committeeMembers.filter(m => {
         const n = (m.name || '').toLowerCase();
         const img = (m.image || '').toLowerCase();
         const id = m.id || '';
-        const isPurged = purgedNames.some(p => n.includes(p) || img.includes(p));
-        return !isPurged && !oldIds.includes(id) && !img.includes("member_") && n !== "devain"
+        return !oldIds.includes(id) && !img.includes("member_") && n !== "devain"
             && !n.includes("rohan verma") && !n.includes("aman sharma") && !n.includes("riya kapoor") && !n.includes("saurav das") && !n.includes("sneha patel");
     });
 

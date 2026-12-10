@@ -40,6 +40,11 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error('POST /api/admin-save failed:', err);
-    return res.status(500).json({ error: 'server_error' });
+    const msg = err && err.message ? String(err.message) : '';
+    const isTooLarge = msg.includes('exceeds the maximum allowed size') || msg.includes('1048576') || msg.includes('too large');
+    return res.status(isTooLarge ? 413 : 500).json({
+      error: isTooLarge ? 'payload_too_large' : 'server_error',
+      detail: isTooLarge ? 'Database document exceeded 1 MB limit (reduce uploaded photo sizes).' : 'Cloud write failed.'
+    });
   }
 };

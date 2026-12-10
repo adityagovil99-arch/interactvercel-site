@@ -1343,66 +1343,149 @@ let currentActiveTenure = (appTeamData.tenures && appTeamData.tenures.includes("
 let currentCommitteeViewMode = 'orbital'; // 'orbital' | 'grid'
 let currentOrbitalIndex = 0;
 let adminCommPhotoData = "";
+let adminCommPhotoBusy = false;
+
+function compressCommitteePhotoFile(file, maxDim = 320, maxDataUrlLen = 48000) {
+    return new Promise((resolve, reject) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read selected image file."));
+        reader.onload = (evt) => {
+            const rawDataUrl = evt.target && evt.target.result ? String(evt.target.result) : "";
+            if (!rawDataUrl) return reject(new Error("Empty image file."));
+            const img = new Image();
+            img.onerror = () => reject(new Error("Selected file is not a valid image."));
+            img.onload = () => {
+                try {
+                    const w = img.naturalWidth || img.width || maxDim;
+                    const h = img.naturalHeight || img.height || maxDim;
+                    const scale = Math.min(1, maxDim / Math.max(w, h));
+                    const targetW = Math.max(1, Math.round(w * scale));
+                    const targetH = Math.max(1, Math.round(h * scale));
+                    const canvas = document.createElement("canvas");
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    const ctx = canvas.getContext("2d");
+                    if (!ctx) return resolve(rawDataUrl.length <= maxDataUrlLen ? rawDataUrl : rawDataUrl.slice(0, maxDataUrlLen));
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, targetW, targetH);
+                    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+                    const qualities = [0.82, 0.7, 0.58, 0.45];
+                    let out = canvas.toDataURL("image/jpeg", qualities[0]);
+                    for (let i = 1; i < qualities.length && out.length > maxDataUrlLen; i++) {
+                        out = canvas.toDataURL("image/jpeg", qualities[i]);
+                    }
+                    resolve(out);
+                } catch (err) {
+                    reject(err);
+                }
+            };
+            img.src = rawDataUrl;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function showAdminSyncFeedback(message, statusType) {
+    const colorMap = {
+        pending: "#2563eb",
+        ok: "#059669",
+        error: "#dc2626"
+    };
+    const bgMap = {
+        pending: "rgba(37, 99, 235, 0.1)",
+        ok: "rgba(16, 185, 129, 0.12)",
+        error: "rgba(239, 68, 68, 0.12)"
+    };
+    const color = colorMap[statusType] || colorMap.ok;
+    const bg = bgMap[statusType] || bgMap.ok;
+
+    const banner = document.getElementById("admin-global-sync-banner");
+    if (banner) {
+        banner.style.display = "block";
+        banner.style.color = color;
+        banner.style.background = bg;
+        banner.style.border = `1.5px solid ${color}`;
+        banner.textContent = message;
+        if (statusType === "ok") {
+            clearTimeout(banner._hideTimer);
+            banner._hideTimer = setTimeout(() => {
+                if (banner) banner.style.display = "none";
+            }, 4000);
+        }
+    }
+
+    const cloudSyncStatus = document.getElementById("cloud-sync-status");
+    if (cloudSyncStatus) {
+        cloudSyncStatus.style.display = "block";
+        cloudSyncStatus.style.color = color;
+        cloudSyncStatus.textContent = message;
+        if (statusType === "ok") {
+            clearTimeout(cloudSyncStatus._hideTimer);
+            cloudSyncStatus._hideTimer = setTimeout(() => {
+                if (cloudSyncStatus) cloudSyncStatus.style.display = "none";
+            }, 4000);
+        }
+    }
+}
 
 function saveTeamData() {
-    if (READ_ONLY_SHOWCASE_MODE) return;
+    if (READ_ONLY_SHOWCASE_MODE) return false;
     if (isStandaloneAdminPage() && isHttpOrigin() && !hasHydratedAdminCloudData) {
         alert("Still syncing latest cloud data. Please wait a moment and try again.");
-        return;
+        return false;
     }
     try {
         localStorage.setItem("interactup_team_portal_data", JSON.stringify(appTeamData));
         localStorage.setItem("interactup_events", JSON.stringify(appTeamData.competitions));
-        if (auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID) {
-            const showSyncOk = () => {
-                console.log("🔥 Successfully synced to Firebase Cloud Database!");
-                const cloudSyncStatus = document.getElementById("cloud-sync-status");
-                if (cloudSyncStatus) {
-                    cloudSyncStatus.style.display = "block";
-                    cloudSyncStatus.style.color = "#10b981";
-                    cloudSyncStatus.innerHTML = "✓ Auto-saved & Synced to Live Site! 🚀";
-                    setTimeout(() => {
-                        if (cloudSyncStatus) cloudSyncStatus.style.display = "none";
-                    }, 4000);
-                }
-            };
-
-            if (isHttpOrigin()) {
-                auth.currentUser.getIdToken()
-                    .then(token => fetch('/api/admin-save', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': 'Bearer ' + token
-                        },
-                        body: JSON.stringify({ data: appTeamData })
-                    }))
-                    .then(res => {
-                        if (res.ok) {
-                            showSyncOk();
-                        } else if ((res.status === 503 || res.status === 404) && db) {
-                            return db.collection("interactup_config").doc("team_data").set(appTeamData).then(showSyncOk);
-                        } else {
-                            throw new Error("Admin save returned status " + res.status);
-                        }
-                    })
-                    .catch(err => {
-                        console.error("Cloud sync error:", err);
-                        const cloudSyncStatus = document.getElementById("cloud-sync-status");
-                        if (cloudSyncStatus) {
-                            cloudSyncStatus.style.display = "block";
-                            cloudSyncStatus.style.color = "#ef4444";
-                            cloudSyncStatus.textContent = "❌ Auto-save to cloud failed. Please check connection and retry Save & Export.";
-                        }
-                    });
-            } else if (db) {
-                db.collection("interactup_config").doc("team_data").set(appTeamData)
-                    .then(showSyncOk)
-                    .catch(err => console.error("Firebase cloud sync error:", err));
-            }
-        }
     } catch (e) {
-        console.error("Failed to save team data to localStorage", e);
+        console.warn("Failed to cache team data to localStorage (continuing cloud sync):", e);
+    }
+
+    if (auth && auth.currentUser && auth.currentUser.uid === ADMIN_AUTH_UID) {
+        const showSyncOk = () => {
+            console.log("🔥 Successfully synced to Firebase Cloud Database!");
+            showAdminSyncFeedback("✓ Auto-saved & Synced to Live Site! 🚀", "ok");
+        };
+
+        if (isHttpOrigin()) {
+            showAdminSyncFeedback("⏳ Saving changes to live database...", "pending");
+            auth.currentUser.getIdToken()
+                .then(token => fetch('/api/admin-save', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: JSON.stringify({ data: appTeamData })
+                }))
+                .then(async (res) => {
+                    if (res.ok) {
+                        showSyncOk();
+                    } else if ((res.status === 503 || res.status === 404) && db) {
+                        return db.collection("interactup_config").doc("team_data").set(appTeamData).then(showSyncOk);
+                    } else {
+                        let detail = "";
+                        try {
+                            const errJson = await res.json();
+                            if (errJson && (errJson.detail || errJson.error)) detail = ` (${errJson.detail || errJson.error})`;
+                        } catch (_) {}
+                        throw new Error(`HTTP ${res.status}${detail}`);
+                    }
+                })
+                .catch(err => {
+                    console.error("Cloud sync error:", err);
+                    showAdminSyncFeedback(`❌ Cloud save failed: ${err && err.message ? err.message : "Check connection and retry."}`, "error");
+                });
+        } else if (db) {
+            db.collection("interactup_config").doc("team_data").set(appTeamData)
+                .then(showSyncOk)
+                .catch(err => {
+                    console.error("Firebase cloud sync error:", err);
+                    showAdminSyncFeedback("❌ Cloud save failed. Please check connection.", "error");
+                });
+        }
     }
     liveEvents = appTeamData.competitions;
     const standaloneAdmin = isStandaloneAdminPage();
@@ -1413,6 +1496,7 @@ function saveTeamData() {
         if (typeof renderMemberPortal === 'function' && typeof currentLoggedInMember !== 'undefined' && currentLoggedInMember) renderMemberPortal();
     }
     renderAllAdminPanels();
+    return true;
 }
 
 function renderCommitteeBenefitsContent() {
@@ -2865,6 +2949,10 @@ function closeEditCommitteeMemberModal() {
 }
 
 async function handleSaveEditCommitteeMember() {
+    if (isStandaloneAdminPage() && isHttpOrigin() && !hasHydratedAdminCloudData) {
+        alert("Cloud data is not synced yet. Click the red 'Sync Failed (Retry)' badge at the top before saving.");
+        return;
+    }
     const idInput = document.getElementById("edit-comm-member-id");
     if (!idInput) return;
     const id = idInput.value;
@@ -3985,33 +4073,48 @@ function setupModalsController() {
         });
     }
     
-    // Photo File Upload to Base64
+    // Photo File Upload to Compressed Base64 (keeps Firestore doc well under 1 MiB)
     const commPhotoFile = document.getElementById("admin-comm-photo-file");
     const commPhotoPreview = document.getElementById("admin-comm-photo-preview");
     const commPhotoPlaceholder = document.getElementById("admin-comm-photo-placeholder");
     
     if (commPhotoFile) {
-        commPhotoFile.addEventListener("change", function(e) {
+        commPhotoFile.addEventListener("change", async function(e) {
             const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(evt) {
-                    adminCommPhotoData = evt.target.result;
-                    if (commPhotoPreview) {
-                        commPhotoPreview.src = adminCommPhotoData;
-                        commPhotoPreview.style.display = "block";
-                    }
-                    if (commPhotoPlaceholder) commPhotoPlaceholder.style.display = "none";
-                };
-                reader.readAsDataURL(file);
+            if (!file) return;
+            adminCommPhotoBusy = true;
+            try {
+                adminCommPhotoData = await compressCommitteePhotoFile(file);
+                if (commPhotoPreview) {
+                    commPhotoPreview.src = adminCommPhotoData;
+                    commPhotoPreview.style.display = "block";
+                }
+                if (commPhotoPlaceholder) commPhotoPlaceholder.style.display = "none";
+            } catch (err) {
+                adminCommPhotoData = "";
+                commPhotoFile.value = "";
+                alert("Could not process photo: " + (err && err.message ? err.message : "Invalid image"));
+            } finally {
+                adminCommPhotoBusy = false;
             }
         });
     }
     
     // Admin Add Committee Member (with optional Firebase Auth account creation)
     const btnAddCommittee = document.getElementById("btn-admin-add-committee");
+    let isAddingCommitteeMember = false;
     if (btnAddCommittee) {
         btnAddCommittee.addEventListener("click", async () => {
+            if (isAddingCommitteeMember) return;
+            if (isStandaloneAdminPage() && isHttpOrigin() && !hasHydratedAdminCloudData) {
+                alert("Cloud data is not synced yet. Click the red 'Sync Failed (Retry)' badge at the top before adding a member.");
+                return;
+            }
+            if (adminCommPhotoBusy) {
+                alert("Please wait a second for the selected photo to finish processing.");
+                return;
+            }
+
             const tenureSelect = document.getElementById("admin-comm-tenure-select");
             const nameInput = document.getElementById("admin-comm-name");
             const descInput = document.getElementById("admin-comm-desc");
@@ -4019,10 +4122,14 @@ function setupModalsController() {
             const emailInput = document.getElementById("admin-comm-email");
             const passcodeInput = document.getElementById("admin-comm-passcode");
             
-            if (!nameInput.value.trim() || !descInput.value.trim()) {
+            if (!nameInput || !descInput || !nameInput.value.trim() || !descInput.value.trim()) {
                 alert("Please enter both the member name and description.");
                 return;
             }
+
+            const targetTenure = (tenureSelect && tenureSelect.value)
+                ? tenureSelect.value
+                : ((appTeamData.tenures && appTeamData.tenures[0]) || "Tenure 2026 - 2027");
 
             const memberEmail = emailInput ? emailInput.value.trim().toLowerCase() : "";
             const initialPassword = passcodeInput ? passcodeInput.value : "";
@@ -4036,69 +4143,75 @@ function setupModalsController() {
                 return;
             }
 
-            if (memberEmail && initialPassword) {
-                const secondaryApp = getSecondaryAuthApp();
-                if (secondaryApp && typeof secondaryApp.auth === 'function') {
-                    btnAddCommittee.disabled = true;
-                    try {
-                        const secAuth = secondaryApp.auth();
-                        await secAuth.createUserWithEmailAndPassword(memberEmail, initialPassword);
-                        await secAuth.signOut();
-                    } catch (err) {
-                        if (err && err.code === "auth/email-already-in-use") {
-                            // Account already exists in Firebase Auth; still link the email to this profile
-                        } else {
-                            btnAddCommittee.disabled = false;
-                            alert("Could not create Firebase Auth account: " + (err && err.message ? err.message : "Unknown error"));
-                            return;
+            isAddingCommitteeMember = true;
+            btnAddCommittee.disabled = true;
+            try {
+                if (memberEmail && initialPassword) {
+                    const secondaryApp = getSecondaryAuthApp();
+                    if (secondaryApp && typeof secondaryApp.auth === 'function') {
+                        try {
+                            const secAuth = secondaryApp.auth();
+                            await secAuth.createUserWithEmailAndPassword(memberEmail, initialPassword);
+                            await secAuth.signOut();
+                        } catch (err) {
+                            if (err && err.code === "auth/email-already-in-use") {
+                                // Account already exists in Firebase Auth; still link the email to this profile
+                            } else {
+                                alert("Could not create Firebase Auth account: " + (err && err.message ? err.message : "Unknown error"));
+                                return;
+                            }
                         }
                     }
-                    btnAddCommittee.disabled = false;
                 }
+                
+                const newComm = {
+                    id: "comm-" + Date.now(),
+                    name: nameInput.value.trim(),
+                    tenure: targetTenure,
+                    desc: descInput.value.trim(),
+                    trait: (traitInput && traitInput.value.trim()) ? traitInput.value.trim() : "Dedicated Student Leader | Empowering Peers",
+                    image: adminCommPhotoData || "assets/images/logo.png"
+                };
+                if (memberEmail) {
+                    newComm.email = memberEmail;
+                }
+                
+                appTeamData.committeeMembers.push(newComm);
+                adminSelectedRosterTenure = targetTenure;
+                saveTeamData();
+                
+                nameInput.value = "";
+                descInput.value = "";
+                if (traitInput) traitInput.value = "";
+                if (emailInput) emailInput.value = "";
+                if (passcodeInput) passcodeInput.value = "";
+                if (commWordCount) commWordCount.textContent = "0";
+                adminCommPhotoData = "";
+                if (commPhotoPreview) commPhotoPreview.style.display = "none";
+                if (commPhotoPlaceholder) commPhotoPlaceholder.style.display = "block";
+                if (commPhotoFile) commPhotoFile.value = "";
+                playClickSound();
+            } finally {
+                isAddingCommitteeMember = false;
+                btnAddCommittee.disabled = false;
             }
-            
-            const newComm = {
-                id: "comm-" + Date.now(),
-                name: nameInput.value.trim(),
-                tenure: tenureSelect.value,
-                desc: descInput.value.trim(),
-                trait: (traitInput && traitInput.value.trim()) ? traitInput.value.trim() : "Dedicated Student Leader | Empowering Peers",
-                image: adminCommPhotoData || "assets/images/logo.png"
-            };
-            if (memberEmail) {
-                newComm.email = memberEmail;
-            }
-            
-            appTeamData.committeeMembers.push(newComm);
-            saveTeamData();
-            
-            nameInput.value = "";
-            descInput.value = "";
-            if (traitInput) traitInput.value = "";
-            if (emailInput) emailInput.value = "";
-            if (passcodeInput) passcodeInput.value = "";
-            if (commWordCount) commWordCount.textContent = "0";
-            adminCommPhotoData = "";
-            if (commPhotoPreview) commPhotoPreview.style.display = "none";
-            if (commPhotoPlaceholder) commPhotoPlaceholder.style.display = "block";
-            if (commPhotoFile) commPhotoFile.value = "";
-            playClickSound();
         });
     }
 
     // Admin Edit Committee Member Modal Listeners
     const editCommPhotoFile = document.getElementById("edit-comm-photo-file");
     if (editCommPhotoFile) {
-        editCommPhotoFile.addEventListener("change", function(e) {
+        editCommPhotoFile.addEventListener("change", async function(e) {
             const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(evt) {
-                    editCommPhotoData = evt.target.result;
-                    const preview = document.getElementById("edit-comm-photo-preview");
-                    if (preview) preview.src = editCommPhotoData;
-                };
-                reader.readAsDataURL(file);
+            if (!file) return;
+            try {
+                editCommPhotoData = await compressCommitteePhotoFile(file);
+                const preview = document.getElementById("edit-comm-photo-preview");
+                if (preview) preview.src = editCommPhotoData;
+            } catch (err) {
+                editCommPhotoData = "";
+                editCommPhotoFile.value = "";
+                alert("Could not process photo: " + (err && err.message ? err.message : "Invalid image"));
             }
         });
     }

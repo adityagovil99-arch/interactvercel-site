@@ -2935,13 +2935,17 @@ function openEditCommitteeMemberModal(memberId) {
     const fileInput = document.getElementById("edit-comm-photo-file");
     if (fileInput) fileInput.value = "";
     
+    modal.classList.add("active");
     modal.style.display = "flex";
     playClickSound();
 }
 
 function closeEditCommitteeMemberModal() {
     const modal = document.getElementById("modal-edit-committee-member");
-    if (modal) modal.style.display = "none";
+    if (modal) {
+        modal.classList.remove("active");
+        modal.style.display = "none";
+    }
     editCommPhotoData = "";
 }
 

@@ -2895,6 +2895,47 @@ function renderAdminCommitteeRosterList() {
 // 6B. ADMIN EDIT COMMITTEE MEMBER MODAL CONTROLLERS
 let editCommPhotoData = "";
 
+async function setMemberAuthPasswordFromAdmin(email, password, displayName) {
+    if (!email || !password) return { skipped: true };
+
+    if (isHttpOrigin() && auth && auth.currentUser && typeof auth.currentUser.getIdToken === 'function') {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch('/api/admin-set-member-password', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
+            body: JSON.stringify({ email, password, displayName: displayName || '' })
+        });
+        let json = null;
+        try { json = await res.json(); } catch (_) {}
+        if (res.ok && json && json.ok) {
+            return { ok: true, mode: json.mode || 'updated' };
+        }
+        if (res.status !== 404 && res.status !== 503) {
+            throw new Error((json && (json.detail || json.error)) || `HTTP ${res.status}`);
+        }
+    }
+
+    // Fallback when running static/offline without backend service account
+    const secondaryApp = getSecondaryAuthApp();
+    if (secondaryApp && typeof secondaryApp.auth === 'function') {
+        try {
+            const secAuth = secondaryApp.auth();
+            await secAuth.createUserWithEmailAndPassword(email, password);
+            await secAuth.signOut();
+            return { ok: true, mode: 'created' };
+        } catch (err) {
+            if (err && err.code === 'auth/email-already-in-use') {
+                throw new Error('Password reset for existing accounts requires the live site backend (/api/admin-set-member-password).');
+            }
+            throw err;
+        }
+    }
+    throw new Error('Authentication service unavailable.');
+}
+
 function openEditCommitteeMemberModal(memberId) {
     const m = appTeamData.committeeMembers.find(x => x.id === memberId);
     if (!m) return;
@@ -2992,25 +3033,24 @@ async function handleSaveEditCommitteeMember() {
     }
 
     if (email && newPassword) {
-        const secondaryApp = getSecondaryAuthApp();
-        if (secondaryApp && typeof secondaryApp.auth === 'function') {
-            const btnSave = document.getElementById("btn-save-edit-comm");
-            if (btnSave) btnSave.disabled = true;
-            try {
-                const secAuth = secondaryApp.auth();
-                await secAuth.createUserWithEmailAndPassword(email, newPassword);
-                await secAuth.signOut();
-            } catch (err) {
-                if (err && err.code === "auth/email-already-in-use") {
-                    if (btnSave) btnSave.disabled = false;
-                    alert("This email already has a Firebase Auth account. To change its password, use Reset Password in Firebase Console → Authentication → Users.");
-                } else {
-                    if (btnSave) btnSave.disabled = false;
-                    alert("Could not create Firebase Auth account: " + (err && err.message ? err.message : "Unknown error"));
-                    return;
-                }
+        const btnSave = document.getElementById("btn-save-edit-comm");
+        if (btnSave) {
+            btnSave.disabled = true;
+            btnSave.textContent = "⏳ Updating Password & Saving...";
+        }
+        try {
+            await setMemberAuthPasswordFromAdmin(email, newPassword, name);
+        } catch (err) {
+            if (btnSave) {
+                btnSave.disabled = false;
+                btnSave.textContent = "💾 Save Changes";
             }
-            if (btnSave) btnSave.disabled = false;
+            alert("Could not update login password: " + (err && err.message ? err.message : "Unknown error"));
+            return;
+        }
+        if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.textContent = "💾 Save Changes";
         }
     }
     
@@ -4148,20 +4188,11 @@ function setupModalsController() {
             btnAddCommittee.disabled = true;
             try {
                 if (memberEmail && initialPassword) {
-                    const secondaryApp = getSecondaryAuthApp();
-                    if (secondaryApp && typeof secondaryApp.auth === 'function') {
-                        try {
-                            const secAuth = secondaryApp.auth();
-                            await secAuth.createUserWithEmailAndPassword(memberEmail, initialPassword);
-                            await secAuth.signOut();
-                        } catch (err) {
-                            if (err && err.code === "auth/email-already-in-use") {
-                                // Account already exists in Firebase Auth; still link the email to this profile
-                            } else {
-                                alert("Could not create Firebase Auth account: " + (err && err.message ? err.message : "Unknown error"));
-                                return;
-                            }
-                        }
+                    try {
+                        await setMemberAuthPasswordFromAdmin(memberEmail, initialPassword, nameInput.value.trim());
+                    } catch (err) {
+                        alert("Could not set member login password: " + (err && err.message ? err.message : "Unknown error"));
+                        return;
                     }
                 }
                 

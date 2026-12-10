@@ -37,6 +37,12 @@ function getFirestore() {
   return admin.firestore(app);
 }
 
+function getAuth() {
+  const app = getAdminApp();
+  if (!app) return null;
+  return admin.auth(app);
+}
+
 async function verifyBearerToken(req) {
   const app = getAdminApp();
   if (!app) {
@@ -137,6 +143,7 @@ module.exports = {
   COLLECTION_NAME,
   DOC_ID,
   getFirestore,
+  getAuth,
   verifyBearerToken,
   stripPasscodes,
   sanitizePublicData,

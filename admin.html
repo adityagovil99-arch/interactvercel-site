@@ -20,6 +20,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
     <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="admin-streak.css">
 </head>
 <body class="theme-yellow admin-standalone-body">
     <div class="admin-standalone-wrap">
@@ -91,6 +92,11 @@
                 <button type="button" class="admin-tab-btn" data-tab="tab-vault-admin">💎 Career Vault Settings</button>
                 <button type="button" class="admin-tab-btn" data-tab="tab-passwords">🔑 Passwords</button>
                 <button type="button" class="admin-tab-btn" data-tab="tab-export">💾 Save &amp; Export</button>
+                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-overview">⚔️ Arena Overview</button>
+                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-events">🏟️ Central Events</button>
+                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-matches">🥊 Challenges &amp; Matches</button>
+                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-certificates">🎖️ Certificates</button>
+                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-players">👥 Players &amp; Audit</button>
             </div>
             <div id="admin-global-sync-banner" style="display: none; margin: -10px 0 18px 0; padding: 10px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 800; text-align: center;"></div>
 
@@ -402,7 +408,7 @@
                                 <input type="email" id="admin-comm-email" placeholder="e.g. megha@interactup.in">
                             </div>
                             <div class="form-field">
-                                <label for="admin-comm-passcode">Initial Account Password (min 6 chars, stored only in Firebase Auth)</label>
+                                <label for="admin-comm-passcode">Initial Account Password (min 8 chars, stored only in Firebase Auth)</label>
                                 <input type="password" id="admin-comm-passcode" placeholder="Create login password (never stored in database)..." autocomplete="new-password">
                             </div>
                             <div class="form-field">
@@ -417,7 +423,7 @@
                             <div class="form-field">
                                 <label>Member Photo</label>
                                 <div style="display: flex; gap: 12px; align-items: center;">
-                                    <input type="file" id="admin-comm-photo-file" accept="image/*" style="font-size: 0.8rem;">
+                                    <input type="file" id="admin-comm-photo-file" accept="image/png,image/jpeg,image/webp" style="font-size: 0.8rem;">
                                     <div class="photo-preview-box">
                                         <img id="admin-comm-photo-preview" class="photo-preview-img" style="display: none;" alt="Preview">
                                         <span id="admin-comm-photo-placeholder" style="font-size: 0.7rem; color: var(--text-muted);">No Photo</span>
@@ -691,6 +697,9 @@
             <!-- TAB 7: PASSWORDS -->
             <div class="admin-tab-content" id="tab-passwords">
                 <div class="admin-passwords-pane" style="max-width: 500px; margin: 0 auto; padding: 20px 0;">
+                    <div class="arena-deprecation-notice">
+                        <strong>ℹ️ Security Notice:</strong> Shared legacy passcodes are deprecated and stripped server-side. Individual member passwords are managed via Firebase Auth in <strong>Tenures &amp; Committee</strong>, and Streak Arena player onboarding uses one-time hashed activation codes in <strong>Players &amp; Audit</strong>.
+                    </div>
                     <h4>🔑 Update System Access Passcodes</h4>
                     <p class="admin-list-subtitle">Change the passcode for team members or your secret master admin passcode.</p>
                     <form id="admin-passwords-form" onsubmit="return false;">
@@ -759,6 +768,496 @@
                     </div>
                 </div>
             </div>
+
+            <!-- STREAK ARENA TAB 9: OVERVIEW DASHBOARD -->
+            <div class="admin-tab-content" id="tab-arena-overview">
+                <div class="arena-admin-toolbar">
+                    <div class="arena-admin-toolbar-title">
+                        <h4>⚔️ Streak Arena V8 — Command Overview</h4>
+                        <span class="arena-pill active" id="arena-admin-role-pill">Verifying...</span>
+                    </div>
+                    <div class="arena-admin-toolbar-actions">
+                        <span class="arena-sync-meta" id="arena-last-synced-label">Not synced yet</span>
+                        <button type="button" class="arena-btn-sm is-primary" id="btn-arena-refresh-all">↻ Refresh Arena State</button>
+                    </div>
+                </div>
+                <div id="arena-overview-feedback" class="arena-feedback-banner" role="status" aria-live="polite"></div>
+
+                <div class="arena-kpi-grid" id="arena-kpi-grid">
+                    <div class="arena-kpi-card">
+                        <span class="arena-kpi-label">Minted Blocks (10k Cap)</span>
+                        <span class="arena-kpi-value" id="arena-kpi-minted">0 / 10,000</span>
+                        <span class="arena-kpi-sub" id="arena-kpi-slots">10,000 slots available</span>
+                        <div class="arena-capacity-bar-wrap" aria-hidden="true">
+                            <div class="arena-capacity-bar-fill" id="arena-capacity-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div class="arena-kpi-card">
+                        <span class="arena-kpi-label">Arena Players</span>
+                        <span class="arena-kpi-value" id="arena-kpi-players">0</span>
+                        <span class="arena-kpi-sub" id="arena-kpi-zero-block">0 active • 0 zero-block</span>
+                    </div>
+                    <div class="arena-kpi-card">
+                        <span class="arena-kpi-label">Central Events</span>
+                        <span class="arena-kpi-value" id="arena-kpi-events">0</span>
+                        <span class="arena-kpi-sub" id="arena-kpi-events-sub">0 open • 0 completed</span>
+                    </div>
+                    <div class="arena-kpi-card">
+                        <span class="arena-kpi-label">Challenges &amp; Matches</span>
+                        <span class="arena-kpi-value" id="arena-kpi-matches">0</span>
+                        <span class="arena-kpi-sub" id="arena-kpi-matches-sub">0 pending • 0 scheduled</span>
+                    </div>
+                    <div class="arena-kpi-card">
+                        <span class="arena-kpi-label">Certificates</span>
+                        <span class="arena-kpi-value" id="arena-kpi-certs">0</span>
+                        <span class="arena-kpi-sub" id="arena-kpi-certs-sub">0 active • 0 revoked</span>
+                    </div>
+                </div>
+
+                <div class="arena-quick-actions">
+                    <button type="button" class="arena-btn-sm is-primary" data-arena-jump="tab-arena-events">+ New Central Event</button>
+                    <button type="button" class="arena-btn-sm" data-arena-jump="tab-arena-matches">Review Challenges &amp; Matches</button>
+                    <button type="button" class="arena-btn-sm" data-arena-jump="tab-arena-certificates">Issue Certificate</button>
+                    <button type="button" class="arena-btn-sm" data-arena-jump="tab-arena-players">Onboard Player / Audit Log</button>
+                </div>
+
+                <div class="arena-overview-grid">
+                    <div class="arena-panel-card">
+                        <h4>
+                            <span>🏆 Official Arena Standings Snapshot</span>
+                            <span class="arena-pill neutral" id="arena-overview-lb-count">0 Ranked</span>
+                        </h4>
+                        <div class="arena-filter-bar">
+                            <input type="search" id="arena-overview-lb-search" placeholder="Search player, college, or rank..." aria-label="Search standings">
+                        </div>
+                        <div class="admin-table-scroll" style="max-height: 360px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Rank</th>
+                                        <th>Player</th>
+                                        <th>Blocks</th>
+                                        <th>Opponents</th>
+                                        <th>Events Won</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="arena-overview-lb-tbody">
+                                    <tr><td colspan="5" class="arena-empty-state">Loading standings...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="arena-panel-card">
+                        <h4>
+                            <span>📜 Latest Admin Audit Activity</span>
+                            <span class="arena-pill neutral" id="arena-overview-audit-count">0 Logs</span>
+                        </h4>
+                        <div class="arena-card-stack" id="arena-overview-audit-feed" style="max-height: 410px;">
+                            <div class="arena-empty-state">Loading audit activity...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STREAK ARENA TAB 10: CENTRAL EVENTS -->
+            <div class="admin-tab-content" id="tab-arena-events">
+                <div class="arena-admin-toolbar">
+                    <div class="arena-admin-toolbar-title">
+                        <h4>🏟️ Central Events &amp; Winner Block Issuance</h4>
+                        <span class="arena-pill open" id="arena-events-cap-pill">0 / 10,000 Blocks Minted</span>
+                    </div>
+                    <div class="arena-admin-toolbar-actions">
+                        <button type="button" class="arena-btn-sm" id="btn-arena-events-refresh">↻ Refresh</button>
+                    </div>
+                </div>
+                <div id="arena-events-feedback" class="arena-feedback-banner" role="status" aria-live="polite"></div>
+
+                <div class="admin-grid-layout">
+                    <div class="admin-form-pane">
+                        <h4 id="arena-event-form-heading">➕ Create Central Event</h4>
+                        <p class="admin-list-subtitle">Only officially confirmed Central Event winners mint exactly 1 sequential block (up to the 10,000 block cap).</p>
+                        <form id="arena-event-form">
+                            <input type="hidden" id="arena-event-edit-id" value="">
+                            <div class="form-field">
+                                <label for="arena-event-title">Event Title *</label>
+                                <input type="text" id="arena-event-title" placeholder="e.g. National Impromptu Showdown #12" maxlength="120" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-event-category">Category (Optional)</label>
+                                <select id="arena-event-category">
+                                    <option value="">None / Unspecified</option>
+                                    <option value="Impromptu Debate">Impromptu Debate</option>
+                                    <option value="Parliamentary Clash">Parliamentary Clash</option>
+                                    <option value="Stage Presence">Stage Presence</option>
+                                    <option value="Case Challenge">Case Challenge</option>
+                                    <option value="Fluency Championship">Fluency Championship</option>
+                                    <option value="General Arena">General Arena</option>
+                                </select>
+                                <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+                                    <input type="text" id="arena-new-category-input" placeholder="Add new category..." maxlength="60" style="flex:1 1 160px;min-width:0;">
+                                    <button type="button" class="arena-btn-sm is-primary" id="btn-arena-add-category">+ Add Category</button>
+                                </div>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-event-format">Competition Format (Optional)</label>
+                                <input type="text" id="arena-event-format" placeholder="e.g. Knockout Rounds / 2-Min Table Topics" maxlength="60">
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-event-date">Event Date (Optional)</label>
+                                <input type="date" id="arena-event-date">
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-event-status">Initial / Current Status (Optional)</label>
+                                <select id="arena-event-status">
+                                    <option value="open">Open (Published)</option>
+                                    <option value="draft">Draft (Admin Only)</option>
+                                    <option value="cancelled">Cancelled</option>
+                                    <option value="completed" disabled hidden>Completed (Winner Declared)</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-event-desc">Event Brief &amp; Rules (Optional)</label>
+                                <textarea id="arena-event-desc" rows="3" placeholder="Outline format, eligibility, and judging criteria..." maxlength="1000"></textarea>
+                            </div>
+                            <div class="form-field">
+                                <div class="demerit-selection-header">
+                                    <label style="margin: 0; font-weight: 800;">Registered Participants (Optional)</label>
+                                    <div class="demerit-batch-actions">
+                                        <button type="button" class="btn-batch-select" id="btn-arena-ev-part-all">Select All</button>
+                                        <button type="button" class="btn-batch-select" id="btn-arena-ev-part-clear">Clear</button>
+                                        <span id="arena-ev-part-count" style="font-weight: 800; color: var(--primary);">0 selected</span>
+                                    </div>
+                                </div>
+                                <input type="search" id="arena-ev-part-search" class="demerit-search-input" placeholder="🔍 Search active players..." aria-label="Search event participants">
+                                <div id="arena-ev-part-checklist" class="arena-checklist-grid">
+                                    <div class="arena-empty-state">Players load on admin sync.</div>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button type="submit" class="btn btn-primary" id="btn-arena-save-event" style="flex: 1;">Publish Central Event</button>
+                                <button type="button" class="btn btn-secondary" id="btn-arena-cancel-event-edit" style="display: none;">Cancel Edit</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="admin-list-pane">
+                        <h4>📋 Central Events Roster</h4>
+                        <div class="arena-filter-bar">
+                            <input type="search" id="arena-events-search" placeholder="Search event title or ID..." aria-label="Search central events">
+                            <select id="arena-events-status-filter" aria-label="Filter central events by status">
+                                <option value="all">All Statuses</option>
+                                <option value="open">Open</option>
+                                <option value="draft">Draft</option>
+                                <option value="completed">Completed</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="arena-card-stack" id="arena-events-roster-list">
+                            <div class="arena-empty-state">Loading Central Events...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STREAK ARENA TAB 11: CHALLENGES & OFFICIAL MATCHES -->
+            <div class="admin-tab-content" id="tab-arena-matches">
+                <div class="arena-admin-toolbar">
+                    <div class="arena-admin-toolbar-title">
+                        <h4>🥊 1v1 Challenges &amp; Official Matches</h4>
+                        <span class="arena-pill neutral" id="arena-matches-summary-pill">0 Challenges • 0 Matches</span>
+                    </div>
+                    <div class="arena-admin-toolbar-actions">
+                        <button type="button" class="arena-btn-sm" id="btn-arena-matches-refresh">↻ Refresh</button>
+                    </div>
+                </div>
+                <div id="arena-matches-feedback" class="arena-feedback-banner" role="status" aria-live="polite"></div>
+
+                <div class="admin-grid-layout">
+                    <div class="admin-list-pane">
+                        <h4>📩 Player Challenges Queue</h4>
+                        <p class="admin-list-subtitle">Review incoming 1v1 challenges, approve/reject if needed, and schedule accepted challenges as official matches.</p>
+                        <div class="arena-filter-bar">
+                            <input type="search" id="arena-challenges-search" placeholder="Search challenger, opponent, or ID..." aria-label="Search challenges">
+                            <select id="arena-challenges-filter" aria-label="Filter challenges">
+                                <option value="all">All Challenges</option>
+                                <option value="pending">Pending</option>
+                                <option value="accepted">Accepted (Ready to Schedule)</option>
+                                <option value="scheduled">Scheduled</option>
+                                <option value="completed">Completed</option>
+                                <option value="rejected_by_admin">Rejected / Declined</option>
+                            </select>
+                        </div>
+                        <div class="arena-card-stack" id="arena-challenges-list">
+                            <div class="arena-empty-state">Loading challenges...</div>
+                        </div>
+                    </div>
+
+                    <div class="admin-list-pane">
+                        <h4>⚔️ Official Matches &amp; Result Confirmation</h4>
+                        <p class="admin-list-subtitle">Confirmed wins transfer 1 block (or reclaim a previously owned block) atomically. Draws &amp; cancellations transfer 0 blocks.</p>
+                        <div class="arena-filter-bar">
+                            <input type="search" id="arena-matches-search" placeholder="Search match ID or player..." aria-label="Search matches">
+                            <select id="arena-matches-filter" aria-label="Filter matches">
+                                <option value="all">All Matches</option>
+                                <option value="scheduled">Scheduled (Awaiting Result)</option>
+                                <option value="completed">Completed</option>
+                                <option value="draw">Draw</option>
+                                <option value="cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="arena-card-stack" id="arena-matches-list">
+                            <div class="arena-empty-state">Loading matches...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STREAK ARENA TAB 12: CERTIFICATES -->
+            <div class="admin-tab-content" id="tab-arena-certificates">
+                <div class="arena-admin-toolbar">
+                    <div class="arena-admin-toolbar-title">
+                        <h4>🎖️ Certificate Issuance, Verification &amp; Revocation</h4>
+                        <span class="arena-pill active" id="arena-certs-summary-pill">0 Issued</span>
+                    </div>
+                    <div class="arena-admin-toolbar-actions">
+                        <button type="button" class="arena-btn-sm" id="btn-arena-certs-refresh">↻ Refresh</button>
+                    </div>
+                </div>
+                <div id="arena-certs-feedback" class="arena-feedback-banner" role="status" aria-live="polite"></div>
+
+                <div class="admin-grid-layout">
+                    <div class="admin-form-pane">
+                        <h4>➕ Issue Official Certificate</h4>
+                        <p class="admin-list-subtitle">Enter the unique Certificate Code used for both HR verification and (for unactivated players) first-time activation with their Temporary Password. Issuing a standalone certificate never mints a block.</p>
+                        <form id="arena-issue-cert-form">
+                            <div class="form-field">
+                                <label for="arena-cert-recipient">Recipient Player *</label>
+                                <select id="arena-cert-recipient" required>
+                                    <option value="">-- Select Player --</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-code">Certificate / Activation Code *</label>
+                                <input type="text" id="arena-cert-code" placeholder="e.g. IU-CERT-2026-DR01" maxlength="64" required>
+                                <span class="arena-form-note">6–64 chars (letters, numbers, -, _, .). Printed on the certificate for HR verification and used by unactivated players to activate.</span>
+                            </div>
+                            <div class="form-field" id="arena-cert-temp-pw-wrap" style="display: none;">
+                                <label for="arena-cert-temp-pw">Temporary Password (min 8 chars — for Pending Activation recipient)</label>
+                                <input type="password" id="arena-cert-temp-pw" minlength="8" autocomplete="new-password" placeholder="Required unless reusing their existing code">
+                                <span class="arena-form-note">Protects the public Certificate Code so only this recipient can activate their account (they create their own private password on first login).</span>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-event-name">Event / Achievement Title *</label>
+                                <input type="text" id="arena-cert-event-name" placeholder="e.g. National Impromptu Debate Finals" maxlength="140" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-position">Position / Honor (Optional)</label>
+                                <input type="text" id="arena-cert-position" placeholder="e.g. 1st Place, 2nd Place (optional)" maxlength="80">
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-category">Category *</label>
+                                <select id="arena-cert-category" required>
+                                    <option value="Central Event Winner">Central Event Winner</option>
+                                    <option value="1v1 Arena Match">1v1 Arena Match</option>
+                                    <option value="Speaker Excellence">Speaker Excellence</option>
+                                    <option value="Community Leadership">Community Leadership</option>
+                                    <option value="Special Recognition">Special Recognition</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-date">Achieved Date *</label>
+                                <input type="date" id="arena-cert-date" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-link-event">Link Central Event (Optional)</label>
+                                <select id="arena-cert-link-event">
+                                    <option value="">None (Standalone)</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-link-match">Link Official Match (Optional)</label>
+                                <select id="arena-cert-link-match">
+                                    <option value="">None</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-attach-url">Attachment URL (Optional, https:// only)</label>
+                                <input type="url" id="arena-cert-attach-url" placeholder="https://...">
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-cert-attach-file">Or Upload Certificate File (PNG, JPEG, WEBP, PDF &le; 250 KB)</label>
+                                <input type="file" id="arena-cert-attach-file" accept="image/png,image/jpeg,image/webp,application/pdf">
+                                <span class="arena-form-note" id="arena-cert-attach-note">No file selected. SVG/HTML uploads are blocked for security.</span>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="btn-arena-issue-cert" style="width: 100%;">🎖️ Issue Verifiable Certificate</button>
+                        </form>
+                    </div>
+
+                    <div class="admin-list-pane">
+                        <h4>📜 Certificates Registry</h4>
+                        <div class="arena-filter-bar">
+                            <input type="search" id="arena-certs-search" placeholder="Search verification ID, player, or event..." aria-label="Search certificates">
+                            <select id="arena-certs-filter" aria-label="Filter certificates">
+                                <option value="all">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="revoked">Revoked</option>
+                            </select>
+                        </div>
+                        <div class="admin-table-scroll" style="max-height: 560px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Verification ID</th>
+                                        <th>Recipient</th>
+                                        <th>Event &amp; Position</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="arena-certs-tbody">
+                                    <tr><td colspan="5" class="arena-empty-state">Loading certificates...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STREAK ARENA TAB 13: PLAYERS & AUDIT LOG -->
+            <div class="admin-tab-content" id="tab-arena-players">
+                <div class="arena-admin-toolbar">
+                    <div class="arena-admin-toolbar-title">
+                        <h4>👥 Arena Players, Onboarding &amp; Audit Trail</h4>
+                        <span class="arena-pill neutral" id="arena-players-summary-pill">0 Players • 0 Audit Logs</span>
+                    </div>
+                    <div class="arena-admin-toolbar-actions">
+                        <button type="button" class="arena-btn-sm" id="btn-arena-players-refresh">↻ Refresh</button>
+                    </div>
+                </div>
+                <div id="arena-players-feedback" class="arena-feedback-banner" role="status" aria-live="polite"></div>
+
+                <div class="admin-grid-layout" style="margin-bottom: 22px;">
+                    <div class="admin-form-pane">
+                        <h4>🔑 Add Winner &amp; Certificate Codes</h4>
+                        <p class="admin-list-subtitle">Add a Central Event winner directly with one or more Certificate / Activation Codes and one Temporary Password. Pull an existing Central Event or add a new past event right here — no double work. Once the player activates with any code + temp password, they enter their email &amp; new password (their email appears in the table here).</p>
+                        <form id="arena-activation-form">
+                            <input type="hidden" id="arena-act-target-uid" value="">
+                            <div id="arena-act-reissue-banner" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);font-size:0.78rem;align-items:center;justify-content:space-between;gap:8px;">
+                                <span id="arena-act-reissue-text"></span>
+                                <button type="button" class="arena-btn-sm" id="btn-arena-act-clear-target">Clear</button>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-act-name">Player Full Name *</label>
+                                <input type="text" id="arena-act-name" placeholder="e.g. Aarav Sharma" maxlength="80" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-act-college">College / Organization (Optional)</label>
+                                <input type="text" id="arena-act-college" placeholder="e.g. Goa Institute of Management" maxlength="100">
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-act-email">Pre-bind Email (Optional — auto-fills when player activates)</label>
+                                <input type="email" id="arena-act-email" placeholder="Leave blank if player will enter their email">
+                            </div>
+                            <div class="form-field">
+                                <label for="arena-act-temp-password">Temporary Password * (min 8 chars)</label>
+                                <input type="password" id="arena-act-temp-password" minlength="8" autocomplete="new-password" placeholder="One temp password for any of this player's codes" required>
+                                <span class="arena-form-note">Protects the public Certificate Codes so only this player can claim their account. They set their own private password and enter their email on first login.</span>
+                            </div>
+
+                            <div class="form-field" style="margin-top: 10px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                                    <label style="margin:0;">Central Event Wins &amp; Certificate Codes *</label>
+                                    <button type="button" class="arena-btn-sm is-emerald" id="btn-arena-add-win-row">+ Add Another Certificate / Event</button>
+                                </div>
+                                <div id="arena-act-wins-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+                                <span class="arena-form-note">Each row links a unique Certificate / Activation Code to a Central Event (pick existing or add a new past event right here) and mints 1 block. Position is optional.</span>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" id="btn-arena-create-code" style="width: 100%;">⚡ Save Winner &amp; Certificate Code(s)</button>
+                        </form>
+                        <div class="arena-code-callout" id="arena-code-callout">
+                            <div style="font-size: 0.8rem; font-weight: 800; color: #059669;">✓ Certificate / Activation Code(s) Saved (Share Privately with Temporary Password)</div>
+                            <div class="arena-code-value" id="arena-generated-code-text" style="white-space: pre-wrap; word-break: break-word;"></div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                                <button type="button" class="arena-btn-sm is-emerald" id="btn-arena-copy-code">📋 Copy Code(s)</button>
+                                <span class="arena-sync-meta" id="arena-code-player-meta"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="admin-list-pane">
+                        <h4>📋 Arena Players Directory</h4>
+                        <div class="arena-filter-bar">
+                            <input type="search" id="arena-players-search" placeholder="Search name, college, email, or UID..." aria-label="Search arena players">
+                            <select id="arena-players-status-filter" aria-label="Filter players by account status">
+                                <option value="all">All Accounts</option>
+                                <option value="active">Active</option>
+                                <option value="pending_activation">Pending Activation</option>
+                                <option value="locked">Blocked / Locked</option>
+                            </select>
+                            <select id="arena-players-blocks-filter" aria-label="Filter players by blocks">
+                                <option value="all">All Block Counts</option>
+                                <option value="zero">0 Blocks Only</option>
+                                <option value="holders">1+ Blocks</option>
+                            </select>
+                        </div>
+                        <div class="admin-table-scroll" style="max-height: 430px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Player</th>
+                                        <th>Blocks / Stats</th>
+                                        <th>Status &amp; Role</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="arena-players-tbody">
+                                    <tr><td colspan="4" class="arena-empty-state">Loading players...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="arena-panel-card">
+                    <h4>
+                        <span>🛡️ Immutable Admin Audit Log</span>
+                        <span class="arena-pill neutral" id="arena-audit-total-pill">0 Entries</span>
+                    </h4>
+                    <div class="arena-filter-bar">
+                        <input type="search" id="arena-audit-search" placeholder="Search action, target ID, actor UID, or summary..." aria-label="Search audit logs">
+                        <select id="arena-audit-action-filter" aria-label="Filter audit logs by action">
+                            <option value="all">All Actions</option>
+                            <option value="create_event">create_event</option>
+                            <option value="update_event">update_event</option>
+                            <option value="declare_event_winner">declare_event_winner</option>
+                            <option value="review_challenge">review_challenge</option>
+                            <option value="schedule_match">schedule_match</option>
+                            <option value="record_match_result">record_match_result</option>
+                            <option value="issue_certificate">issue_certificate</option>
+                            <option value="revoke_certificate">revoke_certificate</option>
+                            <option value="create_activation_code">create_activation_code</option>
+                            <option value="manage_player">manage_player</option>
+                        </select>
+                    </div>
+                    <div class="admin-table-scroll" style="max-height: 360px;">
+                        <table class="admin-mini-table">
+                            <thead>
+                                <tr>
+                                    <th>Time &amp; ID</th>
+                                    <th>Actor</th>
+                                    <th>Action &amp; Target</th>
+                                    <th>Summary</th>
+                                </tr>
+                            </thead>
+                            <tbody id="arena-audit-tbody">
+                                <tr><td colspan="4" class="arena-empty-state">Loading audit trail...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -800,7 +1299,7 @@
                 </div>
 
                 <div class="form-field" style="margin-bottom: 14px;">
-                    <label for="edit-comm-new-password">Set / Reset Login Password (Optional, min 6 chars &mdash; updates immediately)</label>
+                    <label for="edit-comm-new-password">Set / Reset Login Password (Optional, min 8 chars &mdash; updates immediately)</label>
                     <input type="password" id="edit-comm-new-password" placeholder="Leave blank to keep existing password, or enter new password..." autocomplete="new-password" style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-white); color: var(--text-primary);">
                 </div>
 
@@ -811,8 +1310,8 @@
                             <img id="edit-comm-photo-preview" src="assets/images/logo.png" style="width: 100%; height: 100%; object-fit: contain;" alt="Preview">
                         </div>
                         <div style="flex: 1;">
-                            <input type="file" id="edit-comm-photo-file" accept="image/*" style="font-size: 0.8rem; margin-bottom: 4px; width: 100%;">
-                            <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">Select a PNG or JPG to change this member's image</span>
+                            <input type="file" id="edit-comm-photo-file" accept="image/png,image/jpeg,image/webp" style="font-size: 0.8rem; margin-bottom: 4px; width: 100%;">
+                            <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">Select a PNG, JPG, or WEBP to change this member's image</span>
                         </div>
                     </div>
                 </div>
@@ -827,8 +1326,246 @@
         </div>
     </div>
 
+    <!-- ARENA MODAL 1: DECLARE CENTRAL EVENT WINNER & MINT BLOCK -->
+    <div class="modal-backdrop" id="arena-declare-winner-modal" role="dialog" aria-modal="true" aria-labelledby="arena-winner-modal-title" style="display: none; align-items: center; justify-content: center; z-index: 1000020;">
+        <div class="arena-modal-card">
+            <div class="arena-modal-header">
+                <h4 id="arena-winner-modal-title">🏆 Declare Central Event Winner</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-winner-modal" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="arena-declare-winner-form">
+                <input type="hidden" id="arena-winner-event-id" value="">
+                <p id="arena-winner-event-summary" class="admin-list-subtitle" style="font-size: 0.84rem; margin-bottom: 14px;"></p>
+                <div class="form-field">
+                    <label for="arena-winner-player-select">Official Event Winner (Active or Pending Activation) *</label>
+                    <select id="arena-winner-player-select" required></select>
+                    <span class="arena-form-note">Zero-block players are fully eligible. Confirming atomically mints 1 sequential block and issues the certificate with your code below.</span>
+                </div>
+                <div class="form-field">
+                    <label for="arena-winner-cert-code">Certificate / Activation Code *</label>
+                    <input type="text" id="arena-winner-cert-code" placeholder="e.g. IU-CERT-2026-DR01" maxlength="64" required>
+                    <span class="arena-form-note">6–64 chars (letters, numbers, -, _, .). Used for public HR verification and (if Pending Activation) account activation.</span>
+                </div>
+                <div class="form-field" id="arena-winner-temp-pw-wrap" style="display: none;">
+                    <label for="arena-winner-temp-pw">Temporary Password (min 8 chars — for Pending Activation winner)</label>
+                    <input type="password" id="arena-winner-temp-pw" minlength="8" autocomplete="new-password" placeholder="Required unless reusing their existing code">
+                    <span class="arena-form-note">Protects the public Certificate Code so only this winner can activate their account (they set their own private password on first login).</span>
+                </div>
+                <div class="form-field">
+                    <label for="arena-winner-cert-position">Certificate Position / Title (Optional)</label>
+                    <input type="text" id="arena-winner-cert-position" placeholder="e.g. 1st Place, 2nd Place (optional)" maxlength="100">
+                </div>
+                <div class="form-field">
+                    <label for="arena-winner-cert-url">Certificate Attachment URL (Optional, https:// only)</label>
+                    <input type="url" id="arena-winner-cert-url" placeholder="https://...">
+                </div>
+                <div id="arena-winner-modal-error" class="arena-feedback-banner is-error" style="display: none;"></div>
+                <div class="arena-modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-arena-winner-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-arena-winner">⚡ Confirm Winner &amp; Mint Block</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 2: SCHEDULE OFFICIAL 1V1 MATCH -->
+    <div class="modal-backdrop" id="arena-schedule-match-modal" role="dialog" aria-modal="true" aria-labelledby="arena-sched-modal-title" style="display: none; align-items: center; justify-content: center; z-index: 1000020;">
+        <div class="arena-modal-card">
+            <div class="arena-modal-header">
+                <h4 id="arena-sched-modal-title">📅 Schedule Official 1v1 Match</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-sched-modal" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="arena-schedule-match-form">
+                <input type="hidden" id="arena-sched-challenge-id" value="">
+                <p id="arena-sched-challenge-summary" class="admin-list-subtitle" style="font-size: 0.84rem; margin-bottom: 14px;"></p>
+                <div class="form-field">
+                    <label for="arena-sched-datetime">Scheduled Date &amp; Time *</label>
+                    <input type="datetime-local" id="arena-sched-datetime" required>
+                </div>
+                <div class="form-field">
+                    <label for="arena-sched-format">Match Format *</label>
+                    <input type="text" id="arena-sched-format" placeholder="e.g. 1v1 Impromptu Debate (Best of 3)" maxlength="100" required>
+                </div>
+                <div class="form-field">
+                    <label for="arena-sched-venue">Venue / Meeting Link</label>
+                    <input type="text" id="arena-sched-venue" placeholder="e.g. Main Stage / Zoom Room A" maxlength="240">
+                </div>
+                <div class="form-field">
+                    <label for="arena-sched-target-block">Target Block Seq (Optional, 1–10000)</label>
+                    <input type="number" id="arena-sched-target-block" min="1" max="10000" placeholder="Leave blank for automatic reclamation/selection">
+                </div>
+                <div id="arena-sched-modal-error" class="arena-feedback-banner is-error" style="display: none;"></div>
+                <div class="arena-modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-arena-sched-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-arena-sched">📅 Schedule Match</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 3: RECORD OFFICIAL MATCH RESULT -->
+    <div class="modal-backdrop" id="arena-resolve-match-modal" role="dialog" aria-modal="true" aria-labelledby="arena-resolve-modal-title" style="display: none; align-items: center; justify-content: center; z-index: 1000020;">
+        <div class="arena-modal-card">
+            <div class="arena-modal-header">
+                <h4 id="arena-resolve-modal-title">⚖️ Confirm Official Match Result</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-resolve-modal" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="arena-resolve-match-form">
+                <input type="hidden" id="arena-resolve-match-id" value="">
+                <p id="arena-resolve-match-summary" class="admin-list-subtitle" style="font-size: 0.84rem; margin-bottom: 14px;"></p>
+                <div class="form-field">
+                    <label for="arena-resolve-outcome">Official Outcome *</label>
+                    <select id="arena-resolve-outcome" required>
+                        <option value="challenger_win">Challenger Wins</option>
+                        <option value="opponent_win">Opponent Wins</option>
+                        <option value="draw">Draw (0 Blocks Transferred)</option>
+                        <option value="cancelled">Cancelled (0 Blocks Transferred)</option>
+                    </select>
+                </div>
+                <div class="form-field" id="arena-resolve-target-wrap">
+                    <label for="arena-resolve-target-block">Target Block Override (Optional, 1–10000)</label>
+                    <input type="number" id="arena-resolve-target-block" min="1" max="10000" placeholder="Leave blank for reclamation priority / lowest-seq">
+                    <span class="arena-form-note">If loser owns 0 blocks, victory is recorded with 0 blocks transferred. Reclamation is prioritized automatically when applicable.</span>
+                </div>
+                <div class="form-field">
+                    <label for="arena-resolve-note">Adjudicator Note (Optional)</label>
+                    <textarea id="arena-resolve-note" rows="2" placeholder="Jury score, round summary, or cancellation reason..." maxlength="400"></textarea>
+                </div>
+                <div id="arena-resolve-modal-error" class="arena-feedback-banner is-error" style="display: none;"></div>
+                <div class="arena-modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-arena-resolve-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-arena-resolve">✓ Confirm Result</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 4: CERTIFICATE VIEW / PRINT / DOWNLOAD -->
+    <div class="modal-backdrop" id="arena-cert-preview-modal" role="dialog" aria-modal="true" aria-labelledby="arena-cert-preview-title" style="display: none; align-items: center; justify-content: center; z-index: 1000025;">
+        <div class="arena-modal-card" style="max-width: 680px;">
+            <div class="arena-modal-header arena-cert-no-print">
+                <h4 id="arena-cert-preview-title">🎖️ Verifiable Certificate Preview</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-cert-preview" aria-label="Close certificate preview">&times;</button>
+            </div>
+            <div id="arena-cert-preview-body"></div>
+            <div class="arena-modal-footer arena-cert-no-print">
+                <button type="button" class="btn btn-secondary" id="btn-arena-cert-download-svg">⬇️ Download SVG</button>
+                <button type="button" class="btn btn-secondary" id="btn-arena-cert-download-attachment" style="display: none;">📎 Download Attachment</button>
+                <button type="button" class="btn btn-primary" id="btn-arena-cert-print">🖨️ Print / Save PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 5: REVOKE CERTIFICATE -->
+    <div class="modal-backdrop" id="arena-revoke-cert-modal" role="dialog" aria-modal="true" aria-labelledby="arena-revoke-cert-title" style="display: none; align-items: center; justify-content: center; z-index: 1000025;">
+        <div class="arena-modal-card">
+            <div class="arena-modal-header">
+                <h4 id="arena-revoke-cert-title">⛔ Revoke Official Certificate</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-revoke-cert" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="arena-revoke-cert-form">
+                <input type="hidden" id="arena-revoke-cert-id" value="">
+                <p id="arena-revoke-cert-summary" class="admin-list-subtitle" style="font-size: 0.84rem; margin-bottom: 14px;"></p>
+                <div class="form-field">
+                    <label for="arena-revoke-cert-reason">Revocation Reason (Required, shown on verification checks) *</label>
+                    <textarea id="arena-revoke-cert-reason" rows="3" placeholder="State the official reason for revocation..." maxlength="300" required></textarea>
+                </div>
+                <div id="arena-revoke-cert-error" class="arena-feedback-banner is-error" style="display: none;"></div>
+                <div class="arena-modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-arena-revoke-cert">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-arena-revoke-cert" style="background: #dc2626; border-color: #dc2626;">⛔ Revoke Certificate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 6: MANAGE PLAYER ACCOUNT -->
+    <div class="modal-backdrop" id="arena-manage-player-modal" role="dialog" aria-modal="true" aria-labelledby="arena-manage-player-title" style="display: none; align-items: center; justify-content: center; z-index: 1000025;">
+        <div class="arena-modal-card">
+            <div class="arena-modal-header">
+                <h4 id="arena-manage-player-title">⚙️ Manage Player Account</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-manage-player" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="arena-manage-player-form">
+                <input type="hidden" id="arena-manage-player-uid" value="">
+                <p id="arena-manage-player-summary" class="admin-list-subtitle" style="font-size: 0.84rem; margin-bottom: 14px;"></p>
+                <div class="form-field">
+                    <label for="arena-manage-player-name">Display Name *</label>
+                    <input type="text" id="arena-manage-player-name" maxlength="80" required>
+                </div>
+                <div class="form-field">
+                    <label for="arena-manage-player-college">College / Organization *</label>
+                    <input type="text" id="arena-manage-player-college" maxlength="100" required>
+                </div>
+                <div class="form-field">
+                    <label for="arena-manage-player-status">Account Status *</label>
+                    <select id="arena-manage-player-status" required>
+                        <option value="active">Active (Full Arena Access)</option>
+                        <option value="pending_activation">Pending Activation</option>
+                        <option value="locked">Blocked (Locked / Suspended)</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="arena-manage-player-role">Role *</label>
+                    <select id="arena-manage-player-role" required>
+                        <option value="player">Player</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                    <span class="arena-form-note">Admin role changes sync Firebase custom claims on the user's next token refresh; primary Master Admin UIDs cannot be locked or demoted.</span>
+                </div>
+                <div class="form-field">
+                    <label for="arena-manage-player-reason">Audit Reason *</label>
+                    <input type="text" id="arena-manage-player-reason" placeholder="Reason for update (recorded in audit log)..." maxlength="240" required>
+                </div>
+                <div id="arena-manage-player-error" class="arena-feedback-banner is-error" style="display: none;"></div>
+                <div class="arena-modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-arena-manage-player">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-arena-manage-player">💾 Save Player Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 7: PLAYER BLOCKS & HISTORY INSPECTOR -->
+    <div class="modal-backdrop" id="arena-player-detail-modal" role="dialog" aria-modal="true" aria-labelledby="arena-player-detail-title" style="display: none; align-items: center; justify-content: center; z-index: 1000025;">
+        <div class="arena-modal-card" style="max-width: 660px;">
+            <div class="arena-modal-header">
+                <h4 id="arena-player-detail-title">🔍 Player Ledger &amp; Block History</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-player-detail" aria-label="Close modal">&times;</button>
+            </div>
+            <div id="arena-player-detail-body"></div>
+            <div class="arena-modal-footer">
+                <button type="button" class="btn btn-secondary" id="btn-close-arena-player-detail-footer">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ARENA MODAL 8: REJECT CHALLENGE REASON -->
+    <div class="modal-backdrop" id="arena-reject-challenge-modal" role="dialog" aria-modal="true" aria-labelledby="arena-reject-ch-title" style="display: none; align-items: center; justify-content: center; z-index: 1000025;">
+        <div class="arena-modal-card">
+            <div class="arena-modal-header">
+                <h4 id="arena-reject-ch-title">✕ Reject Player Challenge</h4>
+                <button type="button" class="btn-close-modal" id="btn-close-arena-reject-ch" aria-label="Close modal">&times;</button>
+            </div>
+            <form id="arena-reject-challenge-form">
+                <input type="hidden" id="arena-reject-ch-id" value="">
+                <p id="arena-reject-ch-summary" class="admin-list-subtitle" style="font-size: 0.84rem; margin-bottom: 14px;"></p>
+                <div class="form-field">
+                    <label for="arena-reject-ch-reason">Rejection Reason (Shown to players &amp; logged) *</label>
+                    <textarea id="arena-reject-ch-reason" rows="3" placeholder="e.g. Invalid or duplicate challenge" maxlength="240" required></textarea>
+                </div>
+                <div id="arena-reject-ch-error" class="arena-feedback-banner is-error" style="display: none;"></div>
+                <div class="arena-modal-footer">
+                    <button type="button" class="btn btn-secondary" id="btn-cancel-arena-reject-ch">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="btn-confirm-arena-reject-ch" style="background: #dc2626; border-color: #dc2626;">✕ Reject Challenge</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="admin-streak.js"></script>
 </body>
 </html>

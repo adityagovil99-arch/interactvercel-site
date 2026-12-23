@@ -1,5 +1,5 @@
 const {
-  ADMIN_AUTH_UID,
+  isAdminDecodedToken,
   verifyBearerToken,
   readTeamDataDoc,
   stripPasscodes,
@@ -8,12 +8,13 @@ const {
 } = require('./_firebaseAdmin');
 
 module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const authResult = await verifyBearerToken(req);
+  const authResult = await verifyBearerToken(req, { checkRevoked: true });
   if (authResult.error) {
     return res.status(authResult.status).json({ error: authResult.error });
   }
@@ -27,10 +28,8 @@ module.exports = async function handler(req, res) {
     const cleanData = stripPasscodes(rawData);
     const decoded = authResult.decoded;
 
-    res.setHeader('Cache-Control', 'no-store, max-age=0');
-
     // Master Admin receives full dataset
-    if (decoded.uid === ADMIN_AUTH_UID) {
+    if (isAdminDecodedToken(decoded)) {
       return res.status(200).json({
         ok: true,
         role: 'admin',
@@ -38,7 +37,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Committee Member receives only their own private records
+    // Committee Member receives only their own private records (strict exact email match)
     const matchedMember = resolveMemberByEmail(cleanData.committeeMembers, decoded.email);
     if (!matchedMember) {
       return res.status(403).json({ error: 'no_committee_profile' });
@@ -67,6 +66,10 @@ module.exports = async function handler(req, res) {
         )
       : [];
 
+    const memberTasks = Array.isArray(cleanData.appreciationTasks)
+      ? cleanData.appreciationTasks
+      : [];
+
     return res.status(200).json({
       ok: true,
       role: 'member',
@@ -75,7 +78,8 @@ module.exports = async function handler(req, res) {
         demerits: memberDemerits,
         warnings: memberWarnings,
         offerLetterRequests: memberOffers,
-        peerRatings: memberRatings
+        peerRatings: memberRatings,
+        appreciationTasks: memberTasks
       }
     });
   } catch (err) {

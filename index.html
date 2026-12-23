@@ -116,6 +116,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Stylesheet -->
     <link rel="stylesheet" href="index.css">
+    <link rel="stylesheet" href="streak-arena.css">
 </head>
 <body class="theme-yellow">
     <!-- Canvas for Mouse-Interactive Particle Network (Hero Background) -->
@@ -1082,10 +1083,304 @@
                 </section>
             </div>
 
-            <!-- PANEL 4: STREAK & LEADERBOARD (theme-gold) -->
+            <!-- PANEL 4: STREAK ARENA (V9 PLAYER PORTAL + V6.2 3D MAP + PRESERVED LADDER & LINKEDIN BUILDER) -->
             <div class="view-panel" id="view-streak">
-                <section class="streak-section">
-                    <div class="section-container" style="padding-top: 40px;">
+                <div class="sa-shell">
+                    <!-- Header & Global Capacity Strip -->
+                    <header class="sa-header-bar">
+                        <div class="sa-intro-copy">
+                            <div class="sa-kicker">InteractUp Streak Arena &bull; Progressive Block Conquest</div>
+                            <h2 class="sa-title">STREAK <span class="text-gradient">ARENA</span></h2>
+                            <p class="sa-subtitle">
+                                Central Event victories mint one permanent block on the growing landmass; official 1v1 challenges transfer ownership between players.
+                            </p>
+                        </div>
+                        <div class="sa-header-actions">
+                            <div id="sa-cap-pill" class="sa-cap-pill sa-tabular" style="display:none;">
+                                <span>Minted: <strong id="sa-cap-minted">0</strong> / <strong id="sa-cap-max">10,000</strong></span>
+                                <span>&middot;</span>
+                                <span>Available: <strong id="sa-cap-avail">10,000</strong></span>
+                            </div>
+
+                            <div id="sa-header-user-pill" class="sa-user-pill" style="display:none;">
+                                <span id="sa-hdr-dot" class="sa-user-dot"></span>
+                                <span id="sa-hdr-name">Player</span>
+                                <span id="sa-hdr-rank" class="sa-rank-badge sa-tabular">0 Blocks</span>
+                            </div>
+
+                            <div id="sa-header-auth-btns" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+                                <button type="button" id="sa-btn-open-login" class="sa-btn sa-btn-primary sa-btn-sm">Sign In</button>
+                                <button type="button" id="sa-btn-open-activate" class="sa-btn sa-btn-sm">Activate Code</button>
+                            </div>
+
+                            <button type="button" id="sa-notif-btn" class="sa-notif-btn" aria-label="Arena Notifications" style="display:none;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                                </svg>
+                                <span id="sa-notif-badge" class="sa-notif-count sa-tabular" style="display:none;">0</span>
+                            </button>
+
+                            <button type="button" id="sa-refresh-btn" class="sa-btn sa-btn-sm" title="Refresh Arena Data">Refresh</button>
+
+                            <div id="sa-notif-popover" class="sa-notif-popover" role="region" aria-label="Arena Notifications">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                                    <strong style="font-family:var(--font-heading);font-size:0.75rem;text-transform:uppercase;">Arena Notifications</strong>
+                                    <button type="button" id="sa-notif-mark-read" class="sa-btn sa-btn-sm">Mark Read</button>
+                                </div>
+                                <div id="sa-notif-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <div id="sa-capacity-banner" class="sa-capacity-banner" role="alert">
+                        10,000 / 10,000 Capacity Reached — All progressive frontier slots have been minted. New block creation is disabled while 1v1 challenges and block reclamation remain active.
+                    </div>
+
+                    <!-- HR QUICK VERIFY BAR (PUBLIC, CERTIFICATE ID ONLY) -->
+                    <section id="sa-hr-verify-bar" class="sa-board sa-hr-verify-bar" aria-label="Verify Certificate">
+                        <div class="sa-hr-verify-head">
+                            <div>
+                                <h3 class="sa-board-title" style="font-size:0.9rem;">Verify Certificate by ID</h3>
+                                <span class="sa-board-note">For HR, colleges &amp; recruiters — enter the exact unique Certificate ID (e.g. <code>IU-CERT-2026-0001</code>). Name search is disabled to avoid duplicate-name confusion.</span>
+                            </div>
+                        </div>
+                        <form id="sa-hr-verify-form" class="sa-hr-verify-form">
+                            <input id="sa-hr-verify-input" class="sa-input" type="search" placeholder="Enter unique Certificate ID (e.g. IU-CERT-2026-0001)..." aria-label="Verify Certificate ID">
+                            <button type="submit" id="sa-hr-verify-btn" class="sa-btn sa-btn-primary">Verify</button>
+                            <button type="button" id="sa-hr-verify-clear" class="sa-btn" style="display:none;">Clear</button>
+                        </form>
+                        <div id="sa-hr-verify-result" class="sa-verify-result" role="status" aria-live="polite"></div>
+                    </section>
+
+                    <!-- SECTION 1: OFFICIAL CONQUEST LEADERBOARD -->
+                    <section id="sa-sec-leaderboard" class="sa-board" aria-label="Conquest Leaderboard">
+                        <div class="sa-board-head">
+                            <div>
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <h3 class="sa-board-title">Conquest Leaderboard</h3>
+                                    <span id="sa-sort-lock-badge" class="sa-sort-lock-badge">Sorted view only &mdash; Official Rank preserved</span>
+                                </div>
+                                <span class="sa-board-note">Official rank: Blocks Owned &rarr; Unique Opponents Defeated &rarr; Central Events Won</span>
+                            </div>
+                            <div class="sa-controls-row">
+                                <button type="button" id="sa-lb-mode-comp" class="sa-btn sa-btn-sm sa-btn-active">Ranked</button>
+                                <button type="button" id="sa-lb-mode-dir" class="sa-btn sa-btn-sm">All Players (incl. 0-Block)</button>
+                                <input type="text" id="sa-lb-search" class="sa-input" placeholder="Search player or college..." aria-label="Search leaderboard">
+                                <select id="sa-lb-sort" class="sa-select" aria-label="Sort leaderboard">
+                                    <option value="official">Sort: Official Rank</option>
+                                    <option value="blocks">Sort: Blocks Owned</option>
+                                    <option value="events">Sort: Central Events Won</option>
+                                    <option value="opponents">Sort: Unique Opponents</option>
+                                    <option value="challenges">Sort: Challenge Victories</option>
+                                </select>
+                                <button type="button" id="sa-btn-lb-expand" class="sa-btn sa-btn-sm">Expand View</button>
+                            </div>
+                        </div>
+                        <div id="sa-lb-wrap" class="sa-lb-wrap is-compact">
+                            <table class="sa-lb-table">
+                                <thead>
+                                    <tr>
+                                        <th>Official Rank</th>
+                                        <th>Player Name</th>
+                                        <th>College / Organisation</th>
+                                        <th>Blocks Owned</th>
+                                        <th>Central Events Won</th>
+                                        <th>Unique Opponents</th>
+                                        <th>Challenge Wins</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sa-lb-tbody"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- SECTION 2: BALANCED WORKSPACE (3D MAP + PLAYER PORTAL RAIL) -->
+                    <div class="sa-workspace">
+                        <div class="sa-main-col">
+                            <!-- 3D Progressive Block Map -->
+                            <section id="sa-sec-map" class="sa-board sa-map-showcase" aria-label="Streak Arena 3D Progressive Block Map">
+                                <div class="sa-board-head" style="margin-bottom:0;">
+                                    <div>
+                                        <h3 class="sa-board-title">Streak Arena Frontier Map</h3>
+                                        <div class="sa-map-legend" style="margin-top:4px;">
+                                            <span class="sa-legend-item"><span class="sa-legend-line" style="background:#0ea5e9;"></span>Ownership frontier</span>
+                                            <span class="sa-legend-item"><span class="sa-legend-line" style="background:#94a3b8;"></span>Same-owner block seam</span>
+                                            <span class="sa-legend-item"><span class="sa-legend-line" style="background:#fb7185;"></span>Outer landmass coast</span>
+                                        </div>
+                                    </div>
+                                    <div class="sa-controls-row">
+                                        <select id="sa-map-locate" class="sa-select" aria-label="Locate player on map">
+                                            <option value="">Locate player&hellip;</option>
+                                        </select>
+                                        <button type="button" id="sa-btn-pins" class="sa-btn sa-btn-sm sa-btn-active">Labels: On</button>
+                                        <button type="button" id="sa-btn-reset-cam" class="sa-btn sa-btn-sm">Reset view</button>
+                                    </div>
+                                </div>
+
+                                <div class="sa-map-frame">
+                                    <div id="sa-canvas-wrap"></div>
+                                    <div id="sa-map-owner-pins" aria-hidden="true"></div>
+                                    <div id="sa-map-empty-state" class="sa-map-empty-state">No blocks minted yet &mdash; Central Event victories mint Block 001 and expand the arena progressively.</div>
+                                    <div class="sa-map-hint">Drag to orbit &middot; Scroll to zoom &middot; Hover or click any minted block</div>
+                                    <div id="sa-map-hover-tooltip" class="sa-map-tooltip" role="tooltip"></div>
+                                </div>
+
+                                <div id="sa-territory-bar" class="sa-territory-bar" aria-live="polite">
+                                    <div class="sa-td-top">
+                                        <div class="sa-td-title-wrap">
+                                            <span id="sa-tb-dot" class="sa-td-dot" style="background:#60a5fa;"></span>
+                                            <span id="sa-tb-title" class="sa-td-title">Arena Frontier Ready</span>
+                                        </div>
+                                        <span id="sa-tb-area" class="sa-td-area sa-tabular">0 blocks minted</span>
+                                    </div>
+                                    <div id="sa-tb-sub" class="sa-td-sub">Click any block on the growing landmass to inspect ownership, view origin event, or challenge the holder.</div>
+                                    <div id="sa-tb-popover" class="sa-td-popover">
+                                        <div class="sa-td-owner">
+                                            <img id="sa-tb-owner-avatar" class="sa-td-avatar" src="assets/images/logo.png" alt="Block owner">
+                                            <div>
+                                                <div id="sa-tb-owner-name" style="font-weight:800;font-size:0.85rem;">Owner</div>
+                                                <div id="sa-tb-owner-org" class="sa-board-note">Organisation</div>
+                                            </div>
+                                        </div>
+                                        <div id="sa-tb-owner-share" class="sa-td-area sa-tabular">1 block owned</div>
+                                        <div style="display:flex;gap:6px;">
+                                            <button type="button" id="sa-tb-challenge-btn" class="sa-btn sa-btn-primary sa-btn-sm">Challenge</button>
+                                            <button type="button" id="sa-tb-clear-btn" class="sa-btn sa-btn-sm">Clear</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- Recent Block Activity -->
+                            <section id="sa-sec-captures" class="sa-board" aria-label="Recent Block Activity" style="display:none;">
+                                <div class="sa-board-head">
+                                    <h3 class="sa-board-title">Recent Block Minting &amp; Captures</h3>
+                                    <span class="sa-board-note">Immutable server-verified ledger</span>
+                                </div>
+                                <div id="sa-capture-feed-list" class="sa-feed-list"></div>
+                            </section>
+
+                            <!-- Upcoming & Completed Central Events -->
+                            <section id="sa-sec-events" class="sa-board" aria-label="Central Events">
+                                <div class="sa-board-head">
+                                    <h3 class="sa-board-title">Central Arena Events</h3>
+                                    <span class="sa-board-note">Win a Central Event to mint 1 new block</span>
+                                </div>
+                                <div id="sa-upcoming-events-list" class="sa-feed-list"></div>
+                            </section>
+                        </div>
+
+                        <!-- Right Column: Player Profile, Stats, Challenge Hub, Certificate Portal -->
+                        <aside id="sa-sec-profile" class="sa-profile-rail" aria-label="Player Dashboard and Certificates">
+                            <div id="sa-selected-block-card" class="sa-board" style="display:none;">
+                                <div class="sa-board-head">
+                                    <h3 id="sa-sb-heading" class="sa-board-title">Block Details</h3>
+                                    <button type="button" id="sa-btn-sb-clear" class="sa-btn sa-btn-sm">Close</button>
+                                </div>
+                                <div id="sa-sb-meta" class="sa-board-note" style="line-height:1.5;"></div>
+                            </div>
+
+                            <!-- Personal Profile / Login Card -->
+                            <div id="sa-profile-card" class="sa-board">
+                                <div class="sa-board-head">
+                                    <h3 class="sa-board-title">Player Portal</h3>
+                                </div>
+                                <div id="sa-profile-logged-out" style="display:flex;flex-direction:column;gap:10px;">
+                                    <p class="sa-board-note" style="margin:0;font-size:0.82rem;line-height:1.5;">
+                                        Certified InteractUp players only: sign in with your registered account, or activate once using the one-time Certificate Activation Code issued with your event certificate.
+                                    </p>
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                        <button type="button" id="sa-btn-card-login" class="sa-btn sa-btn-primary sa-btn-sm">Sign In</button>
+                                        <button type="button" id="sa-btn-card-activate" class="sa-btn sa-btn-emerald sa-btn-sm">Activate Code</button>
+                                    </div>
+                                </div>
+
+                                <div id="sa-profile-logged-in" style="display:none;">
+                                    <div class="sa-profile-head">
+                                        <img id="sa-my-avatar" class="sa-profile-avatar" src="assets/images/logo.png" alt="My avatar">
+                                        <div style="min-width:0;">
+                                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                                <span id="sa-my-name" class="sa-profile-name">Player</span>
+                                                <span id="sa-my-rank-pill" class="sa-rank-badge sa-tabular">#1</span>
+                                            </div>
+                                            <div id="sa-my-org" class="sa-profile-org">InteractUp</div>
+                                        </div>
+                                    </div>
+                                    <p id="sa-my-bio" class="sa-profile-bio"></p>
+                                    <a id="sa-my-linkedin" class="sa-profile-link" href="#" target="_blank" rel="noopener noreferrer" style="display:none;"></a>
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                                        <button type="button" id="sa-btn-edit-profile" class="sa-btn sa-btn-sm">Edit Profile</button>
+                                        <button type="button" id="sa-btn-signout" class="sa-btn sa-btn-danger sa-btn-sm">Sign Out</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Competitive Statistics -->
+                            <div id="sa-stats-card" class="sa-board" style="display:none;">
+                                <div class="sa-board-head">
+                                    <h3 class="sa-board-title">Competitive Stats</h3>
+                                </div>
+                                <div class="sa-stats-grid">
+                                    <div class="sa-stat-cell">
+                                        <div id="sa-my-stat-rank" class="sa-stat-val sa-tabular">&mdash;</div>
+                                        <div class="sa-stat-lbl">Official Rank</div>
+                                    </div>
+                                    <div class="sa-stat-cell">
+                                        <div id="sa-my-stat-blocks" class="sa-stat-val sa-tabular">0</div>
+                                        <div class="sa-stat-lbl">Blocks Owned</div>
+                                    </div>
+                                    <div class="sa-stat-cell">
+                                        <div id="sa-my-stat-events" class="sa-stat-val sa-tabular">0</div>
+                                        <div class="sa-stat-lbl">Central Events Won</div>
+                                    </div>
+                                    <div class="sa-stat-cell">
+                                        <div id="sa-my-stat-challenges" class="sa-stat-val sa-tabular">0</div>
+                                        <div class="sa-stat-lbl">Challenge Victories</div>
+                                    </div>
+                                    <div class="sa-stat-cell" style="grid-column:1 / -1;">
+                                        <div id="sa-my-stat-opponents" class="sa-stat-val sa-tabular">0</div>
+                                        <div class="sa-stat-lbl">Unique Opponents Defeated</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Challenge Hub -->
+                            <div id="sa-challenge-hub-card" class="sa-board" style="display:none;">
+                                <div class="sa-board-head">
+                                    <div>
+                                        <h3 class="sa-board-title">Challenge Hub</h3>
+                                        <span id="sa-my-ch-count" class="sa-board-note sa-tabular">0 active</span>
+                                    </div>
+                                    <button type="button" id="sa-btn-new-challenge" class="sa-btn sa-btn-primary sa-btn-sm">Issue Challenge</button>
+                                </div>
+                                <div id="sa-ch-list" class="sa-item-list"></div>
+                            </div>
+
+                            <!-- Certificate Portal & Verifier -->
+                            <div id="sa-cert-portal-card" class="sa-board">
+                                <div class="sa-board-head">
+                                    <div>
+                                        <h3 class="sa-board-title">Certificate Portal</h3>
+                                        <span id="sa-my-cert-count" class="sa-board-note sa-tabular">0 total</span>
+                                    </div>
+                                </div>
+                                <div id="sa-cert-list" class="sa-item-list"></div>
+                                <div style="margin-top:12px;padding-top:12px;border-top:1.5px solid var(--border-light);">
+                                    <label for="sa-cert-verify-input" class="sa-board-note" style="font-weight:700;display:block;">Verify Public Certificate ID</label>
+                                    <div class="sa-verify-box">
+                                        <input type="text" id="sa-cert-verify-input" class="sa-input" placeholder="IU-CERT-2026-0001">
+                                        <button type="button" id="sa-cert-verify-btn" class="sa-btn sa-btn-sm">Verify</button>
+                                    </div>
+                                    <div id="sa-cert-verify-result" class="sa-verify-result"></div>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+
+                    <!-- SECTION 3: PRESERVED PAUSE-ON-LOSS STREAK LADDER & VIRAL LINKEDIN PORTFOLIO BUILDER -->
+                    <section class="streak-section sa-legacy-divider" aria-label="Streak Rewards Simulator and LinkedIn Builder">
                         <div class="streak-layout">
                             <div class="streak-info">
                                 <div class="hero-badge">STREAK REWARDS LADDER</div>
@@ -1100,7 +1395,7 @@
                                 </ul>
                             </div>
 
-                            <!-- Streak Simulator Dashboard -->
+                            <!-- Streak Simulator Dashboard (Preserved Intact) -->
                             <div class="streak-simulator steady-board" id="streak-simulator-widget">
                                 <div class="simulator-header">
                                     <img src="assets/images/badge.png" alt="InteractUp Gold Badge" class="badge-icon-img">
@@ -1124,8 +1419,8 @@
                                     </div>
                                 </div>
                             </div>
-                            
-                            <!-- Gamified LinkedIn Streak Post Formatter -->
+
+                            <!-- Gamified LinkedIn Streak Post Formatter (Preserved Intact) -->
                             <div class="linkedin-formatter-card glass" id="post-formatter">
                                 <div class="formatter-header">
                                     <span class="linkedin-brand-badge">in</span>
@@ -1169,8 +1464,8 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </section>
+                    </section>
+                </div>
             </div>
 
             <!-- PANEL 5: CIRCLE MATCHMAKER (theme-emerald) -->
@@ -2493,7 +2788,7 @@
                                 <input type="email" id="admin-comm-email" placeholder="e.g. megha@interactup.in">
                             </div>
                             <div class="form-field">
-                                <label for="admin-comm-passcode">Initial Account Password (min 6 chars, stored only in Firebase Auth)</label>
+                                <label for="admin-comm-passcode">Initial Account Password (min 8 chars, stored only in Firebase Auth)</label>
                                 <input type="password" id="admin-comm-passcode" placeholder="Create login password (never stored in database)..." autocomplete="new-password">
                             </div>
                             <div class="form-field">
@@ -2508,7 +2803,7 @@
                             <div class="form-field">
                                 <label>Member Photo</label>
                                 <div style="display: flex; gap: 12px; align-items: center;">
-                                    <input type="file" id="admin-comm-photo-file" accept="image/*" style="font-size: 0.8rem;">
+                                    <input type="file" id="admin-comm-photo-file" accept="image/png,image/jpeg,image/webp" style="font-size: 0.8rem;">
                                     <div class="photo-preview-box">
                                         <img id="admin-comm-photo-preview" class="photo-preview-img" style="display: none;" alt="Preview">
                                         <span id="admin-comm-photo-placeholder" style="font-size: 0.7rem; color: var(--text-muted);">No Photo</span>
@@ -2906,7 +3201,7 @@
                 </div>
 
                 <div class="form-field" style="margin-bottom: 14px;">
-                    <label for="edit-comm-new-password">Set / Reset Login Password (Optional, min 6 chars &mdash; updates immediately)</label>
+                    <label for="edit-comm-new-password">Set / Reset Login Password (Optional, min 8 chars &mdash; updates immediately)</label>
                     <input type="password" id="edit-comm-new-password" placeholder="Leave blank to keep existing password, or enter new password..." autocomplete="new-password" style="width: 100%; padding: 8px 12px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-white); color: var(--text-primary);">
                 </div>
                 
@@ -2917,7 +3212,7 @@
                             <img id="edit-comm-photo-preview" src="assets/images/logo.png" style="width: 100%; height: 100%; object-fit: contain;" alt="Preview">
                         </div>
                         <div style="flex: 1;">
-                            <input type="file" id="edit-comm-photo-file" accept="image/*" style="font-size: 0.8rem; margin-bottom: 4px; width: 100%;">
+                            <input type="file" id="edit-comm-photo-file" accept="image/png,image/jpeg,image/webp" style="font-size: 0.8rem; margin-bottom: 4px; width: 100%;">
                             <span style="font-size: 0.72rem; color: var(--text-muted); display: block;">Select a PNG or JPG to change this member's image</span>
                         </div>
                     </div>
@@ -3189,11 +3484,262 @@
         </div>
     </div>
 
+    <!-- STREAK ARENA V9 PLAYER MODALS -->
+    <!-- 1. Player Auth / Activation / Password Reset Modal -->
+    <div id="sa-auth-modal" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sa-auth-title">
+        <div class="sa-modal-dialog">
+            <div class="sa-modal-head">
+                <h3 id="sa-auth-title" class="sa-modal-title">Streak Arena Player Access</h3>
+                <button type="button" id="sa-auth-close" class="sa-modal-close" aria-label="Close Auth Modal">&times;</button>
+            </div>
+            <div class="sa-auth-tabs">
+                <button type="button" class="sa-auth-tab is-active" data-auth-tab="login">Sign In</button>
+                <button type="button" class="sa-auth-tab" data-auth-tab="activate">Activate Code</button>
+                <button type="button" class="sa-auth-tab" data-auth-tab="reset">Reset Password</button>
+            </div>
+            <div id="sa-auth-feedback" class="sa-feedback"></div>
+
+            <form id="sa-auth-pane-login" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="sa-field">
+                    <label for="sa-login-email">Email Address</label>
+                    <input id="sa-login-email" type="email" autocomplete="email" required>
+                </div>
+                <div class="sa-field">
+                    <label for="sa-login-password">Password</label>
+                    <input id="sa-login-password" type="password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" id="sa-btn-login-submit" class="sa-btn sa-btn-primary">Sign In to Arena</button>
+            </form>
+
+            <form id="sa-auth-pane-activate" style="display:none;flex-direction:column;gap:10px;">
+                <p style="margin:0;font-size:0.78rem;color:var(--text-secondary);line-height:1.45;">
+                    Account creation is invite-only for certified InteractUp players. Enter the <strong>Certificate / Activation Code</strong> printed on your certificate together with the private <strong>Temporary Password</strong> shared by Admin.
+                </p>
+                <div class="sa-field">
+                    <label for="sa-act-code">Certificate / Activation Code *</label>
+                    <input id="sa-act-code" type="text" placeholder="e.g. IU-CERT-2026-DR01" required>
+                </div>
+                <div class="sa-field">
+                    <label for="sa-act-email">Email Address *</label>
+                    <input id="sa-act-email" type="email" autocomplete="email" required>
+                </div>
+                <div class="sa-field">
+                    <label for="sa-act-temp-password">Temporary Password (from Admin) *</label>
+                    <input id="sa-act-temp-password" type="password" autocomplete="current-password" placeholder="Private password given by InteractUp Admin" required>
+                </div>
+                <div class="sa-field">
+                    <label for="sa-act-password">Create New Password (min 8 chars — optional, or set on first login)</label>
+                    <input id="sa-act-password" type="password" minlength="8" autocomplete="new-password" placeholder="Leave blank to set right after sign-in">
+                </div>
+                <div class="sa-field">
+                    <label for="sa-act-name">Full Name</label>
+                    <input id="sa-act-name" type="text" maxlength="48" required>
+                </div>
+                <div class="sa-field">
+                    <label for="sa-act-org">College / Organisation (Optional)</label>
+                    <input id="sa-act-org" type="text" maxlength="64" placeholder="e.g. IIT Bombay · Tech Guild">
+                </div>
+                <div class="sa-field">
+                    <label for="sa-act-linkedin">LinkedIn URL (Optional)</label>
+                    <input id="sa-act-linkedin" type="url" maxlength="160" placeholder="https://www.linkedin.com/in/...">
+                </div>
+                <button type="submit" id="sa-btn-activate-submit" class="sa-btn sa-btn-emerald">Activate Account</button>
+            </form>
+
+            <form id="sa-auth-pane-reset" style="display:none;flex-direction:column;gap:10px;">
+                <div class="sa-field">
+                    <label for="sa-reset-email">Account Email Address</label>
+                    <input id="sa-reset-email" type="email" autocomplete="email" required>
+                </div>
+                <button type="submit" id="sa-btn-reset-submit" class="sa-btn sa-btn-primary">Send Password Reset Email</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Issue 1v1 Challenge Modal -->
+    <div id="sa-challenge-modal" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sa-ch-modal-title">
+        <div class="sa-modal-dialog">
+            <div class="sa-modal-head">
+                <h3 id="sa-ch-modal-title" class="sa-modal-title">Send 1v1 Block Challenge</h3>
+                <button type="button" id="sa-ch-modal-close" class="sa-modal-close" aria-label="Close Challenge Modal">&times;</button>
+            </div>
+            <div id="sa-ch-feedback" class="sa-feedback"></div>
+            <div class="sa-field">
+                <label for="sa-ch-opponent">Opponent</label>
+                <select id="sa-ch-opponent"></select>
+            </div>
+            <div class="sa-field">
+                <label for="sa-ch-format">Speaking Format</label>
+                <select id="sa-ch-format">
+                    <option value="Debate">Debate</option>
+                    <option value="JAM">JAM</option>
+                    <option value="Extempore">Extempore</option>
+                    <option value="Turncoat">Turncoat</option>
+                    <option value="Public Speaking">Public Speaking</option>
+                </select>
+            </div>
+            <div class="sa-field">
+                <label for="sa-ch-target-block">Target Block (Optional)</label>
+                <select id="sa-ch-target-block">
+                    <option value="">Auto-select / 0-Block Duel</option>
+                </select>
+            </div>
+            <div class="sa-field">
+                <label for="sa-ch-message">Challenge Message (Optional, max 400 chars)</label>
+                <textarea id="sa-ch-message" rows="3" maxlength="400" placeholder="Propose time slot, motion focus, or rematch stake..."></textarea>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" id="sa-ch-cancel" class="sa-btn">Cancel</button>
+                <button type="button" id="sa-ch-submit" class="sa-btn sa-btn-primary">Send Challenge</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Edit Player Profile Modal -->
+    <div id="sa-edit-profile-modal" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sa-ep-modal-title">
+        <div class="sa-modal-dialog">
+            <div class="sa-modal-head">
+                <h3 id="sa-ep-modal-title" class="sa-modal-title">Edit Player Profile</h3>
+                <button type="button" id="sa-ep-close" class="sa-modal-close" aria-label="Close Edit Profile">&times;</button>
+            </div>
+            <div id="sa-ep-feedback" class="sa-feedback"></div>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <img id="sa-ep-avatar-preview" src="assets/images/logo.png" alt="Avatar preview" style="width:52px;height:52px;border-radius:6px;border:2px solid var(--border-bold);object-fit:cover;">
+                <div class="sa-field" style="flex:1;">
+                    <label for="sa-ep-avatar-file">Profile Photo (PNG / JPEG / WEBP, max 2 MB)</label>
+                    <input id="sa-ep-avatar-file" type="file" accept="image/png,image/jpeg,image/webp">
+                </div>
+            </div>
+            <div class="sa-field">
+                <label for="sa-ep-name">Display Name</label>
+                <input id="sa-ep-name" type="text" maxlength="48">
+            </div>
+            <div class="sa-field">
+                <label for="sa-ep-org">College / Organisation</label>
+                <input id="sa-ep-org" type="text" maxlength="64">
+            </div>
+            <div class="sa-field">
+                <label for="sa-ep-bio">Bio</label>
+                <textarea id="sa-ep-bio" rows="3" maxlength="240"></textarea>
+            </div>
+            <div class="sa-field">
+                <label for="sa-ep-linkedin">LinkedIn URL</label>
+                <input id="sa-ep-linkedin" type="url" maxlength="160" placeholder="https://www.linkedin.com/in/...">
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" id="sa-ep-cancel" class="sa-btn">Cancel</button>
+                <button type="button" id="sa-ep-save" class="sa-btn sa-btn-primary">Save Profile</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Certificate Preview / Print / Download Modal -->
+    <div id="sa-cert-modal" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sa-cert-modal-title">
+        <div class="sa-modal-dialog is-wide">
+            <div class="sa-modal-head">
+                <h3 id="sa-cert-modal-title" class="sa-modal-title">Verified Achievement Certificate</h3>
+                <button type="button" id="sa-cert-close" class="sa-modal-close" aria-label="Close Certificate Modal">&times;</button>
+            </div>
+            <img id="sa-cert-svg-img" alt="Verified InteractUp Certificate" style="display:none;width:100%;height:auto;border-radius:6px;border:2px solid #48607e;background:#fcfdff;">
+            <div id="sa-cert-sheet-fallback" class="sa-cert-sheet">
+                <div class="sa-cert-sheet-ribbon-tr" aria-hidden="true"></div>
+                <div class="sa-cert-sheet-ribbon-bl" aria-hidden="true"></div>
+                <div class="sa-cert-sheet-inner">
+                    <div class="sa-cert-brand-row">
+                        <img src="assets/images/logo.png" alt="InteractUp" style="width:52px;height:52px;object-fit:contain;">
+                        <span id="sa-cert-status-badge" class="sa-status-badge sa-status-active">VERIFIED ACTIVE</span>
+                    </div>
+                    <div style="text-align:center;">
+                        <div class="sa-cert-heading">CERTIFICATE</div>
+                        <div class="sa-cert-subheading">OF ACHIEVEMENT</div>
+                        <div style="font-size:0.86rem;color:#334155;margin-top:10px;">This certificate is proudly presented to :</div>
+                        <div id="sa-cert-recipient" class="sa-cert-recipient-script">Player</div>
+                        <div id="sa-cert-org" style="font-size:0.82rem;color:#475569;font-weight:600;">College / Organisation</div>
+                        <div class="sa-cert-ornament" aria-hidden="true">&bull;&bull;&bull; &mdash; &#10022; &#9670; &#10022; &mdash; &bull;&bull;&bull;</div>
+                        <div style="font-size:0.9rem;color:#1e293b;max-width:560px;margin:0 auto;line-height:1.5;">
+                            In recognition of securing <strong id="sa-cert-position">1st Place</strong> in <strong id="sa-cert-event">Central Event</strong>, in appreciation of your outstanding performance and dedication.
+                        </div>
+                    </div>
+                    <div class="sa-cert-sig-row" style="grid-template-columns:1fr 1fr;">
+                        <div class="sa-cert-sig">
+                            <img src="assets/images/sig_aditya.svg" alt="Aditya Govil Signature" style="height:46px;width:auto;object-fit:contain;margin-bottom:-4px;">
+                            <div class="sa-cert-sig-line"></div>
+                            <strong>Aditya Govil</strong>
+                            <span>Founder &middot; InteractUp</span>
+                        </div>
+                        <div style="display:flex;justify-content:center;">
+                            <div class="sa-cert-seal" aria-hidden="true">&#9733;&#9733;&#9733;</div>
+                        </div>
+                    </div>
+                    <div class="sa-cert-detail-grid">
+                        <div><strong>Achieved Date</strong><br><span id="sa-cert-date">&mdash;</span></div>
+                        <div><strong>Verification ID</strong><br><span id="sa-cert-verif-id" class="sa-tabular">&mdash;</span></div>
+                        <div><strong>Issuer</strong><br>InteractUp Community</div>
+                    </div>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="sa-cert-download" class="sa-btn sa-btn-primary">Download SVG</button>
+                <button type="button" id="sa-cert-print" class="sa-btn">Print / Save PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Public Verified Player Profile Modal (HR / Recruiter Ready) -->
+    <div id="sa-public-profile-modal" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sa-pp-name">
+        <div class="sa-modal-dialog is-wide">
+            <div class="sa-modal-head">
+                <div>
+                    <div style="font-family:var(--font-heading);font-size:0.68rem;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--primary);">InteractUp Verified Player Record</div>
+                    <h3 id="sa-pp-name" class="sa-modal-title" style="margin-top:2px;">Player Name</h3>
+                </div>
+                <button type="button" id="sa-pp-close" class="sa-modal-close" aria-label="Close Player Profile">&times;</button>
+            </div>
+            <div id="sa-pp-body" class="sa-pp-body"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1.5px solid var(--border-light);">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="sa-pp-copy-link" class="sa-btn sa-btn-sm">Copy Verified Profile Link</button>
+                    <span id="sa-pp-copy-status" style="font-size:0.76rem;font-weight:700;color:var(--secondary);"></span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <a id="sa-pp-linkedin" class="sa-btn sa-btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;text-decoration:none;">LinkedIn</a>
+                    <button type="button" id="sa-pp-challenge" class="sa-btn sa-btn-primary sa-btn-sm">Challenge Player</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Forced First-Login Password Change Modal -->
+    <div id="sa-force-pw-modal" class="sa-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sa-force-pw-title">
+        <div class="sa-modal-dialog">
+            <div class="sa-modal-head">
+                <h3 id="sa-force-pw-title" class="sa-modal-title">Create Your New Password</h3>
+            </div>
+            <p style="margin:0;font-size:0.82rem;color:var(--text-secondary);line-height:1.45;">
+                You signed in with a temporary password. Please create your own private password (min 8 characters) to continue.
+            </p>
+            <div id="sa-force-pw-feedback" class="sa-feedback"></div>
+            <form id="sa-force-pw-form" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="sa-field">
+                    <label for="sa-new-pw">New Password (min 8 chars)</label>
+                    <input id="sa-new-pw" type="password" minlength="8" autocomplete="new-password" required>
+                </div>
+                <div class="sa-field">
+                    <label for="sa-new-pw-confirm">Confirm New Password</label>
+                    <input id="sa-new-pw-confirm" type="password" minlength="8" autocomplete="new-password" required>
+                </div>
+                <button type="submit" id="sa-btn-force-pw-save" class="sa-btn sa-btn-primary">Save New Password</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Scripts -->
-    <!-- Firebase Cloud Sync SDKs (Vanilla Compat, deferred for non-blocking render) -->
+    <!-- Firebase Auth SDK (Backend-only Firestore boundary: no client Firestore SDK) -->
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+    <script defer src="vendor/three-arena.bundle.js"></script>
+    <script defer src="streak-arena-map.js"></script>
+    <script defer src="streak-player-portal.js"></script>
     <script defer src="app.js"></script>
 </body>
 </html>

@@ -1,21 +1,23 @@
 const {
-  ADMIN_AUTH_UID,
+  getAdminUids,
+  isAdminDecodedToken,
   getAuth,
   verifyBearerToken
 } = require('./_firebaseAdmin');
 
 module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const authResult = await verifyBearerToken(req);
+  const authResult = await verifyBearerToken(req, { checkRevoked: true });
   if (authResult.error) {
     return res.status(authResult.status).json({ error: authResult.error });
   }
 
-  if (authResult.decoded.uid !== ADMIN_AUTH_UID) {
+  if (!isAdminDecodedToken(authResult.decoded)) {
     return res.status(403).json({ error: 'forbidden' });
   }
 
@@ -33,18 +35,22 @@ module.exports = async function handler(req, res) {
     if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
       return res.status(400).json({ error: 'invalid_email', detail: 'Please enter a valid email address.' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'weak_password', detail: 'Password must be at least 6 characters.' });
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'weak_password', detail: 'Password must be at least 8 characters.' });
     }
 
+    const adminUids = getAdminUids();
     try {
       const existing = await authAdmin.getUserByEmail(rawEmail);
-      if (existing.uid === ADMIN_AUTH_UID) {
+      if (adminUids.includes(existing.uid) || (existing.customClaims && existing.customClaims.admin === true)) {
         return res.status(403).json({ error: 'cannot_modify_master_admin', detail: 'Cannot overwrite Master Admin password here.' });
       }
       const updatePayload = { password };
       if (displayName) updatePayload.displayName = displayName;
       await authAdmin.updateUser(existing.uid, updatePayload);
+      if (typeof authAdmin.revokeRefreshTokens === 'function') {
+        await authAdmin.revokeRefreshTokens(existing.uid);
+      }
       return res.status(200).json({ ok: true, mode: 'updated' });
     } catch (lookupErr) {
       if (lookupErr && lookupErr.code === 'auth/user-not-found') {

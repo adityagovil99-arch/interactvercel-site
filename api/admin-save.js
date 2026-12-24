@@ -22,28 +22,59 @@ const ARRAY_KEYS = [
   'appreciationTasks'
 ];
 
+const MAX_CMS_IMAGE_LEN = 400000; // ~300 KB base64 (~1 MB Firestore doc cap still enforced)
+
+function isValidHttpsUrl(s) {
+  if (!/^https:\/\//i.test(s)) return false;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && Boolean(u.hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
 function isSafeCmsLink(val) {
   if (!val) return true;
   const s = String(val).trim();
   if (!s) return true;
-  return /^https:\/\/[^\s]+$/i.test(s) || /^\/(?!\/)/.test(s) || /^assets\//.test(s);
+  return isValidHttpsUrl(s) || /^\/(?!\/)/.test(s) || /^(?:\.\/)?assets\//.test(s);
 }
 
-function isSafeCmsImage(val) {
-  if (!val) return true;
+function getCmsImageRejectionReason(val) {
+  if (!val) return null;
   const s = String(val).trim();
-  if (!s) return true;
-  if (/^https:\/\/[^\s]+$/i.test(s)) return true;
-  if (/^(assets\/|\/(?!\/))/.test(s)) return true;
-  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 210000) return true;
-  return false;
+  if (!s) return null;
+  if (isValidHttpsUrl(s)) return null;
+  if (/^(?:(?:\.\/)?assets\/|\/(?!\/))/.test(s)) return null;
+  if (/^data:image\//i.test(s)) {
+    const fmtMatch = s.match(/^data:image\/([a-z0-9+.-]+);base64,/i);
+    if (!fmtMatch) return 'malformed embedded image data';
+    const fmt = fmtMatch[1].toLowerCase();
+    if (!['png', 'jpeg', 'jpg', 'webp'].includes(fmt)) {
+      return `unsupported image format "${fmt}" (use PNG, JPEG, or WEBP)`;
+    }
+    if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) {
+      return 'embedded image data contains invalid characters';
+    }
+    if (s.length > MAX_CMS_IMAGE_LEN) {
+      const approxKb = Math.round((s.length * 0.75) / 1024);
+      return `uploaded photo is too large (~${approxKb} KB; max ~300 KB)`;
+    }
+    return null;
+  }
+  if (/^http:\/\//i.test(s)) {
+    return 'uses http:// instead of https://';
+  }
+  return 'must be an https:// URL, local asset path (assets/...), or PNG/JPEG/WEBP image';
 }
 
 function validateNestedCmsUrls(teamData) {
   if (Array.isArray(teamData.competitions)) {
     for (const ev of teamData.competitions) {
       if (ev && ev.link && !isSafeCmsLink(ev.link)) {
-        throw new HttpError(400, 'invalid_event_link', 'Competition link must be an https:// URL.');
+        const label = ev.title ? `"${String(ev.title).trim()}"` : 'a competition';
+        throw new HttpError(400, 'invalid_event_link', `Competition link for ${label} must be an https:// URL.`);
       }
     }
   }
@@ -57,9 +88,17 @@ function validateNestedCmsUrls(teamData) {
     }
   }
   if (Array.isArray(teamData.committeeMembers)) {
-    for (const m of teamData.committeeMembers) {
-      if (m && m.image && !isSafeCmsImage(m.image)) {
-        throw new HttpError(400, 'invalid_member_image', 'Committee member image must be an https:// URL, local asset path, or PNG/JPEG/WEBP image.');
+    for (let i = 0; i < teamData.committeeMembers.length; i++) {
+      const m = teamData.committeeMembers[i];
+      if (!m || !m.image) continue;
+      const reason = getCmsImageRejectionReason(m.image);
+      if (reason) {
+        const memberName = (m.name && String(m.name).trim()) || m.id || `Member #${i + 1}`;
+        throw new HttpError(
+          400,
+          'invalid_member_image',
+          `Photo error for "${memberName}": ${reason}.`
+        );
       }
     }
   }

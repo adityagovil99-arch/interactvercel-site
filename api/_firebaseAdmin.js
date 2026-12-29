@@ -239,8 +239,30 @@ function stripPasscodes(data) {
       return m;
     });
   }
+  if (Array.isArray(copy.externalMembers)) {
+    copy.externalMembers = copy.externalMembers.map(m => {
+      if (m && typeof m === 'object') {
+        const clean = { ...m };
+        delete clean.passcode;
+        delete clean.password;
+        delete clean.passwordHash;
+        return clean;
+      }
+      return m;
+    });
+  }
   return copy;
 }
+
+const VAULT_CARD_KEYS = ['offer', 'completion', 'lor', 'alumni', 'board', 'more'];
+const DEFAULT_VAULT_CARD_POLICIES = {
+  offer:      { visibleCore: true, visibleExternal: true,  lockMode: 'unlocked',   minPoints: 100 },
+  completion: { visibleCore: true, visibleExternal: true,  lockMode: 'locked_all', minPoints: 100 },
+  lor:        { visibleCore: true, visibleExternal: false, lockMode: 'locked_all', minPoints: 100 },
+  alumni:     { visibleCore: true, visibleExternal: false, lockMode: 'locked_all', minPoints: 100 },
+  board:      { visibleCore: true, visibleExternal: false, lockMode: 'locked_all', minPoints: 100 },
+  more:       { visibleCore: true, visibleExternal: false, lockMode: 'locked_all', minPoints: 100 }
+};
 
 function sanitizePublicData(data) {
   if (!data || typeof data !== 'object') return {};
@@ -254,18 +276,116 @@ function sanitizePublicData(data) {
         delete pub.email;
         delete pub.portalHidden;
         delete pub.portalLocked;
+        delete pub.offerLetterUrl;
+        delete pub.offerLockOverride;
+        delete pub.offerMinPointsOverride;
+        delete pub.vaultOverrides;
+        delete pub.workTimerEnabled;
+        delete pub.dailyCheckinEnabled;
+        delete pub.dailyCheckinEnabledSince;
+        delete pub.monthlyLeaveLimit;
+        delete pub.responsibilitiesEnabled;
+        delete pub.responsibilitiesSelfFill;
+        delete pub.dailyTaskMandatory;
+        delete pub.terminationDemeritLimit;
         return pub;
       });
   }
 
-  // Keep private conduct, offer letter, peer review, and member task claims off public responses
+  // Keep private external directory, conduct, offer letter, peer review, work logs, daily check-ins, leaves, responsibilities, and task claims off public responses
+  clean.externalMembers = [];
+  clean.externalLeaderboard = [];
+  clean.externalDemerits = [];
+  clean.externalWarnings = [];
   clean.demerits = [];
   clean.warnings = [];
   clean.offerLetterRequests = [];
   clean.peerRatings = [];
   clean.appreciationTasks = [];
+  clean.workLogs = [];
+  clean.dailyUpdates = [];
+  clean.memberLeaves = [];
+  clean.memberResponsibilities = [];
+  delete clean.lastSavedByUid;
+  delete clean.lastSavedAt;
+  if (clean.vaultContent && typeof clean.vaultContent === 'object') {
+    clean.vaultContent = { ...clean.vaultContent };
+    delete clean.vaultContent.customCards;
+  }
 
   return clean;
+}
+
+function resolveMemberByEmailAnyGroup(data, email) {
+  if (!data || typeof data !== 'object' || !email) return null;
+  const core = resolveMemberByEmail(data.committeeMembers, email);
+  if (core) return { member: core, group: 'core' };
+  const ext = resolveMemberByEmail(data.externalMembers, email);
+  if (ext) return { member: ext, group: 'external' };
+  return null;
+}
+
+function getMemberPointsForGroup(data, member, group) {
+  const lb = group === 'external'
+    ? (Array.isArray(data.externalLeaderboard) ? data.externalLeaderboard : [])
+    : (Array.isArray(data.leaderboard) ? data.leaderboard : []);
+  if (!member || !member.name) return 0;
+  const target = String(member.name).trim().toLowerCase();
+  const item = lb.find(l => l && l.name && String(l.name).trim().toLowerCase() === target);
+  return item && typeof item.points === 'number' ? item.points : 0;
+}
+
+function resolveVaultCardPolicies(data, member, group) {
+  const vc = (data && data.vaultContent && typeof data.vaultContent === 'object') ? data.vaultContent : {};
+  const rawPolicies = (vc.cardPolicies && typeof vc.cardPolicies === 'object') ? vc.cardPolicies : {};
+  const memberOverrides = (member && member.vaultOverrides && typeof member.vaultOverrides === 'object')
+    ? member.vaultOverrides
+    : {};
+  const pts = getMemberPointsForGroup(data, member, group);
+  const resolved = {};
+
+  for (const key of VAULT_CARD_KEYS) {
+    const def = DEFAULT_VAULT_CARD_POLICIES[key];
+    const cfg = (rawPolicies[key] && typeof rawPolicies[key] === 'object') ? rawPolicies[key] : {};
+
+    let lockMode = cfg.lockMode;
+    let minPoints = cfg.minPoints;
+    // Backward compatibility with legacy offerLockMode / offerMinPoints fields
+    if (key === 'offer' && !lockMode && vc.offerLockMode) {
+      lockMode = vc.offerLockMode;
+    }
+    if (key === 'offer' && (minPoints === undefined || minPoints === null || minPoints === '') && vc.offerMinPoints !== undefined) {
+      minPoints = vc.offerMinPoints;
+    }
+    if (!['unlocked', 'points_required', 'locked_all'].includes(lockMode)) {
+      lockMode = def.lockMode;
+    }
+    const parsedMin = Number(minPoints);
+    minPoints = Number.isFinite(parsedMin) && parsedMin >= 0 ? Math.floor(parsedMin) : def.minPoints;
+
+    let visible = group === 'external'
+      ? (cfg.visibleExternal !== undefined ? Boolean(cfg.visibleExternal) : def.visibleExternal)
+      : (cfg.visibleCore !== undefined ? Boolean(cfg.visibleCore) : def.visibleCore);
+
+    if (typeof memberOverrides[key] === 'boolean') {
+      visible = memberOverrides[key];
+    }
+
+    // Per-member Offer Letter lock override
+    if (key === 'offer' && member && member.offerLockOverride && member.offerLockOverride !== 'inherit') {
+      if (['unlocked', 'points_required', 'locked_all'].includes(member.offerLockOverride)) {
+        lockMode = member.offerLockOverride;
+      }
+      if (member.offerMinPointsOverride !== undefined && member.offerMinPointsOverride !== null && member.offerMinPointsOverride !== '') {
+        const mp = Number(member.offerMinPointsOverride);
+        if (Number.isFinite(mp) && mp >= 0) minPoints = Math.floor(mp);
+      }
+    }
+
+    const unlocked = lockMode === 'unlocked' || (lockMode === 'points_required' && pts >= minPoints);
+    resolved[key] = { visible, lockMode, minPoints, unlocked, currentPoints: pts };
+  }
+  return resolved;
 }
 
 function resolveMemberByEmail(members, email) {
@@ -291,6 +411,87 @@ function belongsToMember(record, member) {
     return true;
   }
   return false;
+}
+
+function getIstDateString(dateObj) {
+  const base = dateObj instanceof Date ? dateObj : new Date();
+  const istMs = base.getTime() + (5.5 * 60 * 60 * 1000);
+  return new Date(istMs).toISOString().slice(0, 10);
+}
+
+function getMemberMonthlyLeaveLimit(member) {
+  if (!member || member.monthlyLeaveLimit === undefined || member.monthlyLeaveLimit === null || member.monthlyLeaveLimit === '') {
+    return 7;
+  }
+  const n = Number(member.monthlyLeaveLimit);
+  if (!Number.isFinite(n)) return 7;
+  return Math.max(0, Math.min(31, Math.floor(n)));
+}
+
+function getMemberTerminationLimit(member) {
+  if (!member || member.terminationDemeritLimit === undefined || member.terminationDemeritLimit === null || member.terminationDemeritLimit === '') {
+    return 32;
+  }
+  const n = Number(member.terminationDemeritLimit);
+  if (!Number.isFinite(n)) return 32;
+  return Math.max(1, Math.min(999, Math.floor(n)));
+}
+
+function getYesterdayIstDateString(dateObj) {
+  const base = dateObj instanceof Date ? dateObj : new Date();
+  const istYesterdayMs = base.getTime() + (5.5 * 60 * 60 * 1000) - (24 * 60 * 60 * 1000);
+  return new Date(istYesterdayMs).toISOString().slice(0, 10);
+}
+
+/**
+ * Idempotent daily 24-hour check-in auditor (IST).
+ * Issues at most one automatic -1 demerit per missed day for members who have
+ * dailyCheckinEnabled === true (and were enrolled on or before yesterday),
+ * have NOT submitted a daily update for yesterday, and are NOT on approved leave.
+ * Returns true if data was mutated.
+ */
+function runDailyCheckinAudit(data, nowDate) {
+  if (!data || typeof data !== 'object') return false;
+  const yesterday = getYesterdayIstDateString(nowDate);
+  const updates = Array.isArray(data.dailyUpdates) ? data.dailyUpdates : [];
+  const leaves = Array.isArray(data.memberLeaves) ? data.memberLeaves : [];
+  if (!Array.isArray(data.demerits)) data.demerits = [];
+  if (!Array.isArray(data.externalDemerits)) data.externalDemerits = [];
+
+  let changed = false;
+  const checkGroup = (members, demeritArr) => {
+    if (!Array.isArray(members)) return;
+    for (const m of members) {
+      if (!m || !m.id || !m.name || m.dailyCheckinEnabled !== true) continue;
+      if (m.portalLocked) continue;
+      // Never retroactively penalize for days before dailyCheckin was enabled
+      if (m.dailyCheckinEnabledSince && String(m.dailyCheckinEnabledSince).slice(0, 10) > yesterday) {
+        continue;
+      }
+      const autoKey = `missed-checkin:${m.id}:${yesterday}`;
+      if (demeritArr.some(d => d && d.autoKey === autoKey)) continue;
+      const hasUpdate = updates.some(u => u && u.date === yesterday && belongsToMember(u, m));
+      if (hasUpdate) continue;
+      const hasLeave = leaves.some(l => l && l.date === yesterday && belongsToMember(l, m));
+      if (hasLeave) continue;
+
+      demeritArr.unshift({
+        id: 'dem-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        autoKey,
+        memberId: m.id,
+        memberName: m.name,
+        points: -1,
+        reason: `Auto-demerit: Missed daily 24-hour update on ${yesterday}.`,
+        date: yesterday,
+        isAuto: true
+      });
+      changed = true;
+    }
+  };
+
+  checkGroup(data.committeeMembers, data.demerits);
+  checkGroup(data.externalMembers, data.externalDemerits);
+  return changed;
 }
 
 async function readTeamDataDoc() {
@@ -321,6 +522,16 @@ module.exports = {
   stripPasscodes,
   sanitizePublicData,
   resolveMemberByEmail,
+  resolveMemberByEmailAnyGroup,
+  getMemberPointsForGroup,
+  resolveVaultCardPolicies,
+  VAULT_CARD_KEYS,
+  DEFAULT_VAULT_CARD_POLICIES,
+  getIstDateString,
+  getYesterdayIstDateString,
+  getMemberMonthlyLeaveLimit,
+  getMemberTerminationLimit,
+  runDailyCheckinAudit,
   belongsToMember,
   readTeamDataDoc
 };

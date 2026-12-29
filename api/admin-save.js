@@ -13,13 +13,21 @@ const ARRAY_KEYS = [
   'tenures',
   'leaderboard',
   'committeeMembers',
+  'externalMembers',
+  'externalLeaderboard',
+  'externalDemerits',
+  'externalWarnings',
   'competitions',
   'peerRatings',
   'demerits',
   'warnings',
   'offerLetterRequests',
   'appreciations',
-  'appreciationTasks'
+  'appreciationTasks',
+  'workLogs',
+  'dailyUpdates',
+  'memberLeaves',
+  'memberResponsibilities'
 ];
 
 const MAX_CMS_IMAGE_LEN = 400000; // ~300 KB base64 (~1 MB Firestore doc cap still enforced)
@@ -90,23 +98,169 @@ function validateNestedCmsUrls(teamData) {
   if (Array.isArray(teamData.committeeMembers)) {
     for (let i = 0; i < teamData.committeeMembers.length; i++) {
       const m = teamData.committeeMembers[i];
-      if (!m || !m.image) continue;
-      const reason = getCmsImageRejectionReason(m.image);
-      if (reason) {
-        const memberName = (m.name && String(m.name).trim()) || m.id || `Member #${i + 1}`;
-        throw new HttpError(
-          400,
-          'invalid_member_image',
-          `Photo error for "${memberName}": ${reason}.`
-        );
+      if (!m) continue;
+      const memberName = (m.name && String(m.name).trim()) || m.id || `Member #${i + 1}`;
+      if (m.image) {
+        const reason = getCmsImageRejectionReason(m.image);
+        if (reason) {
+          throw new HttpError(400, 'invalid_member_image', `Photo error for "${memberName}": ${reason}.`);
+        }
+      }
+      if (m.offerLetterUrl && !isValidHttpsUrl(String(m.offerLetterUrl).trim())) {
+        throw new HttpError(400, 'invalid_offer_url', `Offer Letter link for "${memberName}" must be an https:// URL.`);
+      }
+      if (m.offerLockOverride !== undefined && m.offerLockOverride !== null && m.offerLockOverride !== '' &&
+          !['inherit', 'unlocked', 'points_required', 'locked_all'].includes(m.offerLockOverride)) {
+        throw new HttpError(400, 'invalid_offer_lock', `Invalid Offer Letter lock override for "${memberName}".`);
+      }
+      if (m.offerMinPointsOverride !== undefined && m.offerMinPointsOverride !== null && m.offerMinPointsOverride !== '') {
+        const mp = Number(m.offerMinPointsOverride);
+        if (!Number.isFinite(mp) || mp < 0) {
+          throw new HttpError(400, 'invalid_offer_points', `Offer Letter minimum points for "${memberName}" must be 0 or higher.`);
+        }
+      }
+      if (m.monthlyLeaveLimit !== undefined && m.monthlyLeaveLimit !== null && m.monthlyLeaveLimit !== '') {
+        const ml = Number(m.monthlyLeaveLimit);
+        if (!Number.isFinite(ml) || ml < 0 || ml > 31) {
+          throw new HttpError(400, 'invalid_leave_limit', `Monthly holiday limit for "${memberName}" must be between 0 and 31 days.`);
+        }
+      }
+      if (m.terminationDemeritLimit !== undefined && m.terminationDemeritLimit !== null && m.terminationDemeritLimit !== '') {
+        const tl = Number(m.terminationDemeritLimit);
+        if (!Number.isFinite(tl) || tl < 1 || tl > 999) {
+          throw new HttpError(400, 'invalid_termination_limit', `Termination limit for "${memberName}" must be between 1 and 999 negative points.`);
+        }
+      }
+    }
+  }
+  if (Array.isArray(teamData.externalMembers)) {
+    for (let i = 0; i < teamData.externalMembers.length; i++) {
+      const m = teamData.externalMembers[i];
+      if (!m) continue;
+      const memberName = (m.name && String(m.name).trim()) || m.id || `Volunteer #${i + 1}`;
+      if (m.image) {
+        const reason = getCmsImageRejectionReason(m.image);
+        if (reason) {
+          throw new HttpError(400, 'invalid_member_image', `Photo error for "${memberName}": ${reason}.`);
+        }
+      }
+      if (m.offerLetterUrl && !isValidHttpsUrl(String(m.offerLetterUrl).trim())) {
+        throw new HttpError(400, 'invalid_offer_url', `Offer Letter link for "${memberName}" must be an https:// URL.`);
+      }
+      if (m.offerLockOverride !== undefined && m.offerLockOverride !== null && m.offerLockOverride !== '' &&
+          !['inherit', 'unlocked', 'points_required', 'locked_all'].includes(m.offerLockOverride)) {
+        throw new HttpError(400, 'invalid_offer_lock', `Invalid Offer Letter lock override for "${memberName}".`);
+      }
+      if (m.offerMinPointsOverride !== undefined && m.offerMinPointsOverride !== null && m.offerMinPointsOverride !== '') {
+        const mp = Number(m.offerMinPointsOverride);
+        if (!Number.isFinite(mp) || mp < 0) {
+          throw new HttpError(400, 'invalid_offer_points', `Offer Letter minimum points for "${memberName}" must be 0 or higher.`);
+        }
+      }
+      if (m.monthlyLeaveLimit !== undefined && m.monthlyLeaveLimit !== null && m.monthlyLeaveLimit !== '') {
+        const ml = Number(m.monthlyLeaveLimit);
+        if (!Number.isFinite(ml) || ml < 0 || ml > 31) {
+          throw new HttpError(400, 'invalid_leave_limit', `Monthly holiday limit for "${memberName}" must be between 0 and 31 days.`);
+        }
+      }
+      if (m.terminationDemeritLimit !== undefined && m.terminationDemeritLimit !== null && m.terminationDemeritLimit !== '') {
+        const tl = Number(m.terminationDemeritLimit);
+        if (!Number.isFinite(tl) || tl < 1 || tl > 999) {
+          throw new HttpError(400, 'invalid_termination_limit', `Termination limit for "${memberName}" must be between 1 and 999 negative points.`);
+        }
+      }
+    }
+  }
+  if (teamData.vaultContent && teamData.vaultContent.cardPolicies && typeof teamData.vaultContent.cardPolicies === 'object') {
+    for (const [key, cfg] of Object.entries(teamData.vaultContent.cardPolicies)) {
+      if (!cfg || typeof cfg !== 'object') continue;
+      if (cfg.lockMode !== undefined && cfg.lockMode !== null && cfg.lockMode !== '' &&
+          !['unlocked', 'points_required', 'locked_all'].includes(cfg.lockMode)) {
+        throw new HttpError(400, 'invalid_vault_mode', `Invalid lock mode for Career Vault card "${key}".`);
+      }
+      if (cfg.minPoints !== undefined && cfg.minPoints !== null && cfg.minPoints !== '') {
+        const n = Number(cfg.minPoints);
+        if (!Number.isFinite(n) || n < 0) {
+          throw new HttpError(400, 'invalid_vault_points', `Minimum points for Career Vault card "${key}" must be 0 or higher.`);
+        }
+      }
+    }
+  }
+  if (teamData.vaultContent && Array.isArray(teamData.vaultContent.customCards)) {
+    for (let i = 0; i < teamData.vaultContent.customCards.length; i++) {
+      const c = teamData.vaultContent.customCards[i];
+      if (!c || typeof c !== 'object') continue;
+      const label = (c.title && String(c.title).trim()) || `Custom Card #${i + 1}`;
+      if (c.linkUrl && !isValidHttpsUrl(String(c.linkUrl).trim())) {
+        throw new HttpError(400, 'invalid_vault_link', `Link URL for Career Vault item "${label}" must start with https://`);
+      }
+      if (c.lockMode !== undefined && c.lockMode !== null && c.lockMode !== '' &&
+          !['unlocked', 'points_required', 'locked_all'].includes(c.lockMode)) {
+        throw new HttpError(400, 'invalid_vault_mode', `Invalid lock mode for Career Vault item "${label}".`);
+      }
+      if (c.minPoints !== undefined && c.minPoints !== null && c.minPoints !== '') {
+        const n = Number(c.minPoints);
+        if (!Number.isFinite(n) || n < 0) {
+          throw new HttpError(400, 'invalid_vault_points', `Minimum points for Career Vault item "${label}" must be 0 or higher.`);
+        }
       }
     }
   }
 }
 
 function extractRecentIdTimestamp(id) {
-  const m = String(id || '').match(/^(?:req|review|claim)-(\d{10,})$/);
+  const m = String(id || '').match(/^(?:req|review|claim|wlog|dupd|leave|dem|resp)-(\d{10,})(?:-\d+)?$/);
   return m ? Number(m[1]) : 0;
+}
+
+function mergeRecentResponsibilities(incomingArr, serverArr, windowMs = 15000) {
+  const base = mergeRecentConcurrentItems(incomingArr, serverArr, windowMs);
+  if (!Array.isArray(serverArr) || serverArr.length === 0) return base;
+  const cutoff = Date.now() - windowMs;
+  const serverById = new Map(serverArr.filter(x => x && x.id).map(x => [x.id, x]));
+  return base.map(item => {
+    if (!item || !item.id) return item;
+    const srv = serverById.get(item.id);
+    if (srv && srv.updatedAt) {
+      const srvMs = new Date(srv.updatedAt).getTime();
+      const incMs = item.updatedAt ? new Date(item.updatedAt).getTime() : 0;
+      if (Number.isFinite(srvMs) && srvMs >= cutoff && srvMs > incMs) return srv;
+    }
+    return item;
+  });
+}
+
+function mergeRecentWorkLogs(incomingArr, serverArr, windowMs = 15000) {
+  const base = mergeRecentConcurrentItems(incomingArr, serverArr, windowMs);
+  if (!Array.isArray(serverArr) || serverArr.length === 0) return base;
+  const cutoff = Date.now() - windowMs;
+  const serverById = new Map(serverArr.filter(x => x && x.id).map(x => [x.id, x]));
+  return base.map(item => {
+    if (!item || !item.id || item.status !== 'active') return item;
+    const srv = serverById.get(item.id);
+    if (srv && srv.status === 'completed' && srv.endedAt) {
+      const endedMs = new Date(srv.endedAt).getTime();
+      if (Number.isFinite(endedMs) && endedMs >= cutoff) return srv;
+    }
+    return item;
+  });
+}
+
+function mergeRecentDailyUpdates(incomingArr, serverArr, windowMs = 15000) {
+  const base = mergeRecentConcurrentItems(incomingArr, serverArr, windowMs);
+  if (!Array.isArray(serverArr) || serverArr.length === 0) return base;
+  const cutoff = Date.now() - windowMs;
+  const serverById = new Map(serverArr.filter(x => x && x.id).map(x => [x.id, x]));
+  return base.map(item => {
+    if (!item || !item.id) return item;
+    const srv = serverById.get(item.id);
+    if (srv && srv.submittedAt) {
+      const srvMs = new Date(srv.submittedAt).getTime();
+      const incMs = item.submittedAt ? new Date(item.submittedAt).getTime() : 0;
+      if (Number.isFinite(srvMs) && srvMs >= cutoff && srvMs > incMs) return srv;
+    }
+    return item;
+  });
 }
 
 function mergeRecentConcurrentItems(incomingArr, serverArr, windowMs = 15000) {
@@ -172,6 +326,22 @@ module.exports = async function handler(req, res) {
       sanitized.peerRatings = mergeRecentConcurrentItems(
         sanitized.peerRatings,
         current.peerRatings
+      );
+      sanitized.workLogs = mergeRecentWorkLogs(
+        sanitized.workLogs,
+        current.workLogs
+      );
+      sanitized.dailyUpdates = mergeRecentDailyUpdates(
+        sanitized.dailyUpdates,
+        current.dailyUpdates
+      );
+      sanitized.memberLeaves = mergeRecentConcurrentItems(
+        sanitized.memberLeaves,
+        current.memberLeaves
+      );
+      sanitized.memberResponsibilities = mergeRecentResponsibilities(
+        sanitized.memberResponsibilities,
+        current.memberResponsibilities
       );
       sanitized.lastSavedByUid = authResult.decoded.uid;
       sanitized.lastSavedAt = new Date().toISOString();

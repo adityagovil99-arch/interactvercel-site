@@ -63,6 +63,7 @@
         <main id="admin-standalone-console" class="admin-standalone-card" style="display: none;">
             <div class="modal-header admin-standalone-header" style="flex-wrap: wrap; gap: 12px;">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="admin-header-btn admin-mobile-menu-btn" id="btn-admin-mobile-menu" aria-label="Open admin navigation menu" aria-expanded="false">☰ Menu</button>
                     <img src="assets/images/logo.png" alt="InteractUp Logo" width="32" height="32" style="border-radius: 8px; object-fit: contain;">
                     <h3 style="margin: 0; font-size: 1.25rem;">🛡️ Master Admin Console</h3>
                     <span id="admin-session-status-badge" style="background: #10b981; color: #fff; font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;">👑 Session Active</span>
@@ -82,293 +83,434 @@
             </div>
             <p class="admin-subtitle">Manage appreciation points, negative points, core committee directory, tenures, competitions, and security settings.</p>
 
-            <!-- Navigation Tabs -->
-            <div class="admin-nav-tabs" id="admin-standalone-nav-tabs">
-                <button type="button" class="admin-tab-btn active" data-tab="tab-points">🏆 Leaderboard &amp; Points</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-committee">🏛️ Tenures &amp; Committee</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-tasks">🎯 Tasks &amp; Claims</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-ratings">⭐ Member Ratings Feed</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-events">📅 Live Competitions</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-vault-admin">💎 Career Vault Settings</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-passwords">🔑 Passwords</button>
-                <button type="button" class="admin-tab-btn" data-tab="tab-export">💾 Save &amp; Export</button>
-                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-overview">⚔️ Arena Overview</button>
-                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-events">🏟️ Central Events</button>
-                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-matches">🥊 Challenges &amp; Matches</button>
-                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-certificates">🎖️ Certificates</button>
-                <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-tab="tab-arena-players">👥 Players &amp; Audit</button>
+            <!-- Top Two-Portal Workspace Switcher -->
+            <div class="admin-workspace-switcher" id="admin-workspace-switcher" role="tablist" aria-label="Admin Portal Workspace">
+                <button type="button" class="admin-workspace-btn active" data-workspace-target="team" role="tab" aria-selected="true">
+                    <span class="ws-icon">🏛️</span>
+                    <span class="ws-text">
+                        <strong>Team Portal</strong>
+                        <small>Core Committee, Volunteers &amp; Roles</small>
+                    </span>
+                </button>
+                <button type="button" class="admin-workspace-btn" data-workspace-target="players" role="tab" aria-selected="false">
+                    <span class="ws-icon">⚔️</span>
+                    <span class="ws-text">
+                        <strong>Players Portal</strong>
+                        <small>Streak Arena, Events, Certs &amp; Blocks</small>
+                    </span>
+                </button>
             </div>
-            <div id="admin-global-sync-banner" style="display: none; margin: -10px 0 18px 0; padding: 10px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 800; text-align: center;"></div>
 
-            <!-- TAB 1: LEADERBOARD & POINTS -->
-            <div class="admin-tab-content active" id="tab-points">
-                <div class="admin-grid-layout">
-                    <div class="admin-form-pane">
-                        <h4>➕ Add Team Member</h4>
-                        <form id="admin-add-member-form" onsubmit="return false;">
-                            <div class="form-field">
-                                <label for="admin-member-name">Member Name</label>
-                                <input type="text" id="admin-member-name" placeholder="Full Name..." required>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-member-points">Initial Appreciation Points</label>
-                                <input type="number" id="admin-member-points" placeholder="e.g. 100" min="0" value="50" required>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="btn-admin-add-member">Add to Leaderboard</button>
-                        </form>
+            <!-- Two-Column Shell: Left Sidebar + Main Content Area -->
+            <div class="admin-shell-layout" id="admin-shell-layout">
+                <div class="admin-sidebar-backdrop" id="admin-sidebar-backdrop"></div>
+                <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin section navigation">
+                    <div class="admin-sidebar-mobile-head">
+                        <strong>Navigation</strong>
+                        <button type="button" class="admin-header-btn" id="btn-admin-mobile-menu-close" style="padding: 4px 10px;">✕</button>
+                    </div>
+                    <nav class="admin-nav-tabs admin-sidebar-nav" id="admin-standalone-nav-tabs">
+                        <div class="admin-sidebar-group" data-workspace-group="team">
+                            <span class="admin-sidebar-label">Overview</span>
+                            <button type="button" class="admin-tab-btn active" data-workspace="team" data-tab="tab-summary">📊 Team Dashboard</button>
+                        </div>
+                        <div class="admin-sidebar-group" data-workspace-group="team">
+                            <span class="admin-sidebar-label">People</span>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-committee">🏛️ Tenures &amp; Committee</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-external-members">🤝 Volunteers &amp; Roles</button>
+                        </div>
+                        <div class="admin-sidebar-group" data-workspace-group="team">
+                            <span class="admin-sidebar-label">Tracking</span>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-work-logs">⏱️ Work Logs</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-daily-checkins">📅 Daily Check-Ins</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-responsibilities">🎯 Responsibilities</button>
+                        </div>
+                        <div class="admin-sidebar-group" data-workspace-group="team">
+                            <span class="admin-sidebar-label">Points &amp; Tasks</span>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-points">🏆 Leaderboard &amp; Points</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-tasks">🎯 Tasks &amp; Claims</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-ratings">⭐ Member Ratings Feed</button>
+                        </div>
+                        <div class="admin-sidebar-group" data-workspace-group="team">
+                            <span class="admin-sidebar-label">Site &amp; Settings</span>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-events">📅 Live Competitions</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-vault-admin">💎 Career Vault Settings</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-passwords">🔑 Passwords</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-export">💾 Save &amp; Export</button>
+                        </div>
+                        <div class="admin-sidebar-group" data-workspace-group="players" style="display: none;">
+                            <span class="admin-sidebar-label">Streak Arena</span>
+                            <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-workspace="players" data-tab="tab-arena-overview" style="display: none;">⚔️ Players Dashboard</button>
+                            <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-workspace="players" data-tab="tab-arena-events" style="display: none;">🏟️ Central Events</button>
+                            <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-workspace="players" data-tab="tab-arena-matches" style="display: none;">🥊 Challenges &amp; Matches</button>
+                            <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-workspace="players" data-tab="tab-arena-certificates" style="display: none;">🎖️ Certificates</button>
+                            <button type="button" class="admin-tab-btn arena-admin-tab-btn" data-workspace="players" data-tab="tab-arena-players" style="display: none;">👥 Players &amp; Audit</button>
+                        </div>
+                        <div class="admin-sidebar-group" data-workspace-group="both">
+                            <span class="admin-sidebar-label">Guide &amp; Help</span>
+                            <button type="button" class="admin-tab-btn" data-workspace="both" data-tab="tab-admin-help">❓ Workflow &amp; Q&amp;A</button>
+                        </div>
+                    </nav>
+                </aside>
+                <div class="admin-content-area" id="admin-content-area">
+            <div id="admin-global-sync-banner" style="display: none; margin: 0 0 16px 0; padding: 10px 14px; border-radius: 10px; font-size: 0.84rem; font-weight: 800; text-align: center;"></div>
 
-                        <hr style="margin: 22px 0; border: none; border-top: 1.5px solid var(--border-light);">
+            <!-- TAB 0: UNIFIED SUMMARY DASHBOARD (DEFAULT) -->
+            <div class="admin-tab-content active" id="tab-summary">
+                <div class="admin-summary-header">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1.12rem;">📊 Organization Summary Dashboard</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">At-a-glance overview across National Core Committee and Volunteers &amp; External Roles.</p>
+                    </div>
+                    <div class="admin-group-switch" id="admin-summary-group-filter" role="tablist" aria-label="Filter summary by group">
+                        <button type="button" class="admin-group-pill active" data-summary-group="all">All</button>
+                        <button type="button" class="admin-group-pill" data-summary-group="core">Core Committee</button>
+                        <button type="button" class="admin-group-pill" data-summary-group="external">Volunteers &amp; Roles</button>
+                    </div>
+                </div>
+                <div class="admin-summary-kpi-grid" id="admin-summary-kpi-grid">
+                    <!-- Populated dynamically -->
+                </div>
+                <div class="admin-summary-toolbar">
+                    <input type="search" id="admin-summary-search" class="demerit-search-input" placeholder="🔍 Search member name, role, or email..." style="margin: 0; flex: 1; min-width: 200px;">
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-quick-admin-tab="tab-points">+ Points / Warnings</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-quick-admin-tab="tab-external-members">+ Add Volunteer / Role</button>
+                    </div>
+                </div>
+                <div class="admin-table-scroll" style="max-height: 460px;">
+                    <table class="admin-mini-table">
+                        <thead>
+                            <tr>
+                                <th>Member</th>
+                                <th>Group &amp; Role</th>
+                                <th>Appreciation Pts</th>
+                                <th>Negative Pts</th>
+                                <th>Warnings</th>
+                                <th>Offer Letter</th>
+                                <th style="width: 72px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-summary-tbody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
-                        <h4>⚠️ Assign System Demerit Points (Negative Points)</h4>
-                        <p class="admin-list-subtitle">Issue negative points to one or multiple members for the same cause. Demerit points are tracked independently and do not deduct appreciation points. Each member will see their individual -1 notice in their portal.</p>
-                        <form id="admin-demerit-form" onsubmit="return false;">
-                            <div class="form-field">
-                                <div class="demerit-selection-header">
-                                    <label style="margin: 0; font-weight: 800;">Select Members * (Click to choose multiple)</label>
-                                    <div class="demerit-batch-actions">
-                                        <button type="button" class="btn-batch-select" id="btn-demerit-select-all">Select All</button>
-                                        <button type="button" class="btn-batch-select" id="btn-demerit-deselect-all">Clear</button>
-                                        <span id="admin-demerit-selected-count" style="font-weight: 800; color: #ef4444;">0 selected</span>
+            <!-- TAB 1: LEADERBOARD & POINTS (DECLUTTERED SUB-TABS) -->
+            <div class="admin-tab-content" id="tab-points">
+                <div class="admin-points-topbar">
+                    <div class="admin-subtabs-bar" id="admin-points-subtabs" role="tablist" aria-label="Points sections">
+                        <button type="button" class="admin-subtab-btn active" data-points-subtab="appreciation">✨ Appreciation Points</button>
+                        <button type="button" class="admin-subtab-btn" data-points-subtab="demerits">⚠️ Demerit Points</button>
+                        <button type="button" class="admin-subtab-btn" data-points-subtab="warnings">🚨 Warnings</button>
+                    </div>
+                    <div class="admin-group-switch" id="admin-points-group-switch" role="tablist" aria-label="Target member group">
+                        <button type="button" class="admin-group-pill active" data-points-group="core">Core Committee</button>
+                        <button type="button" class="admin-group-pill" data-points-group="external">Volunteers &amp; Roles</button>
+                    </div>
+                </div>
+
+                <!-- CORE COMMITTEE POINTS SUB-PANELS -->
+                <div id="admin-points-core-wrap">
+                    <!-- SUB-PANEL: APPRECIATION POINTS -->
+                    <div class="admin-points-subpanel active" id="points-subpanel-appreciation">
+                        <div class="admin-grid-layout">
+                            <div class="admin-form-pane">
+                                <h4>🌟 Award Appreciation Points &amp; Citation</h4>
+                                <p class="admin-list-subtitle">Credit appreciation points with a formal citation reason. Posted directly to the candidate's personal profile and published to the live Leaderboard Logs Bin.</p>
+                                <form id="admin-appreciation-form" onsubmit="return false;">
+                                    <div class="form-field">
+                                        <label for="admin-appreciation-member-select">Select Candidate / Member *</label>
+                                        <select id="admin-appreciation-member-select" required></select>
                                     </div>
-                                </div>
-                                <input type="text" id="admin-demerit-member-search" class="demerit-search-input" placeholder="🔍 Search member name...">
-                                <div id="admin-demerit-members-checklist" class="demerit-members-grid">
-                                    <!-- Populated dynamically with member checkboxes -->
-                                </div>
-                                <select id="admin-demerit-member-select" multiple style="display: none;">
-                                    <!-- Fallback select -->
-                                </select>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-demerit-points">Demerit Points (e.g. -1, -2, -6) *</label>
-                                <input type="number" id="admin-demerit-points" placeholder="e.g. -1" max="-1" value="-1" required>
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">Enter negative integer (e.g. -1, -2). Each selected member receives this demerit separately.</span>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-demerit-desc">System Notice Reason / Cause / Infraction *</label>
-                                <textarea id="admin-demerit-desc" rows="3" placeholder="e.g. Assigned task not completed: Weekly deliverable missed, unannounced absence from sync..." required></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="btn-admin-issue-demerit" style="background: #ef4444; border-color: #ef4444; width: 100%;">
-                                ⚡ Issue System Demerit to Selected Members
-                            </button>
-                            <div id="admin-demerit-feedback" style="display: none; color: #10b981; font-weight: 800; font-size: 0.82rem; margin-top: 8px; text-align: center;">
-                                ✓ System demerit recorded and delivered to members' portals!
-                            </div>
-                        </form>
-                        <hr style="margin: 22px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <h4>🌟 Award Appreciation Points &amp; Citation</h4>
-                        <p class="admin-list-subtitle">Credit appreciation points with a formal citation reason. Posted directly to the candidate's personal profile and published to the live Leaderboard Logs Bin.</p>
-                        <form id="admin-appreciation-form" onsubmit="return false;">
-                            <div class="form-field">
-                                <label for="admin-appreciation-member-select">Select Candidate / Member *</label>
-                                <select id="admin-appreciation-member-select" required>
-                                    <!-- Populated dynamically -->
-                                </select>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-appreciation-points">Appreciation Points to Credit (e.g. 10, 25, 50) *</label>
-                                <input type="number" id="admin-appreciation-points" placeholder="e.g. 25" min="1" value="25" required>
-                                <span style="font-size: 0.72rem; color: var(--text-muted);">Enter positive points (e.g. 10, 25, 45, etc.)</span>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-appreciation-desc">Official Citation / Reason for Recognition *</label>
-                                <textarea id="admin-appreciation-desc" rows="3" placeholder="e.g. Exceptional leadership in organizing impromptu debates, mentoring juniors, outstanding reliability..." required></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="btn-admin-issue-appreciation" style="background: #10b981; border-color: #10b981; width: 100%;">
-                                🌟 Award Appreciation Points
-                            </button>
-                            <div id="admin-appreciation-feedback" style="display: none; color: #10b981; font-weight: 800; font-size: 0.82rem; margin-top: 8px; text-align: center;">
-                                ✓ Appreciation citation credited and published to Logs Bin!
-                            </div>
-                        </form>
-
-                        <hr style="margin: 22px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <h4 style="color: #ea580c;">⚠️ Issue Official Member Warning</h4>
-                        <p class="admin-list-subtitle">Issue formal operational advisories or warnings. Dispatched directly to the member's personal portal in an eye-catching orange box without altering their points.</p>
-                        <form id="admin-warning-form" onsubmit="return false;">
-                            <div class="form-field">
-                                <div class="demerit-selection-header">
-                                    <label style="margin: 0; font-weight: 800;">Select Members * (Click to choose multiple)</label>
-                                    <div class="demerit-batch-actions">
-                                        <button type="button" class="btn-batch-select" id="btn-warning-select-all">Select All</button>
-                                        <button type="button" class="btn-batch-select" id="btn-warning-deselect-all">Clear</button>
-                                        <span id="admin-warning-selected-count" style="font-weight: 800; color: #ea580c;">0 selected</span>
+                                    <div class="form-field">
+                                        <label for="admin-appreciation-points">Appreciation Points to Credit (e.g. 10, 25, 50) *</label>
+                                        <input type="number" id="admin-appreciation-points" placeholder="e.g. 25" min="1" value="25" required>
+                                        <span style="font-size: 0.72rem; color: var(--text-muted);">Enter positive points (e.g. 10, 25, 45, etc.)</span>
                                     </div>
+                                    <div class="form-field">
+                                        <label for="admin-appreciation-desc">Official Citation / Reason for Recognition *</label>
+                                        <textarea id="admin-appreciation-desc" rows="3" placeholder="e.g. Exceptional leadership in organizing impromptu debates, mentoring juniors, outstanding reliability..." required></textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary" id="btn-admin-issue-appreciation" style="background: #10b981; border-color: #10b981; width: 100%;">
+                                        🌟 Award Appreciation Points
+                                    </button>
+                                    <div id="admin-appreciation-feedback" style="display: none; color: #10b981; font-weight: 800; font-size: 0.82rem; margin-top: 8px; text-align: center;">
+                                        ✓ Appreciation citation credited and published to Logs Bin!
+                                    </div>
+                                </form>
+
+                                <hr style="margin: 22px 0; border: none; border-top: 1.5px solid var(--border-light);">
+
+                                <h4>➕ Add Team Member</h4>
+                                <form id="admin-add-member-form" onsubmit="return false;">
+                                    <div class="form-field">
+                                        <label for="admin-member-name">Member Name</label>
+                                        <input type="text" id="admin-member-name" placeholder="Full Name..." required>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="admin-member-points">Initial Appreciation Points</label>
+                                        <input type="number" id="admin-member-points" placeholder="e.g. 100" min="0" value="50" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary" id="btn-admin-add-member">Add to Leaderboard</button>
+                                </form>
+                            </div>
+
+                            <div class="admin-list-pane">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
+                                    <h4 style="margin: 0;">🏛️ Committee Members: Appreciation &amp; Negative Points</h4>
+                                    <span id="admin-comm-points-count-badge" style="font-size: 0.72rem; background: rgba(91, 33, 182, 0.14); color: var(--primary); font-weight: 800; padding: 2px 10px; border-radius: 999px;">0 Members</span>
                                 </div>
-                                <input type="text" id="admin-warning-member-search" class="demerit-search-input" placeholder="🔍 Search member name...">
-                                <div id="admin-warning-members-checklist" class="demerit-members-grid">
-                                    <!-- Populated dynamically with member checkboxes -->
+                                <div class="admin-comm-points-controls">
+                                    <input type="text" id="admin-comm-points-search" class="demerit-search-input" placeholder="🔍 Filter committee member by name or role..." style="margin-bottom: 0; flex: 1; min-width: 180px;">
+                                    <select id="admin-comm-points-tenure-filter" style="padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.8rem; font-weight: 700;">
+                                        <option value="__all__">All Tenures</option>
+                                    </select>
                                 </div>
-                                <select id="admin-warning-member-select" multiple style="display: none;">
-                                    <!-- Fallback select -->
-                                </select>
+                                <div id="admin-comm-points-totals-bar" class="admin-comm-points-totals"></div>
+                                <div class="admin-table-scroll" style="max-height: 260px;">
+                                    <table class="admin-mini-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Committee Member</th>
+                                                <th>Appreciation Pts</th>
+                                                <th>Negative Pts</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-committee-points-summary-tbody"></tbody>
+                                    </table>
+                                </div>
+
+                                <hr style="margin: 18px 0; border: none; border-top: 1.5px solid var(--border-light);">
+
+                                <h4>📋 Direct Points Editor &amp; Leaderboard Table</h4>
+                                <p class="admin-list-subtitle">Directly rewrite any member's points, or add custom points on the fly.</p>
+                                <div class="admin-table-scroll" style="max-height: 300px;">
+                                    <table class="admin-mini-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Member</th>
+                                                <th>Negative Pts</th>
+                                                <th>Current (Rewrite)</th>
+                                                <th>Add Custom Points</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-leaderboard-list"></tbody>
+                                    </table>
+                                </div>
+
+                                <hr style="margin: 18px 0; border: none; border-top: 1.5px solid var(--border-light);">
+
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <h4 style="margin: 0; font-size: 0.96rem; color: #10b981;">🌟 Active Appreciation Citations Log</h4>
+                                    <span id="admin-appreciations-count-badge" style="font-size: 0.72rem; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Citations</span>
+                                </div>
+                                <div class="admin-table-scroll" style="max-height: 220px;">
+                                    <table class="admin-mini-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Member</th>
+                                                <th>Awarded</th>
+                                                <th>Citation &amp; Date</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-appreciations-log-tbody"></tbody>
+                                    </table>
+                                </div>
+
+                                <hr style="margin: 18px 0; border: none; border-top: 1.5px solid var(--border-light);">
+
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <h4 style="margin: 0; font-size: 0.96rem; color: #10b981;">📥 Career Vault: Offer Letter Requests</h4>
+                                    <span id="admin-offer-requests-count-badge" style="font-size: 0.72rem; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Requests</span>
+                                </div>
+                                <div class="admin-table-scroll" style="max-height: 200px;">
+                                    <table class="admin-mini-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Member Name</th>
+                                                <th>Submitted Email</th>
+                                                <th>Date &amp; Status</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-offer-requests-tbody"></tbody>
+                                    </table>
+                                </div>
                             </div>
-                            <div class="form-field">
-                                <label for="admin-warning-category">Warning Advisory Category *</label>
-                                <select id="admin-warning-category" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary);">
-                                    <option value="Operational Advisory">⚙️ Operational Advisory</option>
-                                    <option value="Meeting Attendance &amp; Punctuality Warning">⏰ Meeting Attendance &amp; Punctuality Warning</option>
-                                    <option value="Task Delay &amp; Deadline Advisory">⏳ Task Delay &amp; Deadline Advisory</option>
-                                    <option value="Communication &amp; Sync Advisory">💬 Communication &amp; Team Sync Advisory</option>
-                                    <option value="Conduct &amp; Procedural Notice">📋 Conduct &amp; Procedural Notice</option>
-                                    <option value="Formal Performance Notice">🚨 Formal Performance Notice</option>
-                                </select>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-warning-desc">Warning Notice Message / Cause *</label>
-                                <textarea id="admin-warning-desc" rows="3" placeholder="e.g. Unannounced absence from mandatory team meeting. Repeated delays in handoffs..." required></textarea>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="btn-admin-issue-warning" style="background: #ea580c; border-color: #ea580c; width: 100%;">
-                                ⚠️ Issue Official Warning to Selected Members
-                            </button>
-                            <div id="admin-warning-feedback" style="display: none; color: #10b981; font-weight: 800; font-size: 0.82rem; margin-top: 8px; text-align: center;">
-                                ✓ Official warning issued and dispatched to members' portals in orange alert card!
-                            </div>
-                        </form>
+                        </div>
                     </div>
 
-                    <div class="admin-list-pane">
-                        <!-- Committee Members Points Summary (Appreciation vs Negative Points) -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
-                            <h4 style="margin: 0;">🏛️ Committee Members: Appreciation &amp; Negative Points</h4>
-                            <span id="admin-comm-points-count-badge" style="font-size: 0.72rem; background: rgba(91, 33, 182, 0.14); color: var(--primary); font-weight: 800; padding: 2px 10px; border-radius: 999px;">0 Members</span>
+                    <!-- SUB-PANEL: DEMERIT POINTS -->
+                    <div class="admin-points-subpanel" id="points-subpanel-demerits">
+                        <div class="admin-grid-layout">
+                            <div class="admin-form-pane">
+                                <h4>⚠️ Assign System Demerit Points (Negative Points)</h4>
+                                <p class="admin-list-subtitle">Issue negative points to one or multiple members. Demerit points are tracked independently and do not deduct appreciation points.</p>
+                                <form id="admin-demerit-form" onsubmit="return false;">
+                                    <div class="form-field">
+                                        <div class="demerit-selection-header">
+                                            <label style="margin: 0; font-weight: 800;">Select Members * (Click to choose multiple)</label>
+                                            <div class="demerit-batch-actions">
+                                                <button type="button" class="btn-batch-select" id="btn-demerit-select-all">Select All</button>
+                                                <button type="button" class="btn-batch-select" id="btn-demerit-deselect-all">Clear</button>
+                                                <span id="admin-demerit-selected-count" style="font-weight: 800; color: #ef4444;">0 selected</span>
+                                            </div>
+                                        </div>
+                                        <input type="text" id="admin-demerit-member-search" class="demerit-search-input" placeholder="🔍 Search member name...">
+                                        <div id="admin-demerit-members-checklist" class="demerit-members-grid"></div>
+                                        <select id="admin-demerit-member-select" multiple style="display: none;"></select>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="admin-demerit-points">Demerit Points (e.g. -1, -2, -6) *</label>
+                                        <input type="number" id="admin-demerit-points" placeholder="e.g. -1" max="-1" value="-1" required>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="admin-demerit-desc">System Notice Reason / Cause / Infraction *</label>
+                                        <textarea id="admin-demerit-desc" rows="3" placeholder="e.g. Assigned task not completed..." required></textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary" id="btn-admin-issue-demerit" style="background: #ef4444; border-color: #ef4444; width: 100%;">
+                                        ⚡ Issue System Demerit to Selected Members
+                                    </button>
+                                    <div id="admin-demerit-feedback" style="display: none; color: #10b981; font-weight: 800; font-size: 0.82rem; margin-top: 8px; text-align: center;">
+                                        ✓ System demerit recorded and delivered to members' portals!
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="admin-list-pane">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <h4 style="margin: 0; font-size: 1rem; color: #ef4444;">⚠️ Active System Demerits Log</h4>
+                                    <span id="admin-demerits-count-badge" style="font-size: 0.72rem; background: rgba(239, 68, 68, 0.15); color: #ef4444; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Demerits</span>
+                                </div>
+                                <p class="admin-list-subtitle">Review all negative points issued across the team. Click Revoke if a penalty was waived.</p>
+                                <div class="admin-table-scroll" style="max-height: 460px;">
+                                    <table class="admin-mini-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Member</th>
+                                                <th>Penalty</th>
+                                                <th>Reason &amp; Date</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-demerits-log-tbody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
-                        <p class="admin-list-subtitle">View every committee member's current appreciation points and negative (demerit) points at a glance.</p>
-                        <div class="admin-comm-points-controls">
-                            <input type="text" id="admin-comm-points-search" class="demerit-search-input" placeholder="🔍 Filter committee member by name or role..." style="margin-bottom: 0; flex: 1; min-width: 180px;">
-                            <select id="admin-comm-points-tenure-filter" style="padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.8rem; font-weight: 700;">
-                                <option value="__all__">All Tenures</option>
-                            </select>
-                        </div>
-                        <div id="admin-comm-points-totals-bar" class="admin-comm-points-totals"></div>
-                        <div class="admin-table-scroll" style="max-height: 360px;">
-                            <table class="admin-mini-table">
-                                <thead>
-                                    <tr>
-                                        <th>Committee Member</th>
-                                        <th>Appreciation Pts</th>
-                                        <th>Negative Pts</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-committee-points-summary-tbody">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
+                    </div>
 
-                        <hr style="margin: 22px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <h4>📋 Direct Points Editor &amp; Leaderboard Table</h4>
-                        <p class="admin-list-subtitle">Directly rewrite any member's points to any number (e.g. 3, 4, 45, 120), or add custom points on the fly without retyping names.</p>
-                        <div class="admin-table-scroll" style="max-height: 380px;">
-                            <table class="admin-mini-table">
-                                <thead>
-                                    <tr>
-                                        <th>Member</th>
-                                        <th>Negative Pts</th>
-                                        <th>Current (Rewrite)</th>
-                                        <th>Add Custom Points</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-leaderboard-list">
-                                    <!-- Populated dynamically with editable inputs -->
-                                </tbody>
-                            </table>
+                    <!-- SUB-PANEL: WARNINGS -->
+                    <div class="admin-points-subpanel" id="points-subpanel-warnings">
+                        <div class="admin-grid-layout">
+                            <div class="admin-form-pane">
+                                <h4 style="color: #ea580c;">🚨 Issue Official Member Warning</h4>
+                                <p class="admin-list-subtitle">Issue formal operational advisories or warnings. Dispatched directly to the member's personal portal without altering their points.</p>
+                                <form id="admin-warning-form" onsubmit="return false;">
+                                    <div class="form-field">
+                                        <div class="demerit-selection-header">
+                                            <label style="margin: 0; font-weight: 800;">Select Members * (Click to choose multiple)</label>
+                                            <div class="demerit-batch-actions">
+                                                <button type="button" class="btn-batch-select" id="btn-warning-select-all">Select All</button>
+                                                <button type="button" class="btn-batch-select" id="btn-warning-deselect-all">Clear</button>
+                                                <span id="admin-warning-selected-count" style="font-weight: 800; color: #ea580c;">0 selected</span>
+                                            </div>
+                                        </div>
+                                        <input type="text" id="admin-warning-member-search" class="demerit-search-input" placeholder="🔍 Search member name...">
+                                        <div id="admin-warning-members-checklist" class="demerit-members-grid"></div>
+                                        <select id="admin-warning-member-select" multiple style="display: none;"></select>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="admin-warning-category">Warning Advisory Category *</label>
+                                        <select id="admin-warning-category" style="width: 100%; padding: 9px 12px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary);">
+                                            <option value="Operational Advisory">⚙️ Operational Advisory</option>
+                                            <option value="Meeting Attendance &amp; Punctuality Warning">⏰ Meeting Attendance &amp; Punctuality Warning</option>
+                                            <option value="Task Delay &amp; Deadline Advisory">⏳ Task Delay &amp; Deadline Advisory</option>
+                                            <option value="Communication &amp; Sync Advisory">💬 Communication &amp; Team Sync Advisory</option>
+                                            <option value="Conduct &amp; Procedural Notice">📋 Conduct &amp; Procedural Notice</option>
+                                            <option value="Formal Performance Notice">🚨 Formal Performance Notice</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-field">
+                                        <label for="admin-warning-desc">Warning Notice Message / Cause *</label>
+                                        <textarea id="admin-warning-desc" rows="3" placeholder="e.g. Unannounced absence from mandatory team meeting..." required></textarea>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary" id="btn-admin-issue-warning" style="background: #ea580c; border-color: #ea580c; width: 100%;">
+                                        ⚠️ Issue Official Warning to Selected Members
+                                    </button>
+                                    <div id="admin-warning-feedback" style="display: none; color: #10b981; font-weight: 800; font-size: 0.82rem; margin-top: 8px; text-align: center;">
+                                        ✓ Official warning issued and dispatched to members' portals in orange alert card!
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="admin-list-pane">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <h4 style="margin: 0; font-size: 1rem; color: #ea580c;">⚠️ Active Member Warnings Log</h4>
+                                    <span id="admin-warnings-count-badge" style="font-size: 0.72rem; background: rgba(249, 115, 22, 0.15); color: #ea580c; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Warnings</span>
+                                </div>
+                                <p class="admin-list-subtitle">Review official warnings issued to members. Click Revoke / Dismiss to clear a warning notice.</p>
+                                <div class="admin-table-scroll" style="max-height: 460px;">
+                                    <table class="admin-mini-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Member</th>
+                                                <th>Category</th>
+                                                <th>Notice &amp; Date</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="admin-warnings-log-tbody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
+                    </div>
+                </div>
 
-                        <hr style="margin: 20px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <h4 style="margin: 0; font-size: 0.98rem; color: #ea580c;">⚠️ Active Member Warnings Log</h4>
-                            <span id="admin-warnings-count-badge" style="font-size: 0.72rem; background: rgba(249, 115, 22, 0.15); color: #ea580c; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Warnings</span>
+                <!-- VOLUNTEERS & EXTERNAL ROLES POINTS SUB-PANELS (SEPARATE FROM CORE LEADERBOARD) -->
+                <div id="admin-points-external-wrap" style="display: none;">
+                    <div class="admin-grid-layout">
+                        <div class="admin-form-pane">
+                            <h4 id="ext-pts-form-title">🌟 Volunteers &amp; Roles — Award Appreciation Points</h4>
+                            <p class="admin-list-subtitle" id="ext-pts-form-sub">Tracked separately from the public Core Committee leaderboard.</p>
+                            <form id="admin-ext-points-form" onsubmit="return false;">
+                                <div class="form-field">
+                                    <label for="admin-ext-pts-member">Select Volunteer / External Member *</label>
+                                    <select id="admin-ext-pts-member" required></select>
+                                </div>
+                                <div class="form-field" id="ext-pts-amount-wrap">
+                                    <label for="admin-ext-pts-amount" id="ext-pts-amount-label">Points *</label>
+                                    <input type="number" id="admin-ext-pts-amount" value="25" required>
+                                </div>
+                                <div class="form-field" id="ext-pts-category-wrap" style="display: none;">
+                                    <label for="admin-ext-pts-category">Warning Category</label>
+                                    <select id="admin-ext-pts-category">
+                                        <option value="Operational Advisory">⚙️ Operational Advisory</option>
+                                        <option value="Attendance Warning">⏰ Attendance Warning</option>
+                                        <option value="Deadline Advisory">⏳ Deadline Advisory</option>
+                                        <option value="Formal Notice">🚨 Formal Notice</option>
+                                    </select>
+                                </div>
+                                <div class="form-field">
+                                    <label for="admin-ext-pts-reason">Reason / Citation *</label>
+                                    <textarea id="admin-ext-pts-reason" rows="3" placeholder="Enter reason..." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary" id="btn-admin-ext-pts-submit" style="width: 100%; background: #10b981; border-color: #10b981;">Save Record</button>
+                                <div id="admin-ext-pts-feedback" style="display: none; font-size: 0.82rem; font-weight: 800; margin-top: 8px; text-align: center; color: #10b981;"></div>
+                            </form>
                         </div>
-                        <p class="admin-list-subtitle">Review official warnings issued to members. Click Revoke / Dismiss to clear a warning notice.</p>
-                        <div class="admin-table-scroll" style="max-height: 220px;">
-                            <table class="admin-mini-table">
-                                <thead>
-                                    <tr>
-                                        <th>Member</th>
-                                        <th>Category</th>
-                                        <th>Notice &amp; Date</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-warnings-log-tbody">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <hr style="margin: 20px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <h4 style="margin: 0; font-size: 0.98rem; color: #10b981;">📥 Career Vault: Offer Letter Requests</h4>
-                            <span id="admin-offer-requests-count-badge" style="font-size: 0.72rem; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Requests</span>
-                        </div>
-                        <p class="admin-list-subtitle">Members requesting official offer letters with their submitted email addresses.</p>
-                        <div class="admin-table-scroll" style="max-height: 200px;">
-                            <table class="admin-mini-table">
-                                <thead>
-                                    <tr>
-                                        <th>Member Name</th>
-                                        <th>Submitted Email</th>
-                                        <th>Date &amp; Status</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-offer-requests-tbody">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <hr style="margin: 20px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <h4 style="margin: 0; font-size: 0.98rem; color: #ef4444;">⚠️ Active System Demerits Log</h4>
-                            <span id="admin-demerits-count-badge" style="font-size: 0.72rem; background: rgba(239, 68, 68, 0.15); color: #ef4444; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Demerits</span>
-                        </div>
-                        <p class="admin-list-subtitle">Review all negative points issued across the team. Click Revoke if a penalty was waived.</p>
-                        <div class="admin-table-scroll" style="max-height: 240px;">
-                            <table class="admin-mini-table">
-                                <thead>
-                                    <tr>
-                                        <th>Member</th>
-                                        <th>Penalty</th>
-                                        <th>Reason &amp; Date</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-demerits-log-tbody">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <hr style="margin: 20px 0; border: none; border-top: 1.5px solid var(--border-light);">
-
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <h4 style="margin: 0; font-size: 0.98rem; color: #10b981;">🌟 Active Appreciation Citations Log</h4>
-                            <span id="admin-appreciations-count-badge" style="font-size: 0.72rem; background: rgba(16, 185, 129, 0.15); color: #10b981; font-weight: 800; padding: 2px 8px; border-radius: 999px;">0 Citations</span>
-                        </div>
-                        <p class="admin-list-subtitle">Official appreciation citations credited across the team. Click Revoke if an award was entered incorrectly.</p>
-                        <div class="admin-table-scroll" style="max-height: 240px;">
-                            <table class="admin-mini-table">
-                                <thead>
-                                    <tr>
-                                        <th>Member</th>
-                                        <th>Awarded</th>
-                                        <th>Citation &amp; Date</th>
-                                        <th>Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-appreciations-log-tbody">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
+                        <div class="admin-list-pane">
+                            <h4 id="ext-pts-list-title" style="margin-top: 0;">📋 Volunteers &amp; Roles Ledger</h4>
+                            <div class="admin-table-scroll" style="max-height: 440px;">
+                                <table class="admin-mini-table">
+                                    <thead id="admin-ext-pts-thead"></thead>
+                                    <tbody id="admin-ext-pts-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -430,6 +572,43 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="form-field">
+                                <label for="admin-comm-offer-url">Offer Letter Download URL (Optional, https://)</label>
+                                <input type="url" id="admin-comm-offer-url" placeholder="https://drive.google.com/... (direct download link)">
+                            </div>
+                            <div class="form-field" style="display: grid; grid-template-columns: 1fr 120px; gap: 8px;">
+                                <div>
+                                    <label for="admin-comm-offer-lock">Offer Letter Lock Rule</label>
+                                    <select id="admin-comm-offer-lock">
+                                        <option value="inherit">Use Global Rule</option>
+                                        <option value="unlocked">Always Downloadable</option>
+                                        <option value="points_required">Locked (Min Pts)</option>
+                                        <option value="locked_all">Closed / Locked</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="admin-comm-offer-min-pts">Min Pts</label>
+                                    <input type="number" id="admin-comm-offer-min-pts" min="0" placeholder="100">
+                                </div>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-comm-work-timer" style="width:16px;height:16px;accent-color:#059669;">
+                                <label for="admin-comm-work-timer" style="margin:0;cursor:pointer;">Enable Work Timer &amp; Log Tab (opt-in only — hidden for seniors)</label>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-comm-daily-checkin" style="width:16px;height:16px;accent-color:#5b21b6;">
+                                <label for="admin-comm-daily-checkin" style="margin:0;cursor:pointer;">Enable Daily 24h Check-In &amp; Leave (auto -1 demerit if missed)</label>
+                            </div>
+                            <div class="form-field" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+                                <div>
+                                    <label for="admin-comm-leave-limit">Holiday Limit (days/mo, 0–31)</label>
+                                    <input type="number" id="admin-comm-leave-limit" min="0" max="31" value="7" placeholder="7">
+                                </div>
+                                <div>
+                                    <label for="admin-comm-term-limit">Termination Limit (neg pts)</label>
+                                    <input type="number" id="admin-comm-term-limit" min="1" max="999" value="32" placeholder="32">
+                                </div>
+                            </div>
                             <button type="submit" class="btn btn-primary" id="btn-admin-add-committee">Add to Directory</button>
                         </form>
                     </div>
@@ -448,6 +627,288 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- TAB: VOLUNTEERS & EXTERNAL ROLES -->
+            <div class="admin-tab-content" id="tab-external-members">
+                <div class="admin-grid-layout">
+                    <div class="admin-form-pane">
+                        <h4 id="admin-ext-form-heading">🤝 Add Volunteer / External Role</h4>
+                        <p class="admin-list-subtitle">Give volunteers, interns, campus leads, or other roles their own login. Tracked separately from the Core Committee public leaderboard.</p>
+                        <form id="admin-external-member-form" onsubmit="return false;">
+                            <input type="hidden" id="admin-ext-edit-id" value="">
+                            <div class="form-field">
+                                <label for="admin-ext-name">Full Name *</label>
+                                <input type="text" id="admin-ext-name" placeholder="Full Name..." required>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-role">Role Title *</label>
+                                <input type="text" id="admin-ext-role" list="admin-ext-role-suggestions" placeholder="e.g. Volunteer, Intern, Campus Lead" required>
+                                <datalist id="admin-ext-role-suggestions">
+                                    <option value="Volunteer"></option>
+                                    <option value="Intern"></option>
+                                    <option value="Campus Lead"></option>
+                                    <option value="Associate"></option>
+                                    <option value="Community Ambassador"></option>
+                                    <option value="Event Coordinator"></option>
+                                </datalist>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-tenure">Tenure / Cohort (Optional)</label>
+                                <input type="text" id="admin-ext-tenure" placeholder="e.g. 2026 - 2027">
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-photo-file">Profile Photo (Optional, PNG/JPEG/WEBP &le; 300 KB)</label>
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <img id="admin-ext-photo-preview" src="assets/images/logo.png" alt="Volunteer photo preview" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid var(--border-bold);flex-shrink:0;">
+                                    <input type="file" id="admin-ext-photo-file" accept="image/png,image/jpeg,image/webp" style="font-size:0.78rem;flex:1;min-width:0;">
+                                </div>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-email">Login Email (Firebase Auth) *</label>
+                                <input type="email" id="admin-ext-email" placeholder="person@example.com" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-password">Account Password (min 8 chars — optional when editing)</label>
+                                <input type="password" id="admin-ext-password" placeholder="Create or reset login password..." autocomplete="new-password">
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-offer-url">Offer Letter Download URL (Optional, https://)</label>
+                                <input type="url" id="admin-ext-offer-url" placeholder="https://drive.google.com/... (direct download link)">
+                            </div>
+                            <div class="form-field" style="display: grid; grid-template-columns: 1fr 110px; gap: 8px;">
+                                <div>
+                                    <label for="admin-ext-offer-lock">Offer Letter Lock Rule</label>
+                                    <select id="admin-ext-offer-lock">
+                                        <option value="inherit">Use Global Rule</option>
+                                        <option value="unlocked">Always Downloadable</option>
+                                        <option value="points_required">Locked (Min Pts)</option>
+                                        <option value="locked_all">Closed / Locked</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="admin-ext-offer-min-pts">Min Pts</label>
+                                    <input type="number" id="admin-ext-offer-min-pts" min="0" placeholder="100">
+                                </div>
+                            </div>
+                            <div class="form-field">
+                                <label style="margin-bottom: 6px;">Career Vault Visibility Override (Optional)</label>
+                                <div class="admin-ext-vault-grid" id="admin-ext-vault-overrides">
+                                    <!-- Populated dynamically with Inherit / Show / Hide per card -->
+                                </div>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-ext-work-timer" style="width:16px;height:16px;accent-color:#059669;">
+                                <label for="admin-ext-work-timer" style="margin:0;cursor:pointer;">Enable Work Timer &amp; Log Tab (opt-in only — hidden for seniors)</label>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-ext-daily-checkin" style="width:16px;height:16px;accent-color:#5b21b6;">
+                                <label for="admin-ext-daily-checkin" style="margin:0;cursor:pointer;">Enable Daily 24h Check-In &amp; Leave (auto -1 demerit if missed)</label>
+                            </div>
+                            <div class="form-field" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+                                <div>
+                                    <label for="admin-ext-leave-limit">Holiday Limit (days/mo, 0–31)</label>
+                                    <input type="number" id="admin-ext-leave-limit" min="0" max="31" value="7" placeholder="7">
+                                </div>
+                                <div>
+                                    <label for="admin-ext-term-limit">Termination Limit (neg pts)</label>
+                                    <input type="number" id="admin-ext-term-limit" min="1" max="999" value="32" placeholder="32">
+                                </div>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-ext-resp-enabled" style="width:16px;height:16px;accent-color:#0f766e;">
+                                <label for="admin-ext-resp-enabled" style="margin:0;cursor:pointer;">Enable Weekly &amp; Daily Tasks Tab</label>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-ext-resp-selffill" style="width:16px;height:16px;accent-color:#0f766e;">
+                                <label for="admin-ext-resp-selffill" style="margin:0;cursor:pointer;">Allow this person to add/edit their own weekly &amp; daily tasks</label>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-ext-daily-task-mandatory" style="width:16px;height:16px;accent-color:#dc2626;">
+                                <label for="admin-ext-daily-task-mandatory" style="margin:0;cursor:pointer;">Make Daily Task Mandatory (default: Optional)</label>
+                            </div>
+                            <div style="display: flex; gap: 8px;">
+                                <button type="submit" class="btn btn-primary" id="btn-admin-save-external" style="flex: 1;">+ Save Volunteer / Role</button>
+                                <button type="button" class="btn btn-secondary" id="btn-admin-cancel-external-edit" style="display: none;">Cancel</button>
+                            </div>
+                            <div id="admin-ext-form-feedback" style="display: none; font-size: 0.82rem; font-weight: 800; margin-top: 8px; text-align: center;"></div>
+                        </form>
+                    </div>
+                    <div class="admin-list-pane">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                            <h4 style="margin: 0;">🤝 Volunteers &amp; External Roles Directory</h4>
+                            <span id="admin-ext-count-badge" style="font-size: 0.72rem; background: rgba(16, 185, 129, 0.14); color: #059669; font-weight: 800; padding: 2px 10px; border-radius: 999px;">0 Members</span>
+                        </div>
+                        <input type="search" id="admin-ext-search" class="demerit-search-input" placeholder="🔍 Search name, role, or email...">
+                        <div class="admin-committee-list" id="admin-ext-directory-list" style="max-height: 600px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: WORK LOGS SHEET (OPT-IN TIMER TRACKING) -->
+            <div class="admin-tab-content" id="tab-work-logs">
+                <div class="admin-summary-header">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1.12rem;">⏱️ Team Work Timer Log Sheet</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Automatic server-recorded login/logout timestamps &amp; work summaries for members who have Work Timer enabled.</p>
+                    </div>
+                </div>
+                <div class="admin-summary-kpi-grid" id="admin-work-logs-kpis"></div>
+                <div class="admin-summary-toolbar">
+                    <input type="search" id="admin-work-logs-search" class="demerit-search-input" placeholder="🔍 Search member name, role, date, or work done..." style="margin: 0; flex: 1; min-width: 220px;">
+                    <select id="admin-work-logs-member-filter" style="padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.8rem; font-weight: 700;">
+                        <option value="all">All Tracked Members</option>
+                    </select>
+                </div>
+                <div class="admin-table-scroll" style="max-height: 500px;">
+                    <table class="admin-mini-table">
+                        <thead>
+                            <tr>
+                                <th>Member</th>
+                                <th>Date</th>
+                                <th>Session Time</th>
+                                <th>Duration</th>
+                                <th>Work Completed</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-work-logs-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB: DAILY 24H CHECK-INS & LEAVES -->
+            <div class="admin-tab-content" id="tab-daily-checkins">
+                <div class="admin-summary-header">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1.12rem;">📅 Daily 24-Hour Check-Ins &amp; Leaves</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Opt-in members submit daily updates before midnight IST or mark leave (customizable days/month per person, default 7). Missed days automatically record -1 demerit.</p>
+                    </div>
+                </div>
+                <div class="admin-summary-kpi-grid" id="admin-dc-kpis"></div>
+                <div class="admin-grid-layout">
+                    <div class="admin-list-pane">
+                        <h5 style="margin: 0 0 8px 0;">👥 Today's Check-In Status (Opt-In Members)</h5>
+                        <div class="admin-table-scroll" style="max-height: 380px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Member</th>
+                                        <th>Today</th>
+                                        <th>Leaves / Max</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-dc-status-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="admin-list-pane">
+                        <h5 style="margin: 0 0 8px 0;">📋 Recent Updates &amp; Leave Dates</h5>
+                        <div class="admin-table-scroll" style="max-height: 380px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Member</th>
+                                        <th>Date</th>
+                                        <th>Type / Summary</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-dc-log-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: KEY & WEEKLY RESPONSIBILITIES -->
+            <div class="admin-tab-content" id="tab-responsibilities">
+                <div class="admin-summary-header">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1.12rem;">🎯 Key Responsibilities &amp; Weekly Objectives</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Assign ongoing responsibilities or weekly targets per person. Enable <strong>Self-Fill</strong> in a member's Edit panel if you want them to fill their own targets too.</p>
+                    </div>
+                </div>
+                <div class="admin-summary-kpi-grid" id="admin-resp-kpis"></div>
+                <div class="admin-grid-layout">
+                    <div class="admin-form-pane">
+                        <h4>➕ Assign Objective / Responsibility</h4>
+                        <form id="admin-resp-form" onsubmit="return false;">
+                            <div class="form-field">
+                                <label for="admin-resp-member">Select Member or Volunteer *</label>
+                                <select id="admin-resp-member" required></select>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-resp-type">Type *</label>
+                                <select id="admin-resp-type">
+                                    <option value="weekly">📅 Weekly Task (Mandatory)</option>
+                                    <option value="daily">📆 Daily Task (Date | Day | Task)</option>
+                                    <option value="key">⭐ Key Responsibility (Ongoing)</option>
+                                </select>
+                            </div>
+                            <div class="form-field" id="admin-resp-date-wrap" style="display: none;">
+                                <label for="admin-resp-date">Task Date *</label>
+                                <input type="date" id="admin-resp-date">
+                            </div>
+                            <div class="form-field" id="admin-resp-week-wrap">
+                                <label for="admin-resp-week">Week / Cycle Label (Optional)</label>
+                                <input type="text" id="admin-resp-week" maxlength="60" placeholder="e.g. Week of Dec 29 – Jan 4">
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-resp-title">Responsibility / Target *</label>
+                                <input type="text" id="admin-resp-title" maxlength="260" placeholder="e.g. Finalize 3 speaker confirmations" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-resp-notes">Notes / Success Metric (Optional)</label>
+                                <textarea id="admin-resp-notes" rows="2" maxlength="600" placeholder="Optional details, links, or target number..."></textarea>
+                            </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-resp-auto-enable" checked style="width:16px;height:16px;accent-color:#0f766e;">
+                                <label for="admin-resp-auto-enable" style="margin:0;cursor:pointer;">Automatically enable Responsibilities tab for this person</label>
+                            </div>
+                            <button type="submit" class="btn btn-primary" id="btn-admin-resp-save" style="width: 100%; background: #0f766e; border-color: #0f766e;">+ Assign Objective</button>
+                            <div id="admin-resp-feedback" style="display:none;margin-top:8px;font-size:0.82rem;font-weight:800;"></div>
+                        </form>
+                    </div>
+                    <div class="admin-list-pane">
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                            <input type="search" id="admin-resp-search" class="demerit-search-input" placeholder="🔍 Search member or objective..." style="margin:0;flex:1;min-width:160px;">
+                            <select id="admin-resp-filter-member" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                                <option value="all">All People</option>
+                            </select>
+                            <select id="admin-resp-filter-status" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                                <option value="all">All Statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="done">Done</option>
+                            </select>
+                        </div>
+                        <div id="admin-resp-list" style="display: flex; flex-direction: column; gap: 14px; max-height: 600px; overflow-y: auto;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: WORKFLOW GUIDE & ADMIN Q&A QUERY PORTAL -->
+            <div class="admin-tab-content" id="tab-admin-help">
+                <div class="admin-summary-header">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1.12rem;">❓ InteractUp Workflow &amp; Admin Query Portal</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Ask any question about how the website, Team Portal, Volunteer Portal, or Streak Arena works — plus complete step-by-step workflows.</p>
+                    </div>
+                </div>
+
+                <!-- Interactive Q&A Search Box -->
+                <div class="admin-help-query-box">
+                    <form id="admin-help-query-form" onsubmit="return false;" style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <input type="search" id="admin-help-query-input" placeholder="Ask anything, e.g. 'How do I add a new player?' or 'Where is Offer Letter link?' or 'How do weekly targets work?'" style="flex:1;min-width:240px;padding:12px 14px;border-radius:10px;border:2px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.9rem;font-weight:600;">
+                        <button type="submit" class="btn btn-primary" id="btn-admin-help-ask" style="padding:0 20px;font-weight:800;">Ask</button>
+                    </form>
+                    <div class="admin-help-chips" id="admin-help-quick-chips"></div>
+                    <div id="admin-help-answer-area" class="admin-help-answer-area"></div>
+                </div>
+
+                <!-- Complete Visual Workflows -->
+                <h5 style="margin: 22px 0 10px 0; font-size: 0.96rem; font-weight: 800;">🗺️ Complete Platform Workflows (Quick Reference)</h5>
+                <div class="admin-help-workflow-grid" id="admin-help-workflow-grid"></div>
             </div>
 
             <!-- TAB 3: APPRECIATION TASKS & CLAIMS MANAGER -->
@@ -578,9 +1039,101 @@
                     </div>
 
                     <div id="vault-admin-feedback" style="display: none; background: rgba(16, 185, 129, 0.15); border: 1.5px solid #10b981; color: #10b981; padding: 10px 14px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; margin-bottom: 16px;">
-                        ✓ Career Vault subtitles successfully saved and published!
+                        ✓ Career Vault settings successfully saved and published!
                     </div>
 
+                    <!-- CLEAN 6-CARD VISIBILITY & LOCK POLICY TABLE -->
+                    <div style="background: var(--bg-surface); border: 1.5px solid var(--border-light); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                            <div>
+                                <h5 style="margin: 0; color: var(--text-primary); font-size: 0.98rem;">🔐 Career Vault Visibility &amp; Unlock Rules (All 6 Cards)</h5>
+                                <p class="admin-list-subtitle" style="margin: 2px 0 0 0;">Control what shows on Career Vault for Core Committee vs Volunteers &amp; Roles, and keep each card Open or Locked until X Appreciation Points (e.g. 100).</p>
+                            </div>
+                        </div>
+                        <div class="admin-table-scroll" style="max-height: none;">
+                            <table class="admin-mini-table admin-vault-policy-table">
+                                <thead>
+                                    <tr>
+                                        <th>Vault Card</th>
+                                        <th style="text-align:center;">Core Visible</th>
+                                        <th style="text-align:center;">Volunteers Visible</th>
+                                        <th>Access Rule</th>
+                                        <th style="width: 110px;">Min Pts</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-vault-card-policies-tbody">
+                                    <!-- Populated dynamically for offer, completion, lor, alumni, board, more -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- ADD CUSTOM CAREER VAULT ITEMS -->
+                    <div style="background: var(--bg-surface); border: 1.5px solid var(--border-light); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+                        <h5 style="margin: 0 0 4px 0; color: var(--text-primary); font-size: 0.98rem;">➕ Add Custom Career Vault Items</h5>
+                        <p class="admin-list-subtitle" style="margin: 0 0 12px 0;">Add new perks, letters, resources, or milestones anytime — choose who sees each item and whether it is open or locked behind X appreciation points.</p>
+                        <form id="admin-vault-custom-form" onsubmit="return false;" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; align-items: end; margin-bottom: 14px;">
+                            <input type="hidden" id="admin-vc-edit-id" value="">
+                            <div class="form-field" style="margin: 0;">
+                                <label for="admin-vc-icon">Icon (Optional)</label>
+                                <input type="text" id="admin-vc-icon" placeholder="e.g. 🎁" maxlength="6" value="🎁">
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                                <label for="admin-vc-title">Item Title *</label>
+                                <input type="text" id="admin-vc-title" placeholder="e.g. Speaker Fellowship" maxlength="90" required>
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                                <label for="admin-vc-action-label">Button Label (Optional)</label>
+                                <input type="text" id="admin-vc-action-label" placeholder="e.g. Open Resource" maxlength="40">
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                                <label for="admin-vc-link">Link / Download URL (Optional, https://)</label>
+                                <input type="url" id="admin-vc-link" placeholder="https://...">
+                            </div>
+                            <div class="form-field" style="margin: 0; grid-column: 1 / -1;">
+                                <label for="admin-vc-sub">Description</label>
+                                <input type="text" id="admin-vc-sub" placeholder="Short description shown on the Career Vault card..." maxlength="260">
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                                <label for="admin-vc-lock">Access Rule</label>
+                                <select id="admin-vc-lock">
+                                    <option value="unlocked">🔓 Open</option>
+                                    <option value="points_required">🎯 Min X Pts</option>
+                                    <option value="locked_all">🔒 Locked</option>
+                                </select>
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                                <label for="admin-vc-min-pts">Min Points</label>
+                                <input type="number" id="admin-vc-min-pts" min="0" value="100">
+                            </div>
+                            <div style="display: flex; gap: 12px; align-items: center; padding-bottom: 6px; font-size: 0.78rem; font-weight: 700;">
+                                <label style="display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;"><input type="checkbox" id="admin-vc-vis-core" checked style="width:16px;height:16px;accent-color:#10b981;"> Core</label>
+                                <label style="display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;"><input type="checkbox" id="admin-vc-vis-ext" style="width:16px;height:16px;accent-color:#10b981;"> Volunteers</label>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="submit" class="btn btn-primary btn-sm" id="btn-admin-vc-save" style="flex: 1;">+ Add Item</button>
+                                <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-vc-cancel" style="display: none;">Cancel</button>
+                            </div>
+                        </form>
+                        <div class="admin-table-scroll" style="max-height: 280px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Visible To</th>
+                                        <th>Access Rule</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-vault-custom-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <details class="admin-vault-collapsible" open>
+                        <summary style="cursor: pointer; font-weight: 800; font-size: 0.9rem; color: var(--text-primary); padding: 10px 14px; background: var(--bg-surface); border: 1.5px solid var(--border-light); border-radius: 10px; margin-bottom: 12px;">
+                            ✏️ Edit Hero Text, Card Subtitles &amp; Legacy Offer Rule
+                        </summary>
                     <div style="background: var(--bg-surface); border: 1.5px solid var(--border-light); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
                         <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
                             <span style="font-size: 1.2rem;">🏛️</span>
@@ -687,6 +1240,7 @@
                             <textarea id="admin-vault-sub-more" rows="3" style="width: 100%; padding: 8px 10px; border-radius: 6px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.82rem; line-height: 1.4; resize: vertical;" placeholder="Many more privileges description..."></textarea>
                         </div>
                     </div>
+                    </details>
 
                     <div style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
                         <button type="button" class="btn btn-primary" id="btn-save-vault-subtitles-bottom" style="padding: 9px 24px;">💾 Save &amp; Publish Subtitles</button>
@@ -1258,6 +1812,8 @@
                     </div>
                 </div>
             </div>
+                </div><!-- /.admin-content-area -->
+            </div><!-- /.admin-shell-layout -->
         </main>
     </div>
 
@@ -1560,6 +2116,185 @@
                     <button type="submit" class="btn btn-primary" id="btn-confirm-arena-reject-ch" style="background: #dc2626; border-color: #dc2626;">✕ Reject Challenge</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- UNIFIED "EDIT PERSON" SLIDE-OVER DRAWER (Core Committee + Volunteers & Roles) -->
+    <div class="iu-drawer-backdrop" id="iu-edit-person-backdrop" style="display: none;" aria-hidden="true"></div>
+    <aside class="iu-edit-drawer" id="iu-edit-person-drawer" role="dialog" aria-modal="true" aria-labelledby="iu-ep-title" style="display: none;">
+        <div class="iu-drawer-header">
+            <div>
+                <span class="iu-drawer-group-badge" id="iu-ep-group-badge">Core Committee</span>
+                <h4 id="iu-ep-title" style="margin: 4px 0 0 0; font-size: 1.1rem; font-weight: 800;">Edit Member</h4>
+            </div>
+            <button type="button" class="btn-close-modal" id="btn-close-ep-drawer" aria-label="Close edit panel">&times;</button>
+        </div>
+        <form id="iu-edit-person-form" class="iu-drawer-body" onsubmit="return false;">
+            <input type="hidden" id="iu-ep-id" value="">
+            <input type="hidden" id="iu-ep-group" value="core">
+
+            <!-- Section 1: Identity & Role -->
+            <div class="iu-drawer-section">
+                <h5 class="iu-drawer-section-title">1. Identity &amp; Role</h5>
+                <div id="iu-ep-photo-row" style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+                    <img id="iu-ep-photo-preview" src="assets/images/logo.png" alt="Member photo" style="width: 52px; height: 52px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-bold); flex-shrink: 0;">
+                    <div style="flex: 1; min-width: 0;">
+                        <label for="iu-ep-photo-file" style="font-size: 0.74rem; font-weight: 800; display: block; margin-bottom: 4px;">Profile Photo (Optional)</label>
+                        <input type="file" id="iu-ep-photo-file" accept="image/png,image/jpeg,image/webp" style="font-size: 0.78rem; width: 100%;">
+                    </div>
+                </div>
+                <div class="iu-drawer-grid-2">
+                    <div class="form-field">
+                        <label for="iu-ep-name">Full Name *</label>
+                        <input type="text" id="iu-ep-name" required placeholder="Full name">
+                    </div>
+                    <div class="form-field" id="iu-ep-tenure-select-wrap">
+                        <label for="iu-ep-tenure-select">Tenure *</label>
+                        <select id="iu-ep-tenure-select"></select>
+                    </div>
+                    <div class="form-field" id="iu-ep-tenure-text-wrap" style="display: none;">
+                        <label for="iu-ep-tenure-text">Tenure / Cohort</label>
+                        <input type="text" id="iu-ep-tenure-text" placeholder="2026 - 2027">
+                    </div>
+                </div>
+                <div class="form-field">
+                    <label for="iu-ep-role">Role Title / Position *</label>
+                    <input type="text" id="iu-ep-role" required placeholder="e.g. President, Volunteer, Campus Lead">
+                </div>
+                <div class="form-field" id="iu-ep-trait-wrap">
+                    <label for="iu-ep-trait">Editorial Trait Tag (Public 3D Card)</label>
+                    <input type="text" id="iu-ep-trait" placeholder="e.g. Community Lead">
+                </div>
+            </div>
+
+            <!-- Section 2: Login & Access -->
+            <div class="iu-drawer-section">
+                <h5 class="iu-drawer-section-title">2. Login &amp; Access</h5>
+                <div class="iu-drawer-grid-2">
+                    <div class="form-field">
+                        <label for="iu-ep-email">Login Email (Firebase Auth)</label>
+                        <input type="email" id="iu-ep-email" placeholder="member@interactup.in">
+                    </div>
+                    <div class="form-field">
+                        <label for="iu-ep-password">New Password (Optional, 8+ chars)</label>
+                        <input type="password" id="iu-ep-password" autocomplete="new-password" placeholder="Leave blank to keep">
+                    </div>
+                </div>
+                <div class="iu-drawer-toggle-row">
+                    <label class="iu-drawer-check">
+                        <input type="checkbox" id="iu-ep-locked">
+                        <span><strong>Block Portal Login</strong><small>Prevents sign-in without deleting history or points.</small></span>
+                    </label>
+                    <label class="iu-drawer-check" id="iu-ep-hidden-wrap">
+                        <input type="checkbox" id="iu-ep-hidden">
+                        <span><strong>Hide from Public Website</strong><small>Keeps member off the public committee page.</small></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Section 3: Offer Letter & Career Vault -->
+            <div class="iu-drawer-section">
+                <h5 class="iu-drawer-section-title">3. Offer Letter &amp; Career Vault</h5>
+                <div class="form-field">
+                    <label for="iu-ep-offer-url">Offer Letter Download URL (https://...)</label>
+                    <input type="url" id="iu-ep-offer-url" placeholder="https://drive.google.com/...">
+                </div>
+                <div class="iu-drawer-grid-2">
+                    <div class="form-field">
+                        <label for="iu-ep-offer-lock">Offer Letter Lock Rule</label>
+                        <select id="iu-ep-offer-lock">
+                            <option value="inherit">Use Global Rule</option>
+                            <option value="unlocked">Always Downloadable</option>
+                            <option value="points_required">Locked (Min Pts)</option>
+                            <option value="locked_all">Closed / Locked</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="iu-ep-offer-min-pts">Min Points Override</label>
+                        <input type="number" id="iu-ep-offer-min-pts" min="0" placeholder="100">
+                    </div>
+                </div>
+                <div class="form-field" style="margin-bottom: 0;">
+                    <label style="margin-bottom: 6px;">Career Vault Card Visibility (Default / Show / Hide)</label>
+                    <div class="admin-ext-vault-grid" id="iu-ep-vault-overrides"></div>
+                </div>
+            </div>
+
+            <!-- Section 4: Tracking, Responsibilities & Holidays -->
+            <div class="iu-drawer-section">
+                <h5 class="iu-drawer-section-title">4. Tracking, Responsibilities &amp; Holidays</h5>
+                <div class="iu-drawer-toggle-row">
+                    <label class="iu-drawer-check">
+                        <input type="checkbox" id="iu-ep-work-timer">
+                        <span><strong>⏱ Work Timer &amp; Log Tab</strong><small>Opt-in live session timer &amp; work summary sheet.</small></span>
+                    </label>
+                    <label class="iu-drawer-check">
+                        <input type="checkbox" id="iu-ep-daily-checkin">
+                        <span><strong>📅 Daily 24h Check-In &amp; Leave</strong><small>Auto -1 demerit if missed without update or leave.</small></span>
+                    </label>
+                    <label class="iu-drawer-check">
+                        <input type="checkbox" id="iu-ep-resp-enabled">
+                        <span><strong>🎯 Weekly &amp; Daily Tasks Tab</strong><small>Shows Weekly Tasks (mandatory) &amp; Daily Tasks table (optional by default) for both Core &amp; Volunteers.</small></span>
+                    </label>
+                    <label class="iu-drawer-check" id="iu-ep-resp-selffill-wrap" style="margin-left: 20px;">
+                        <input type="checkbox" id="iu-ep-resp-selffill">
+                        <span><strong>Allow Self-Fill Weekly &amp; Daily Tasks</strong><small>Lets this person add &amp; edit their own tasks (otherwise admin-only).</small></span>
+                    </label>
+                    <label class="iu-drawer-check" id="iu-ep-daily-mandatory-wrap" style="margin-left: 20px;">
+                        <input type="checkbox" id="iu-ep-daily-task-mandatory">
+                        <span><strong>Make Daily Task Mandatory</strong><small>Changes the Daily Tasks badge from OPTIONAL to MANDATORY for this person.</small></span>
+                    </label>
+                </div>
+                <div class="iu-drawer-grid-2" style="margin-top: 10px;">
+                    <div class="form-field" style="margin-bottom: 0;">
+                        <label for="iu-ep-leave-limit">Monthly Holiday Limit (0–31)</label>
+                        <input type="number" id="iu-ep-leave-limit" min="0" max="31" value="7">
+                    </div>
+                    <div class="form-field" style="margin-bottom: 0;">
+                        <label for="iu-ep-term-limit">Termination Limit (Neg Pts)</label>
+                        <input type="number" id="iu-ep-term-limit" min="1" max="999" value="32" placeholder="32">
+                    </div>
+                </div>
+            </div>
+        </form>
+        <div class="iu-drawer-footer">
+            <div id="iu-ep-feedback" style="font-size: 0.8rem; font-weight: 800; display: none; margin-right: auto;"></div>
+            <button type="button" class="btn btn-secondary" id="btn-ep-preview-portal" title="Preview how this person's portal looks">👁️ Preview Portal</button>
+            <button type="button" class="btn btn-secondary" id="btn-cancel-ep-drawer">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-save-ep-drawer">💾 Save Changes</button>
+        </div>
+    </aside>
+
+    <!-- READ-ONLY ADMIN PREVIEW MODAL FOR MEMBER / VOLUNTEER PORTAL -->
+    <div id="iu-portal-preview-modal" class="iu-preview-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iu-pv-title">
+        <div class="iu-preview-dialog" id="iu-pv-dialog">
+            <div class="iu-preview-toolbar">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
+                    <span id="iu-pv-avatar" class="iu-pv-avatar">M</span>
+                    <div style="min-width:0;">
+                        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                            <strong id="iu-pv-title" style="font-size:0.95rem;">Portal Preview</strong>
+                            <span id="iu-pv-role-badge" class="iu-drawer-group-badge">Core Committee</span>
+                            <span class="iu-pv-readonly-tag">Read-Only Preview</span>
+                        </div>
+                        <div id="iu-pv-subtitle" style="font-size:0.72rem;color:var(--text-muted);">Exact view based on this person's enabled modules &amp; toggles</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <div class="iu-pv-devices" role="group" aria-label="Preview screen width">
+                        <button type="button" class="iu-pv-dev-btn active" data-pv-width="desktop">Desktop</button>
+                        <button type="button" class="iu-pv-dev-btn" data-pv-width="tablet">Tablet</button>
+                        <button type="button" class="iu-pv-dev-btn" data-pv-width="mobile">Mobile</button>
+                    </div>
+                    <button type="button" class="iu-drawer-close" id="btn-close-pv-modal" aria-label="Close preview">&times;</button>
+                </div>
+            </div>
+            <div class="iu-preview-stage">
+                <div class="iu-preview-frame" id="iu-pv-frame">
+                    <aside class="iu-pv-sidebar" id="iu-pv-sidebar"></aside>
+                    <main class="iu-pv-main" id="iu-pv-main"></main>
+                </div>
+            </div>
         </div>
     </div>
 

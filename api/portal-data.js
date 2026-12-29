@@ -1,9 +1,18 @@
 const {
+  COLLECTION_NAME,
+  DOC_ID,
+  col,
   isAdminDecodedToken,
   verifyBearerToken,
   readTeamDataDoc,
   stripPasscodes,
-  resolveMemberByEmail,
+  resolveMemberByEmailAnyGroup,
+  getMemberPointsForGroup,
+  resolveVaultCardPolicies,
+  getIstDateString,
+  getMemberMonthlyLeaveLimit,
+  getMemberTerminationLimit,
+  runDailyCheckinAudit,
   belongsToMember
 } = require('./_firebaseAdmin');
 
@@ -24,12 +33,42 @@ module.exports = async function handler(req, res) {
     if (docResult.error) {
       return res.status(docResult.status).json({ error: docResult.error });
     }
-    const rawData = docResult.data || {};
-    const cleanData = stripPasscodes(rawData);
+    let rawData = docResult.data || {};
     const decoded = authResult.decoded;
+    const isAdmin = isAdminDecodedToken(decoded);
+
+    // Authorize BEFORE running any background check-in audit writes
+    if (!isAdmin) {
+      const preFound = resolveMemberByEmailAnyGroup(rawData, decoded.email);
+      if (!preFound || !preFound.member) {
+        return res.status(403).json({ error: 'no_committee_profile' });
+      }
+      if (preFound.member.portalLocked) {
+        return res.status(403).json({ error: 'portal_locked' });
+      }
+    }
+
+    // Run idempotent daily 24-hour check-in audit inside a Firestore transaction when supported
+    if (docResult.db && typeof docResult.db.runTransaction === 'function') {
+      const docRef = docResult.db.collection(col(COLLECTION_NAME)).doc(DOC_ID);
+      if (runDailyCheckinAudit(JSON.parse(JSON.stringify(rawData)))) {
+        await docResult.db.runTransaction(async (tx) => {
+          const snap = await tx.get(docRef);
+          const latest = snap.exists ? JSON.parse(JSON.stringify(snap.data() || {})) : {};
+          if (runDailyCheckinAudit(latest)) {
+            tx.set(docRef, latest);
+          }
+          rawData = latest;
+        }).catch(() => {});
+      }
+    } else {
+      runDailyCheckinAudit(rawData);
+    }
+
+    const cleanData = stripPasscodes(rawData);
 
     // Master Admin receives full dataset
-    if (isAdminDecodedToken(decoded)) {
+    if (isAdmin) {
       return res.status(200).json({
         ok: true,
         role: 'admin',
@@ -37,49 +76,135 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Committee Member receives only their own private records (strict exact email match)
-    const matchedMember = resolveMemberByEmail(cleanData.committeeMembers, decoded.email);
-    if (!matchedMember) {
+    // Core Committee OR Volunteer / External Role member (strict exact email match)
+    const found = resolveMemberByEmailAnyGroup(cleanData, decoded.email);
+    if (!found || !found.member) {
       return res.status(403).json({ error: 'no_committee_profile' });
     }
+    const matchedMember = found.member;
+    const memberGroup = found.group;
     if (matchedMember.portalLocked) {
       return res.status(403).json({ error: 'portal_locked' });
     }
 
-    const memberDemerits = Array.isArray(cleanData.demerits)
-      ? cleanData.demerits.filter(d => belongsToMember(d, matchedMember))
+    const demeritPool = memberGroup === 'external' ? cleanData.externalDemerits : cleanData.demerits;
+    const warningPool = memberGroup === 'external' ? cleanData.externalWarnings : cleanData.warnings;
+    const memberPoints = getMemberPointsForGroup(cleanData, matchedMember, memberGroup);
+    const vaultPolicies = resolveVaultCardPolicies(cleanData, matchedMember, memberGroup);
+
+    const memberDemerits = Array.isArray(demeritPool)
+      ? demeritPool.filter(d => belongsToMember(d, matchedMember))
       : [];
 
-    const memberWarnings = Array.isArray(cleanData.warnings)
-      ? cleanData.warnings.filter(w => belongsToMember(w, matchedMember))
+    const memberWarnings = Array.isArray(warningPool)
+      ? warningPool.filter(w => belongsToMember(w, matchedMember))
       : [];
 
     const memberOffers = Array.isArray(cleanData.offerLetterRequests)
       ? cleanData.offerLetterRequests.filter(o => belongsToMember(o, matchedMember))
       : [];
 
-    const memberRatings = Array.isArray(cleanData.peerRatings)
+    const memberRatings = memberGroup === 'core' && Array.isArray(cleanData.peerRatings)
       ? cleanData.peerRatings.filter(
-          r =>
-            r &&
-            (r.fromMemberId === matchedMember.id || r.toMemberId === matchedMember.id)
+          r => r && (r.fromMemberId === matchedMember.id || r.toMemberId === matchedMember.id)
         )
       : [];
 
-    const memberTasks = Array.isArray(cleanData.appreciationTasks)
+    const memberTasks = memberGroup === 'core' && Array.isArray(cleanData.appreciationTasks)
       ? cleanData.appreciationTasks
       : [];
+
+    const vc = (cleanData.vaultContent && typeof cleanData.vaultContent === 'object') ? cleanData.vaultContent : {};
+    const exemptPast = vc.exemptPastSubmitters === undefined
+      ? true
+      : (vc.exemptPastSubmitters === true || vc.exemptPastSubmitters === 'true');
+    const offerUnlocked = Boolean(vaultPolicies.offer.unlocked || (exemptPast && memberOffers.length > 0));
+
+    // Only expose offerLetterUrl to the member when the Offer Letter card is unlocked for them
+    const safeMember = { ...matchedMember };
+    if (!offerUnlocked) {
+      delete safeMember.offerLetterUrl;
+    }
+
+    // Resolve custom Career Vault cards (visible only to matching group; strip linkUrl when locked!)
+    const rawCustomCards = Array.isArray(vc.customCards) ? vc.customCards : [];
+    const customVaultCards = rawCustomCards
+      .filter(c => c && typeof c === 'object' && (memberGroup === 'external' ? Boolean(c.visibleExternal) : c.visibleCore !== false))
+      .map(c => {
+        const mode = ['unlocked', 'points_required', 'locked_all'].includes(c.lockMode) ? c.lockMode : 'locked_all';
+        const minPts = Number.isFinite(Number(c.minPoints)) && Number(c.minPoints) >= 0 ? Math.floor(Number(c.minPoints)) : 100;
+        const unlocked = mode === 'unlocked' || (mode === 'points_required' && memberPoints >= minPts);
+        return {
+          id: c.id,
+          icon: c.icon || '🎁',
+          title: c.title || 'Privilege',
+          subtitle: c.subtitle || '',
+          actionLabel: c.actionLabel || 'Open',
+          lockMode: mode,
+          minPoints: minPts,
+          unlocked,
+          linkUrl: unlocked && c.linkUrl ? c.linkUrl : ''
+        };
+      });
+
+    const workTimerEnabled = Boolean(matchedMember.workTimerEnabled);
+    const memberWorkLogs = workTimerEnabled && Array.isArray(cleanData.workLogs)
+      ? cleanData.workLogs.filter(w => belongsToMember(w, matchedMember))
+      : [];
+
+    const dailyCheckinEnabled = Boolean(matchedMember.dailyCheckinEnabled);
+    const memberDailyUpdates = dailyCheckinEnabled && Array.isArray(cleanData.dailyUpdates)
+      ? cleanData.dailyUpdates.filter(u => belongsToMember(u, matchedMember))
+      : [];
+    const memberLeaves = dailyCheckinEnabled && Array.isArray(cleanData.memberLeaves)
+      ? cleanData.memberLeaves.filter(l => belongsToMember(l, matchedMember))
+      : [];
+    const todayIst = getIstDateString();
+    const monthlyLeaveLimit = getMemberMonthlyLeaveLimit(matchedMember);
+    const terminationDemeritLimit = getMemberTerminationLimit(matchedMember);
+    const responsibilitiesEnabled = Boolean(matchedMember.responsibilitiesEnabled);
+    const responsibilitiesSelfFill = Boolean(matchedMember.responsibilitiesSelfFill);
+    const dailyTaskMandatory = Boolean(matchedMember.dailyTaskMandatory);
+    const memberResponsibilities = responsibilitiesEnabled && Array.isArray(cleanData.memberResponsibilities)
+      ? cleanData.memberResponsibilities.filter(r => belongsToMember(r, matchedMember))
+      : [];
+
+    const memberLeaderboard = memberGroup === 'external'
+      ? (Array.isArray(cleanData.externalLeaderboard)
+          ? cleanData.externalLeaderboard.filter(l => l && l.name && String(l.name).trim().toLowerCase() === String(matchedMember.name || '').trim().toLowerCase())
+          : [])
+      : undefined;
 
     return res.status(200).json({
       ok: true,
       role: 'member',
-      member: matchedMember,
+      memberGroup,
+      member: safeMember,
       privateData: {
+        memberGroup,
+        memberPoints,
+        vaultPolicies,
+        customVaultCards,
+        workTimerEnabled,
+        workLogs: memberWorkLogs,
+        dailyCheckinEnabled,
+        dailyUpdates: memberDailyUpdates,
+        memberLeaves,
+        monthlyLeaveLimit,
+        terminationDemeritLimit,
+        responsibilitiesEnabled,
+        responsibilitiesSelfFill,
+        dailyTaskMandatory,
+        memberResponsibilities,
+        todayIst,
+        offerUnlocked,
+        offerLetterUrl: offerUnlocked ? (matchedMember.offerLetterUrl || '') : '',
         demerits: memberDemerits,
         warnings: memberWarnings,
         offerLetterRequests: memberOffers,
         peerRatings: memberRatings,
-        appreciationTasks: memberTasks
+        appreciationTasks: memberTasks,
+        ...(memberLeaderboard !== undefined ? { externalLeaderboard: memberLeaderboard } : {})
       }
     });
   } catch (err) {

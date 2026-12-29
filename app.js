@@ -617,6 +617,10 @@ let appTeamData = (() => {
                 tenures: Array.isArray(parsed.tenures) && parsed.tenures.length > 0 ? parsed.tenures : DEFAULT_TEAM_DATA.tenures,
                 leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : DEFAULT_TEAM_DATA.leaderboard,
                 committeeMembers: Array.isArray(parsed.committeeMembers) ? parsed.committeeMembers : DEFAULT_TEAM_DATA.committeeMembers,
+                externalMembers: Array.isArray(parsed.externalMembers) ? parsed.externalMembers : [],
+                externalLeaderboard: Array.isArray(parsed.externalLeaderboard) ? parsed.externalLeaderboard : [],
+                externalDemerits: Array.isArray(parsed.externalDemerits) ? parsed.externalDemerits : [],
+                externalWarnings: Array.isArray(parsed.externalWarnings) ? parsed.externalWarnings : [],
                 competitions: Array.isArray(parsed.competitions) && parsed.competitions.length > 0 ? parsed.competitions : DEFAULT_TEAM_DATA.competitions,
                 peerRatings: Array.isArray(parsed.peerRatings) ? parsed.peerRatings : [],
                 demerits: Array.isArray(parsed.demerits) ? parsed.demerits : [],
@@ -624,6 +628,10 @@ let appTeamData = (() => {
                 offerLetterRequests: Array.isArray(parsed.offerLetterRequests) ? parsed.offerLetterRequests : [],
                 appreciations: Array.isArray(parsed.appreciations) ? parsed.appreciations : (DEFAULT_TEAM_DATA.appreciations || []),
                 appreciationTasks: Array.isArray(parsed.appreciationTasks) && parsed.appreciationTasks.length > 0 ? parsed.appreciationTasks : DEFAULT_TEAM_DATA.appreciationTasks,
+                workLogs: Array.isArray(parsed.workLogs) ? parsed.workLogs : [],
+                dailyUpdates: Array.isArray(parsed.dailyUpdates) ? parsed.dailyUpdates : [],
+                memberLeaves: Array.isArray(parsed.memberLeaves) ? parsed.memberLeaves : [],
+                memberResponsibilities: Array.isArray(parsed.memberResponsibilities) ? parsed.memberResponsibilities : [],
                 impactContent: (parsed.impactContent && typeof parsed.impactContent === 'object') ? parsed.impactContent : DEFAULT_TEAM_DATA.impactContent,
                 vaultContent: (parsed.vaultContent && typeof parsed.vaultContent === 'object') ? parsed.vaultContent : JSON.parse(JSON.stringify(DEFAULT_TEAM_DATA.vaultContent))
             };
@@ -743,7 +751,19 @@ function showStandaloneAdminLogin(reason) {
 }
 
 function renderAdminPanelForTab(tabId) {
-    if (tabId === "tab-points") {
+    if (tabId === "tab-summary") {
+        if (typeof renderAdminSummaryDashboard === 'function') renderAdminSummaryDashboard();
+    } else if (tabId === "tab-external-members") {
+        if (typeof renderAdminExternalMembersTab === 'function') renderAdminExternalMembersTab();
+    } else if (tabId === "tab-work-logs") {
+        if (typeof renderAdminWorkLogsTab === 'function') renderAdminWorkLogsTab();
+    } else if (tabId === "tab-daily-checkins") {
+        if (typeof renderAdminDailyCheckinsTab === 'function') renderAdminDailyCheckinsTab();
+    } else if (tabId === "tab-responsibilities") {
+        if (typeof renderAdminResponsibilitiesTab === 'function') renderAdminResponsibilitiesTab();
+    } else if (tabId === "tab-admin-help") {
+        if (typeof renderAdminHelpPortal === 'function') renderAdminHelpPortal();
+    } else if (tabId === "tab-points") {
         if (typeof renderAdminCommitteePointsSummary === 'function') renderAdminCommitteePointsSummary();
         if (typeof renderAdminLeaderboardList === 'function') renderAdminLeaderboardList();
         if (typeof renderAdminDemeritDropdown === 'function') renderAdminDemeritDropdown();
@@ -753,6 +773,7 @@ function renderAdminPanelForTab(tabId) {
         if (typeof renderAdminOfferLetterRequestsList === 'function') renderAdminOfferLetterRequestsList();
         if (typeof renderAdminAppreciationDropdown === 'function') renderAdminAppreciationDropdown();
         if (typeof renderAdminAppreciationsList === 'function') renderAdminAppreciationsList();
+        if (typeof renderAdminExternalPointsPanel === 'function') renderAdminExternalPointsPanel();
     } else if (tabId === "tab-committee") {
         if (typeof renderAdminTenureChips === 'function') renderAdminTenureChips();
         if (typeof renderAdminCommitteeTenureDropdown === 'function') renderAdminCommitteeTenureDropdown();
@@ -851,11 +872,37 @@ function clearPrivateDataFromState() {
     appTeamData.warnings = [];
     appTeamData.offerLetterRequests = [];
     appTeamData.peerRatings = [];
+    appTeamData.externalMembers = [];
+    appTeamData.externalLeaderboard = [];
+    appTeamData.externalDemerits = [];
+    appTeamData.externalWarnings = [];
+    appTeamData.workLogs = [];
+    appTeamData.dailyUpdates = [];
+    appTeamData.memberLeaves = [];
+    appTeamData.memberResponsibilities = [];
+    if (appTeamData.vaultContent && typeof appTeamData.vaultContent === 'object') {
+        delete appTeamData.vaultContent.customCards;
+    }
+    window._memberPortalContext = null;
     if (Array.isArray(appTeamData.committeeMembers)) {
         appTeamData.committeeMembers = appTeamData.committeeMembers.map(m => {
             if (!m || typeof m !== 'object') return m;
             const clean = { ...m };
             delete clean.email;
+            delete clean.portalHidden;
+            delete clean.portalLocked;
+            delete clean.offerLetterUrl;
+            delete clean.offerLockOverride;
+            delete clean.offerMinPointsOverride;
+            delete clean.vaultOverrides;
+            delete clean.workTimerEnabled;
+            delete clean.dailyCheckinEnabled;
+            delete clean.dailyCheckinEnabledSince;
+            delete clean.monthlyLeaveLimit;
+            delete clean.responsibilitiesEnabled;
+            delete clean.responsibilitiesSelfFill;
+            delete clean.dailyTaskMandatory;
+            delete clean.terminationDemeritLimit;
             return clean;
         });
     }
@@ -874,6 +921,18 @@ function applyCloudData(cloud) {
     }
     if (Array.isArray(cloud.committeeMembers)) {
         appTeamData.committeeMembers = cloud.committeeMembers;
+    }
+    if (Array.isArray(cloud.externalMembers)) {
+        appTeamData.externalMembers = cloud.externalMembers;
+    }
+    if (Array.isArray(cloud.externalLeaderboard)) {
+        appTeamData.externalLeaderboard = cloud.externalLeaderboard;
+    }
+    if (Array.isArray(cloud.externalDemerits)) {
+        appTeamData.externalDemerits = cloud.externalDemerits;
+    }
+    if (Array.isArray(cloud.externalWarnings)) {
+        appTeamData.externalWarnings = cloud.externalWarnings;
     }
     if (Array.isArray(cloud.competitions) && cloud.competitions.length > 0) {
         appTeamData.competitions = cloud.competitions;
@@ -896,6 +955,18 @@ function applyCloudData(cloud) {
     }
     if (Array.isArray(cloud.appreciationTasks)) {
         appTeamData.appreciationTasks = cloud.appreciationTasks;
+    }
+    if (Array.isArray(cloud.workLogs)) {
+        appTeamData.workLogs = cloud.workLogs;
+    }
+    if (Array.isArray(cloud.dailyUpdates)) {
+        appTeamData.dailyUpdates = cloud.dailyUpdates;
+    }
+    if (Array.isArray(cloud.memberLeaves)) {
+        appTeamData.memberLeaves = cloud.memberLeaves;
+    }
+    if (Array.isArray(cloud.memberResponsibilities)) {
+        appTeamData.memberResponsibilities = cloud.memberResponsibilities;
     }
     if (cloud.impactContent && typeof cloud.impactContent === 'object') {
         appTeamData.impactContent = cloud.impactContent;
@@ -975,6 +1046,26 @@ function fetchPortalDataFromBackend(user) {
             if (json.role === 'member' && json.member) {
                 isServerVerifiedAdmin = false;
                 hasHydratedPortalData = true;
+                window._memberPortalContext = {
+                    memberGroup: json.memberGroup || (json.privateData && json.privateData.memberGroup) || 'core',
+                    memberPoints: (json.privateData && typeof json.privateData.memberPoints === 'number') ? json.privateData.memberPoints : null,
+                    vaultPolicies: (json.privateData && json.privateData.vaultPolicies) || null,
+                    customVaultCards: (json.privateData && Array.isArray(json.privateData.customVaultCards)) ? json.privateData.customVaultCards : null,
+                    workTimerEnabled: Boolean(json.privateData && json.privateData.workTimerEnabled),
+                    workLogs: (json.privateData && Array.isArray(json.privateData.workLogs)) ? json.privateData.workLogs : [],
+                    dailyCheckinEnabled: Boolean(json.privateData && json.privateData.dailyCheckinEnabled),
+                    dailyUpdates: (json.privateData && Array.isArray(json.privateData.dailyUpdates)) ? json.privateData.dailyUpdates : [],
+                    memberLeaves: (json.privateData && Array.isArray(json.privateData.memberLeaves)) ? json.privateData.memberLeaves : [],
+                    monthlyLeaveLimit: (json.privateData && Number.isFinite(Number(json.privateData.monthlyLeaveLimit))) ? Number(json.privateData.monthlyLeaveLimit) : 7,
+                    terminationDemeritLimit: (json.privateData && Number.isFinite(Number(json.privateData.terminationDemeritLimit))) ? Number(json.privateData.terminationDemeritLimit) : 32,
+                    responsibilitiesEnabled: Boolean(json.privateData && json.privateData.responsibilitiesEnabled),
+                    responsibilitiesSelfFill: Boolean(json.privateData && json.privateData.responsibilitiesSelfFill),
+                    dailyTaskMandatory: Boolean(json.privateData && json.privateData.dailyTaskMandatory),
+                    memberResponsibilities: (json.privateData && Array.isArray(json.privateData.memberResponsibilities)) ? json.privateData.memberResponsibilities : [],
+                    todayIst: (json.privateData && json.privateData.todayIst) || '',
+                    offerUnlocked: Boolean(json.privateData && json.privateData.offerUnlocked),
+                    offerLetterUrl: (json.privateData && json.privateData.offerLetterUrl) || ''
+                };
                 if (json.privateData) {
                     appTeamData.demerits = Array.isArray(json.privateData.demerits) ? json.privateData.demerits : [];
                     appTeamData.warnings = Array.isArray(json.privateData.warnings) ? json.privateData.warnings : [];
@@ -983,8 +1074,11 @@ function fetchPortalDataFromBackend(user) {
                     if (Array.isArray(json.privateData.appreciationTasks)) {
                         appTeamData.appreciationTasks = json.privateData.appreciationTasks;
                     }
+                    if (Array.isArray(json.privateData.externalLeaderboard)) {
+                        appTeamData.externalLeaderboard = json.privateData.externalLeaderboard;
+                    }
                 }
-                return { role: 'member', member: json.member };
+                return { role: 'member', member: json.member, memberGroup: window._memberPortalContext.memberGroup };
             }
         } catch (e) {
             console.warn('Portal backend fetch skipped:', e);
@@ -1907,9 +2001,11 @@ function attachCommitteeAdminListeners(members) {
         btn.onclick = function(e) {
             e.stopPropagation();
             const id = this.getAttribute("data-id");
-            if (confirm("Remove this member profile from " + currentActiveTenure + "?")) {
-                appTeamData.committeeMembers = appTeamData.committeeMembers.filter(x => x.id !== id);
+            if (confirm("Remove this member profile and their points/warnings/demerits from " + currentActiveTenure + "?")) {
+                const target = (appTeamData.committeeMembers || []).find(x => x && x.id === id);
+                removeMemberAcrossSections(target || { id }, "core");
                 saveTeamData();
+                refreshAllPointsDropdowns();
                 playClickSound();
             }
         };
@@ -2143,7 +2239,7 @@ function renderAdminLeaderboardList() {
                 </div>
             </td>
             <td>
-                <button type="button" class="btn-delete-row" data-id="${m.id}" title="Remove Member">✕</button>
+                <button type="button" class="btn-delete-row" data-id="${escapeHtml(m.id)}" title="Remove Member">✕</button>
             </td>
         </tr>
     `;
@@ -2845,35 +2941,45 @@ function renderAdminCommitteeRosterList() {
         const s = getMemberPointsSummary(m);
         const negClass = s.negativePoints < 0 ? "admin-points-pill-neg" : "admin-points-pill-zero";
         return `
-        <div class="admin-comm-item-card" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; ${m.portalHidden ? 'opacity: 0.6;' : ''}">
-            <div style="display: flex; align-items: center; gap: 12px; flex: 1 1 220px; min-width: 0;">
-                <span style="font-weight: 800; font-size: 0.82rem; color: var(--primary); min-width: 26px;">#${idx + 1}</span>
+        <div class="admin-comm-item-card" style="${m.portalHidden ? 'opacity: 0.6;' : ''}">
+            <div class="admin-comm-item-top">
+                <span style="font-weight: 800; font-size: 0.82rem; color: var(--primary); min-width: 24px; padding-top: 12px;">#${idx + 1}</span>
                 <img src="${safeImgSrc(m.image)}" alt="${escapeHtml(m.name)}" class="admin-comm-item-img" onerror="this.src='assets/images/logo.png'">
-                <div class="admin-comm-item-info" style="min-width: 0;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span class="admin-comm-item-name" style="font-weight: 800; font-size: 0.95rem;">${escapeHtml(m.name)}</span>
-                        <span style="font-size: 0.72rem; background: rgba(37, 99, 235, 0.1); color: var(--primary); padding: 1px 8px; border-radius: 4px; font-weight: 700;">
+                <div class="admin-comm-item-info">
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span class="admin-comm-item-name">${escapeHtml(m.name)}</span>
+                        <span style="font-size: 0.71rem; background: rgba(37, 99, 235, 0.09); color: var(--primary); padding: 2px 8px; border-radius: 999px; font-weight: 700; word-break: break-all;">
                             ✉️ ${escapeHtml(m.email || ((m.name || 'member').toLowerCase().replace(/[^a-z0-9]/g, '') + '@...'))}
                         </span>
-                        ${m.portalLocked ? `<span style="font-size: 0.7rem; background: rgba(239, 68, 68, 0.14); color: #ef4444; padding: 1px 7px; border-radius: 4px; font-weight: 800;">🔒 Locked</span>` : ''}
-                        ${m.portalHidden ? `<span style="font-size: 0.7rem; background: rgba(100, 116, 139, 0.18); color: #64748b; padding: 1px 7px; border-radius: 4px; font-weight: 800;">🙈 Hidden</span>` : ''}
+                        ${m.portalLocked ? `<span style="font-size: 0.68rem; background: rgba(239, 68, 68, 0.14); color: #ef4444; padding: 2px 7px; border-radius: 999px; font-weight: 800;">🔒 Locked</span>` : ''}
+                        ${m.portalHidden ? `<span style="font-size: 0.68rem; background: rgba(100, 116, 139, 0.18); color: #64748b; padding: 2px 7px; border-radius: 999px; font-weight: 800;">🙈 Hidden</span>` : ''}
                     </div>
-                    <span class="admin-comm-item-tenure" style="font-size: 0.76rem; color: var(--text-muted);">${escapeHtml(m.tenure)}</span>
-                    <p class="admin-comm-item-desc" style="font-size: 0.8rem; margin: 4px 0 0 0; color: var(--text-secondary);">${escapeHtml(m.desc)}</p>
-                    ${m.trait ? `<div style="font-size: 0.74rem; color: #ea580c; font-weight: 700; margin-top: 2px;">🏷️ ${escapeHtml(m.trait)}</div>` : ''}
-                    <div class="admin-comm-points-pills">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px;">
+                        <span class="admin-comm-item-tenure">${escapeHtml(m.tenure)}</span>
+                        <span style="font-size: 0.78rem; color: var(--text-secondary); font-weight: 600;">${escapeHtml(m.desc)}</span>
+                        ${m.trait ? `<span style="font-size: 0.72rem; color: #ea580c; font-weight: 700;">🏷️ ${escapeHtml(m.trait)}</span>` : ''}
+                    </div>
+                    <div class="admin-comm-points-pills" style="margin-top: 8px;">
                         <span class="admin-points-pill-pos">🌟 Appreciation: ${s.appreciationPoints} pts</span>
                         <span class="${negClass}">⚠️ Negative: ${s.negativePoints} pts${s.demeritCount > 0 ? ` (${s.demeritCount})` : ''}</span>
                     </div>
                 </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
-                <button type="button" class="btn-order-move btn-edit-comm-member" data-id="${m.id}" title="Edit Member, Email & Photo" style="background: rgba(234, 88, 12, 0.12); color: #ea580c; border: 1px solid rgba(234, 88, 12, 0.35); font-weight: 700; padding: 4px 10px;">✏️ Edit</button>
-                <button type="button" class="btn-order-move btn-toggle-lock-member" data-id="${m.id}" title="${m.portalLocked ? 'Unlock Member Portal' : 'Lock Member Portal'}" style="font-weight: 700; padding: 4px 8px;">${m.portalLocked ? '🔓 Unlock' : '🔒 Lock'}</button>
-                <button type="button" class="btn-order-move btn-toggle-hide-member" data-id="${m.id}" title="${m.portalHidden ? 'Show on Public Site' : 'Hide from Public Site'}" style="font-weight: 700; padding: 4px 8px;">${m.portalHidden ? '👁️ Show' : '🙈 Hide'}</button>
-                <button type="button" class="btn-order-move btn-comm-move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move Earlier (Higher)">⬆️</button>
-                <button type="button" class="btn-order-move btn-comm-move-down" data-idx="${idx}" ${idx === members.length - 1 ? 'disabled' : ''} title="Move Later (Lower)">⬇️</button>
-                <button type="button" class="btn-order-delete btn-delete-row" data-id="${m.id}" title="Delete Member & Portal">🗑️</button>
+            <div class="admin-comm-item-actions">
+                <div class="admin-comm-item-actions-left">
+                    <button type="button" class="btn-roster-pill is-edit btn-edit-comm-member" data-id="${escapeHtml(m.id)}" title="Edit Member, Email & Photo">✏️ Edit</button>
+                    <button type="button" class="btn-roster-pill is-preview btn-preview-comm-member" data-id="${escapeHtml(m.id)}" title="Preview Member Portal">👁️ Preview</button>
+                    <button type="button" class="btn-roster-pill btn-toggle-timer-member${m.workTimerEnabled ? ' is-active-timer' : ''}" data-id="${escapeHtml(m.id)}" title="${m.workTimerEnabled ? 'Disable Work Timer & Log Tab' : 'Enable Work Timer & Log Tab'}">${m.workTimerEnabled ? '⏱ Timer: ON' : '⏱ Timer: OFF'}</button>
+                    <button type="button" class="btn-roster-pill btn-toggle-dc-member${m.dailyCheckinEnabled ? ' is-active-dc' : ''}" data-id="${escapeHtml(m.id)}" title="${m.dailyCheckinEnabled ? 'Disable Daily 24h Check-In & Leave' : 'Enable Daily 24h Check-In & Leave'}">${m.dailyCheckinEnabled ? '📅 Check-In: ON' : '📅 Check-In: OFF'}</button>
+                    <button type="button" class="btn-roster-pill btn-toggle-resp-member${m.responsibilitiesEnabled ? ' is-active-timer' : ''}" data-id="${escapeHtml(m.id)}" title="Toggle Weekly & Daily Tasks Tab">${m.responsibilitiesEnabled ? '🎯 Targets: ON' : '🎯 Targets: OFF'}</button>
+                    <button type="button" class="btn-roster-pill btn-toggle-lock-member${m.portalLocked ? ' is-locked' : ''}" data-id="${escapeHtml(m.id)}" title="${m.portalLocked ? 'Unlock Member Portal' : 'Lock Member Portal'}">${m.portalLocked ? '🔓 Unlock' : '🔒 Lock'}</button>
+                    <button type="button" class="btn-roster-pill btn-toggle-hide-member" data-id="${escapeHtml(m.id)}" title="${m.portalHidden ? 'Show on Public Site' : 'Hide from Public Site'}">${m.portalHidden ? '👁️ Show' : '🙈 Hide'}</button>
+                </div>
+                <div class="admin-comm-item-actions-right">
+                    <button type="button" class="btn-order-move btn-comm-move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move Earlier (Higher)">⬆️</button>
+                    <button type="button" class="btn-order-move btn-comm-move-down" data-idx="${idx}" ${idx === members.length - 1 ? 'disabled' : ''} title="Move Later (Lower)">⬇️</button>
+                    <button type="button" class="btn-order-delete btn-delete-row" data-id="${escapeHtml(m.id)}" title="Delete Member & Portal">🗑️</button>
+                </div>
             </div>
         </div>
     `;
@@ -2883,6 +2989,51 @@ function renderAdminCommitteeRosterList() {
         btn.addEventListener("click", function() {
             const id = this.getAttribute("data-id");
             openEditCommitteeMemberModal(id);
+        });
+    });
+
+    list.querySelectorAll(".btn-preview-comm-member").forEach(btn => {
+        btn.addEventListener("click", function() {
+            openAdminPortalPreview(this.getAttribute("data-id"), "core");
+        });
+    });
+
+    list.querySelectorAll(".btn-toggle-resp-member").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const id = this.getAttribute("data-id");
+            const m = appTeamData.committeeMembers.find(x => x.id === id);
+            if (!m) return;
+            m.responsibilitiesEnabled = !m.responsibilitiesEnabled;
+            saveTeamData();
+            renderAdminCommitteeRosterList();
+            playClickSound();
+        });
+    });
+
+    list.querySelectorAll(".btn-toggle-timer-member").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const id = this.getAttribute("data-id");
+            const m = appTeamData.committeeMembers.find(x => x.id === id);
+            if (!m) return;
+            m.workTimerEnabled = !m.workTimerEnabled;
+            saveTeamData();
+            renderAdminCommitteeRosterList();
+            playClickSound();
+        });
+    });
+
+    list.querySelectorAll(".btn-toggle-dc-member").forEach(btn => {
+        btn.addEventListener("click", function() {
+            const id = this.getAttribute("data-id");
+            const m = appTeamData.committeeMembers.find(x => x.id === id);
+            if (!m) return;
+            m.dailyCheckinEnabled = !m.dailyCheckinEnabled;
+            if (m.dailyCheckinEnabled && !m.dailyCheckinEnabledSince) {
+                m.dailyCheckinEnabledSince = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+            }
+            saveTeamData();
+            renderAdminCommitteeRosterList();
+            playClickSound();
         });
     });
 
@@ -2929,9 +3080,11 @@ function renderAdminCommitteeRosterList() {
     list.querySelectorAll(".btn-delete-row").forEach(btn => {
         btn.addEventListener("click", function() {
             const id = this.getAttribute("data-id");
-            if (confirm("Remove this member profile?")) {
-                appTeamData.committeeMembers = appTeamData.committeeMembers.filter(x => x.id !== id);
+            if (confirm("Remove this member profile and their points/warnings/demerits from all sections?")) {
+                const target = (appTeamData.committeeMembers || []).find(x => x && x.id === id);
+                removeMemberAcrossSections(target || { id }, "core");
                 saveTeamData();
+                refreshAllPointsDropdowns();
                 playClickSound();
             }
         });
@@ -2983,6 +3136,10 @@ async function setMemberAuthPasswordFromAdmin(email, password, displayName) {
 }
 
 function openEditCommitteeMemberModal(memberId) {
+    if (typeof openUnifiedEditPersonDrawer === "function" && document.getElementById("iu-edit-person-drawer")) {
+        openUnifiedEditPersonDrawer(memberId, "core");
+        return;
+    }
     const m = appTeamData.committeeMembers.find(x => x.id === memberId);
     if (!m) return;
     
@@ -4206,13 +4363,39 @@ function setupModalsController() {
                     }
                 }
                 
+                const offerUrlInput = document.getElementById("admin-comm-offer-url");
+                const offerLockInput = document.getElementById("admin-comm-offer-lock");
+                const offerMinPtsInput = document.getElementById("admin-comm-offer-min-pts");
+                const newOfferUrl = offerUrlInput ? offerUrlInput.value.trim() : "";
+                if (newOfferUrl && !/^https:\/\//i.test(newOfferUrl)) {
+                    alert("Offer Letter download link must start with https://");
+                    return;
+                }
                 const newComm = {
                     id: "comm-" + Date.now(),
                     name: nameInput.value.trim(),
                     tenure: targetTenure,
                     desc: descInput.value.trim(),
                     trait: (traitInput && traitInput.value.trim()) ? traitInput.value.trim() : "Dedicated Student Leader | Empowering Peers",
-                    image: adminCommPhotoData || "assets/images/logo.png"
+                    image: adminCommPhotoData || "assets/images/logo.png",
+                    offerLetterUrl: newOfferUrl,
+                    offerLockOverride: offerLockInput ? offerLockInput.value : "inherit",
+                    offerMinPointsOverride: (offerMinPtsInput && offerMinPtsInput.value !== "") ? Math.max(0, parseInt(offerMinPtsInput.value, 10) || 0) : null,
+                    workTimerEnabled: Boolean(document.getElementById("admin-comm-work-timer")?.checked),
+                    dailyCheckinEnabled: Boolean(document.getElementById("admin-comm-daily-checkin")?.checked),
+                    dailyCheckinEnabledSince: document.getElementById("admin-comm-daily-checkin")?.checked
+                        ? new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10)
+                        : null,
+                    monthlyLeaveLimit: (() => {
+                        const v = document.getElementById("admin-comm-leave-limit")?.value;
+                        const n = v === "" || v === undefined ? 7 : parseInt(v, 10);
+                        return Number.isFinite(n) ? Math.max(0, Math.min(31, n)) : 7;
+                    })(),
+                    terminationDemeritLimit: (() => {
+                        const v = document.getElementById("admin-comm-term-limit")?.value;
+                        const n = v === "" || v === undefined ? 32 : parseInt(v, 10);
+                        return Number.isFinite(n) ? Math.max(1, Math.min(999, n)) : 32;
+                    })()
                 };
                 if (memberEmail) {
                     newComm.email = memberEmail;
@@ -4227,6 +4410,9 @@ function setupModalsController() {
                 if (traitInput) traitInput.value = "";
                 if (emailInput) emailInput.value = "";
                 if (passcodeInput) passcodeInput.value = "";
+                if (offerUrlInput) offerUrlInput.value = "";
+                if (offerLockInput) offerLockInput.value = "inherit";
+                if (offerMinPtsInput) offerMinPtsInput.value = "";
                 if (commWordCount) commWordCount.textContent = "0";
                 adminCommPhotoData = "";
                 if (commPhotoPreview) commPhotoPreview.style.display = "none";
@@ -4723,7 +4909,7 @@ function setupModalsController() {
                     leaderMem = {
                         id: "mem-" + Date.now(),
                         name: memberName.trim(),
-                        points: 50
+                        points: 0
                     };
                     appTeamData.leaderboard.push(leaderMem);
                 }
@@ -4853,20 +5039,113 @@ function openMemberPortal(member) {
     
     const portal = document.getElementById("member-portal-modal");
     if (!portal) return;
-    
-    // Ensure member lands on Homepage (Total Team Leadership Dashboard) by default
-    const homeTabBtn = document.querySelector('.portal-nav-tabs .portal-tab-btn[data-portal-tab="portal-tab-leaderboard"]');
-    if (homeTabBtn) {
-        document.querySelectorAll(".portal-nav-tabs .portal-tab-btn").forEach(b => b.classList.remove("active"));
-        document.querySelectorAll(".member-portal-card .portal-tab-content").forEach(c => c.classList.remove("active"));
-        homeTabBtn.classList.add("active");
-        const homeContent = document.getElementById("portal-tab-leaderboard");
-        if (homeContent) homeContent.classList.add("active");
+
+    const ctx = window._memberPortalContext || {};
+    const isExternalMember = ctx.memberGroup === "external" ||
+        (Array.isArray(appTeamData.externalMembers) && appTeamData.externalMembers.some(x => x && x.id === member.id));
+
+    // Volunteers / External Roles must NOT see Core Committee's leaderboard or other members' points
+    const coreOnlyTabs = new Set([
+        "portal-tab-leaderboard",
+        "portal-tab-tasks",
+        "portal-tab-ratings",
+        "portal-tab-activity",
+        "portal-tab-logs"
+    ]);
+    document.querySelectorAll(".portal-nav-tabs .portal-tab-btn").forEach(btn => {
+        const t = btn.getAttribute("data-portal-tab");
+        if (coreOnlyTabs.has(t)) {
+            btn.style.display = isExternalMember ? "none" : "";
+        }
+    });
+
+    const wtEnabled = Boolean((ctx.workTimerEnabled) || member.workTimerEnabled);
+    const dcEnabled = Boolean((ctx.dailyCheckinEnabled) || member.dailyCheckinEnabled);
+    const respEnabled = Boolean((ctx.responsibilitiesEnabled) || member.responsibilitiesEnabled);
+    const anyTracker = wtEnabled || dcEnabled || respEnabled;
+
+    // Single unified Daily & Weekly Tracker sidebar button (auto-hidden when none enabled)
+    const trackerBtn = document.getElementById("btn-portal-tab-tracker");
+    if (trackerBtn) trackerBtn.style.display = anyTracker ? "" : "none";
+    const grpTracking = document.getElementById("member-sb-group-tracking");
+    if (grpTracking) grpTracking.style.display = anyTracker ? "" : "none";
+    const grpCommunity = document.getElementById("member-sb-group-community");
+    if (grpCommunity) grpCommunity.style.display = isExternalMember ? "none" : "";
+
+    // Show/hide each internal section inside the unified Tracker tab
+    const trkWt = document.getElementById("tracker-sec-work-timer");
+    if (trkWt) trkWt.style.display = wtEnabled ? "" : "none";
+    const trkDc = document.getElementById("tracker-sec-daily-checkin");
+    if (trkDc) trkDc.style.display = dcEnabled ? "" : "none";
+
+    // Configure thin Home summary landing page (read-only responsibilities summary + compulsory boxes)
+    const compBar = document.getElementById("home-compulsory-bar");
+    if (compBar) compBar.style.display = (wtEnabled || dcEnabled) ? "" : "none";
+    document.querySelectorAll("#portal-tab-home .home-inline-help, #home-policy-popover").forEach(el => { el.style.display = "none"; });
+    document.querySelectorAll("#portal-tab-home [data-home-help-target]").forEach(btn => btn.setAttribute("aria-expanded", "false"));
+
+    const homeWtCard = document.getElementById("home-card-work-timer");
+    if (homeWtCard) homeWtCard.style.display = wtEnabled ? "" : "none";
+    const homeDcCard = document.getElementById("home-card-daily-checkin");
+    if (homeDcCard) homeDcCard.style.display = dcEnabled ? "" : "none";
+    const homeGrid = document.getElementById("member-home-widgets-grid");
+    if (homeGrid) homeGrid.style.display = (wtEnabled || dcEnabled) ? "" : "none";
+    const homeRespSummary = document.getElementById("home-resp-summary-card");
+    if (homeRespSummary) homeRespSummary.style.display = respEnabled ? "" : "none";
+    const homeRespEditor = document.getElementById("home-card-responsibilities");
+    if (homeRespEditor) homeRespEditor.style.display = respEnabled ? "" : "none";
+    const homeQuickLb = document.getElementById("home-quick-leaderboard");
+    if (homeQuickLb) homeQuickLb.style.display = isExternalMember ? "none" : "";
+
+    // Inject this specific member's termination negative-point threshold (default 32)
+    const termLimVal = (ctx.terminationDemeritLimit !== undefined && Number.isFinite(Number(ctx.terminationDemeritLimit)))
+        ? Math.max(1, Math.min(999, Math.floor(Number(ctx.terminationDemeritLimit))))
+        : (member.terminationDemeritLimit !== undefined && member.terminationDemeritLimit !== null && member.terminationDemeritLimit !== ""
+            ? Math.max(1, Math.min(999, Math.floor(Number(member.terminationDemeritLimit))))
+            : 32);
+    document.querySelectorAll(".iu-term-limit-num").forEach(el => {
+        el.textContent = String(termLimVal);
+    });
+    document.querySelectorAll(".iu-term-limit-minus1").forEach(el => {
+        el.textContent = String(Math.max(1, termLimVal - 1));
+    });
+    const homeGreeting = document.getElementById("member-home-greeting");
+    if (homeGreeting) {
+        homeGreeting.textContent = (wtEnabled || dcEnabled)
+            ? `Welcome back, ${member.name} — quick links:`
+            : `Welcome back, ${member.name} (${isExternalMember ? (member.role || "Volunteer") : (member.desc || "Member")})`;
     }
 
+    // Always land on thin Home tab first (never Team Leaderboard first)
+    const defaultTabId = "portal-tab-home";
+    const defaultTabBtn = document.querySelector(`.portal-nav-tabs .portal-tab-btn[data-portal-tab="${defaultTabId}"]`);
+    document.querySelectorAll(".portal-nav-tabs .portal-tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".member-portal-card .portal-tab-content").forEach(c => c.classList.remove("active"));
+    if (defaultTabBtn) defaultTabBtn.classList.add("active");
+    const defaultContent = document.getElementById(defaultTabId);
+    if (defaultContent) defaultContent.classList.add("active");
+
     renderMemberPortal();
+    // Show Volunteer's own role & personal points cleanly (never Core Committee leaderboard)
+    if (isExternalMember) {
+        const roleEl = document.getElementById("member-portal-role");
+        if (roleEl) roleEl.textContent = member.role || "Volunteer";
+    }
+    const memberCardContainer = document.getElementById("member-portal-card-container");
+    if (memberCardContainer) memberCardContainer.classList.add("is-fullscreen");
+    const memberFullscreenIcon = document.getElementById("member-fullscreen-icon");
+    if (memberFullscreenIcon) memberFullscreenIcon.textContent = "🗗";
+    document.body.style.overflow = "hidden";
     portal.classList.add("active");
     playClickSound();
+
+    // Auto-launch guided walkthrough on first visit for this member/volunteer
+    try {
+        const tourKey = "iu_portal_tour_done_" + (member.id || member.email || "user");
+        if (!localStorage.getItem(tourKey) && typeof startPortalWalkthrough === "function") {
+            setTimeout(() => startPortalWalkthrough(false), 300);
+        }
+    } catch (_) {}
 }
 
 function closeMemberPortal() {
@@ -4876,9 +5155,27 @@ function closeMemberPortal() {
     if (memberCardContainer) memberCardContainer.classList.remove("is-fullscreen");
     const memberFullscreenIcon = document.getElementById("member-fullscreen-icon");
     if (memberFullscreenIcon) memberFullscreenIcon.textContent = "⛶";
+    document.body.style.overflow = "";
+    if (typeof _wtTickInterval !== "undefined" && _wtTickInterval) {
+        clearInterval(_wtTickInterval);
+        _wtTickInterval = null;
+    }
+    if (typeof _dcTickInterval !== "undefined" && _dcTickInterval) {
+        clearInterval(_dcTickInterval);
+        _dcTickInterval = null;
+    }
+    const dcBtnReset = document.getElementById("btn-portal-tab-tracker");
+    if (dcBtnReset) dcBtnReset.textContent = "📋 Daily & Weekly Tracker";
+    document.querySelectorAll(".iu-term-limit-num").forEach(el => { el.textContent = "32"; });
+    document.querySelectorAll(".iu-term-limit-minus1").forEach(el => { el.textContent = "31"; });
+    if (typeof _wtPendingStopLog !== "undefined") _wtPendingStopLog = null;
     currentLoggedInMember = null;
     manualHandledLoginUid = null;
+    window._memberPortalContext = null;
     sessionStorage.removeItem("interactup_member_id");
+    if (typeof clearPrivateDataFromState === "function" && !isServerVerifiedAdmin) {
+        clearPrivateDataFromState();
+    }
     if (auth && auth.currentUser && !isServerVerifiedAdmin) {
         auth.signOut().catch(() => {});
     }
@@ -4905,11 +5202,21 @@ function renderMemberPortal() {
     if (avatar) avatar.src = safeImgSrc(currentLoggedInMember.image);
     if (nameEl) nameEl.textContent = currentLoggedInMember.name;
     if (tenureBadge) tenureBadge.textContent = currentLoggedInMember.tenure;
-    if (roleEl) roleEl.textContent = currentLoggedInMember.desc;
+    const _pCtx = window._memberPortalContext || {};
+    const _isExtPortal = _pCtx.memberGroup === "external" ||
+        (Array.isArray(appTeamData.externalMembers) && appTeamData.externalMembers.some(x => x && x.id === currentLoggedInMember.id));
+    if (roleEl) roleEl.textContent = _isExtPortal ? (currentLoggedInMember.role || "Volunteer") : (currentLoggedInMember.desc || "Member");
     
-    // Calculate points from leaderboard
+    // Calculate points from the matching group (never leak Core Committee leaderboard to Volunteers)
     let myPts = 0;
-    if (Array.isArray(appTeamData.leaderboard)) {
+    if (_isExtPortal) {
+        if (typeof _pCtx.memberPoints === "number") {
+            myPts = _pCtx.memberPoints;
+        } else if (Array.isArray(appTeamData.externalLeaderboard)) {
+            const extItem = appTeamData.externalLeaderboard.find(l => l && l.name && l.name.trim().toLowerCase() === currentLoggedInMember.name.trim().toLowerCase());
+            if (extItem) myPts = extItem.points || 0;
+        }
+    } else if (Array.isArray(appTeamData.leaderboard)) {
         const leaderItem = appTeamData.leaderboard.find(l => l.name.trim().toLowerCase() === currentLoggedInMember.name.trim().toLowerCase());
         if (leaderItem) myPts = leaderItem.points || 0;
     }
@@ -4930,26 +5237,29 @@ function renderMemberPortal() {
         demeritsDisplayEl.style.color = (totalDemeritPts < 0 ? "#ef4444" : "#10b981");
     }
     
-    // 2. Pending Teammate Invitations Banner
-    renderMemberInvitationsBanner();
+    // Volunteers / External Roles must NOT receive Core Committee leaderboard/tasks/ratings/logs DOM
+    if (!_isExtPortal) {
+        // 2. Pending Teammate Invitations Banner
+        renderMemberInvitationsBanner();
 
-    // 2B. Tab 0 (Home): Total Team Leadership & Appreciation Dashboard
-    if (typeof renderMemberPortalLeaderboard === 'function') renderMemberPortalLeaderboard();
+        // 2B. Tab 0 (Home): Total Team Leadership & Appreciation Dashboard
+        if (typeof renderMemberPortalLeaderboard === 'function') renderMemberPortalLeaderboard();
+        
+        // 3. Tab 1: Available Appreciation Tasks
+        renderMemberAvailableTasks();
+        
+        // 4. Tab 2: Rate a Teammate Form & Submitted Reviews
+        renderMemberRatingsTab();
+        
+        // 5. Tab 3: My Claimed Tasks
+        renderMemberMyClaimsTab();
+        
+        // 7. Tab 5: Personal Recognition & Accountability Logs Bin
+        renderMemberLogsBinTab();
+    }
     
-    // 3. Tab 1: Available Appreciation Tasks
-    renderMemberAvailableTasks();
-    
-    // 4. Tab 2: Rate a Teammate Form & Submitted Reviews
-    renderMemberRatingsTab();
-    
-    // 5. Tab 3: My Claimed Tasks
-    renderMemberMyClaimsTab();
-    
-    // 6. Tab 4: System Performance & Demerits Log
+    // 6. Tab 4: System Performance & Demerits Log (scoped to member's own group)
     renderMemberDemeritsTab(myDemerits, totalDemeritPts);
-    
-    // 7. Tab 5: Personal Recognition & Accountability Logs Bin
-    renderMemberLogsBinTab();
 
     // 8. Tab 6: Career Vault & Privileges
     if (typeof renderMemberVaultTab === 'function') renderMemberVaultTab();
@@ -5601,7 +5911,7 @@ function renderMemberDemeritsTab(myDemerits, totalDemeritPts) {
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
                 <div>
                     <span class="system-audit-tag">⚙️ System Compliance Audit Record</span>
-                    <strong style="display: block; font-size: 0.95rem; margin-top: 4px; color: var(--text-primary);">Notice Ref: #${d.id.slice(-6).toUpperCase()}</strong>
+                    <strong style="display: block; font-size: 0.95rem; margin-top: 4px; color: var(--text-primary);">Notice Ref: #${escapeHtml(String(d.id || "").slice(-6).toUpperCase())}</strong>
                 </div>
                 <div>
                     <span class="demerit-pill" style="font-size: 0.88rem; font-weight: 800; padding: 4px 12px;">${d.points} pts</span>
@@ -9213,4 +9523,3288 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!isStandaloneAdminPage() && typeof renderMemberVaultTab === 'function') {
         renderMemberVaultTab();
     }
+});
+
+
+/* ==========================================================================
+   V8 ENHANCEMENT: SUMMARY DASHBOARD, DECLUTTERED POINTS SUB-TABS,
+   VOLUNTEERS & EXTERNAL ROLES, 6-CARD CAREER VAULT CONTROLS & OFFER LINKS
+   ========================================================================== */
+const IU_VAULT_CARDS = [
+    { key: "offer",      label: "1. Official Offer Letter",        domId: "vault-card-offer-letter" },
+    { key: "completion", label: "2. Certificate of Completion",    domId: "vault-card-completion" },
+    { key: "lor",        label: "3. Recommendation Letter (LOR)",  domId: "vault-card-lor" },
+    { key: "alumni",     label: "4. Executive Alum Guild",         domId: "vault-card-alumni" },
+    { key: "board",      label: "5. Board Share & Endowment",      domId: "vault-card-board-share" },
+    { key: "more",       label: "6. Many More Privileges",         domId: "vault-card-many-more" }
+];
+
+const IU_DEFAULT_VAULT_POLICIES = {
+    offer:      { visibleCore: true, visibleExternal: true,  lockMode: "unlocked",   minPoints: 100 },
+    completion: { visibleCore: true, visibleExternal: true,  lockMode: "locked_all", minPoints: 100 },
+    lor:        { visibleCore: true, visibleExternal: false, lockMode: "locked_all", minPoints: 100 },
+    alumni:     { visibleCore: true, visibleExternal: false, lockMode: "locked_all", minPoints: 100 },
+    board:      { visibleCore: true, visibleExternal: false, lockMode: "locked_all", minPoints: 100 },
+    more:       { visibleCore: true, visibleExternal: false, lockMode: "locked_all", minPoints: 100 }
+};
+
+let adminSummaryGroup = "all";
+let adminPointsSubtab = "appreciation";
+let adminPointsGroup = "core";
+
+function ensureExternalCollections() {
+    if (!Array.isArray(appTeamData.externalMembers)) appTeamData.externalMembers = [];
+    if (!Array.isArray(appTeamData.externalLeaderboard)) appTeamData.externalLeaderboard = [];
+    if (!Array.isArray(appTeamData.externalDemerits)) appTeamData.externalDemerits = [];
+    if (!Array.isArray(appTeamData.externalWarnings)) appTeamData.externalWarnings = [];
+    if (!appTeamData.vaultContent || typeof appTeamData.vaultContent !== "object") appTeamData.vaultContent = {};
+    if (!appTeamData.vaultContent.cardPolicies || typeof appTeamData.vaultContent.cardPolicies !== "object") {
+        appTeamData.vaultContent.cardPolicies = JSON.parse(JSON.stringify(IU_DEFAULT_VAULT_POLICIES));
+    }
+    for (const c of IU_VAULT_CARDS) {
+        if (!appTeamData.vaultContent.cardPolicies[c.key]) {
+            appTeamData.vaultContent.cardPolicies[c.key] = { ...IU_DEFAULT_VAULT_POLICIES[c.key] };
+        }
+    }
+}
+
+function removeMemberAcrossSections(member, group) {
+    ensureExternalCollections();
+    const id = member && member.id ? String(member.id) : "";
+    const nameKey = member && member.name ? String(member.name).trim().toLowerCase() : "";
+    const matchesRec = (r) => {
+        if (!r) return false;
+        if (id && (r.memberId === id || r.id === id)) return true;
+        if (nameKey) {
+            if (r.memberName && String(r.memberName).trim().toLowerCase() === nameKey) return true;
+            if (r.name && String(r.name).trim().toLowerCase() === nameKey) return true;
+        }
+        return false;
+    };
+
+    if (group === "external") {
+        appTeamData.externalMembers = appTeamData.externalMembers.filter(m => !(m && m.id === id));
+        appTeamData.externalLeaderboard = appTeamData.externalLeaderboard.filter(l => !matchesRec(l));
+        appTeamData.externalDemerits = appTeamData.externalDemerits.filter(d => !matchesRec(d));
+        appTeamData.externalWarnings = appTeamData.externalWarnings.filter(w => !matchesRec(w));
+        if (Array.isArray(appTeamData.offerLetterRequests)) {
+            appTeamData.offerLetterRequests = appTeamData.offerLetterRequests.filter(o => !matchesRec(o));
+        }
+    } else {
+        // Guard against removing another committee member who shares the exact same name in a different tenure
+        appTeamData.committeeMembers = (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : [])
+            .filter(m => !(m && m.id === id));
+        const stillExistsWithName = nameKey && appTeamData.committeeMembers.some(
+            m => m && m.name && String(m.name).trim().toLowerCase() === nameKey
+        );
+        const dropRecord = (r) => {
+            if (!r) return false;
+            if (id && r.memberId === id) return true;
+            if (id && r.id === id) return true;
+            if (!stillExistsWithName && nameKey) {
+                if (r.memberName && String(r.memberName).trim().toLowerCase() === nameKey) return true;
+                if (r.name && String(r.name).trim().toLowerCase() === nameKey) return true;
+            }
+            return false;
+        };
+        if (Array.isArray(appTeamData.leaderboard)) appTeamData.leaderboard = appTeamData.leaderboard.filter(l => !dropRecord(l));
+        if (Array.isArray(appTeamData.appreciations)) appTeamData.appreciations = appTeamData.appreciations.filter(a => !dropRecord(a));
+        if (Array.isArray(appTeamData.demerits)) appTeamData.demerits = appTeamData.demerits.filter(d => !dropRecord(d));
+        if (Array.isArray(appTeamData.warnings)) appTeamData.warnings = appTeamData.warnings.filter(w => !dropRecord(w));
+        if (Array.isArray(appTeamData.offerLetterRequests)) appTeamData.offerLetterRequests = appTeamData.offerLetterRequests.filter(o => !dropRecord(o));
+    }
+}
+
+function refreshAllPointsDropdowns() {
+    if (typeof renderAdminAppreciationDropdown === "function") renderAdminAppreciationDropdown();
+    if (typeof renderAdminAppreciationsList === "function") renderAdminAppreciationsList();
+    if (typeof renderAdminDemeritDropdown === "function") renderAdminDemeritDropdown();
+    if (typeof renderAdminDemeritsList === "function") renderAdminDemeritsList();
+    if (typeof renderAdminWarningDropdown === "function") renderAdminWarningDropdown();
+    if (typeof renderAdminWarningsList === "function") renderAdminWarningsList();
+    if (typeof renderAdminLeaderboardList === "function") renderAdminLeaderboardList();
+    if (typeof renderAdminCommitteePointsSummary === "function") renderAdminCommitteePointsSummary();
+    if (typeof renderAdminOfferLetterRequestsList === "function") renderAdminOfferLetterRequestsList();
+    if (typeof renderAdminExternalPointsPanel === "function") renderAdminExternalPointsPanel();
+    if (typeof renderAdminSummaryDashboard === "function") renderAdminSummaryDashboard();
+}
+
+function getMemberPtsByGroup(memberName, group) {
+    ensureExternalCollections();
+    const list = group === "external" ? appTeamData.externalLeaderboard : (Array.isArray(appTeamData.leaderboard) ? appTeamData.leaderboard : []);
+    const target = String(memberName || "").trim().toLowerCase();
+    const hit = list.find(l => l && l.name && String(l.name).trim().toLowerCase() === target);
+    return hit && typeof hit.points === "number" ? hit.points : 0;
+}
+
+function getMemberDemeritSum(member, group) {
+    ensureExternalCollections();
+    const list = group === "external" ? appTeamData.externalDemerits : (Array.isArray(appTeamData.demerits) ? appTeamData.demerits : []);
+    return list.reduce((sum, d) => {
+        if (!d) return sum;
+        const match = (d.memberId && member.id && d.memberId === member.id) ||
+            (!d.memberId && d.memberName && member.name && String(d.memberName).trim().toLowerCase() === String(member.name).trim().toLowerCase());
+        return match ? sum + (Number(d.points) || 0) : sum;
+    }, 0);
+}
+
+function getMemberWarningCount(member, group) {
+    ensureExternalCollections();
+    const list = group === "external" ? appTeamData.externalWarnings : (Array.isArray(appTeamData.warnings) ? appTeamData.warnings : []);
+    return list.filter(w => {
+        if (!w) return false;
+        return (w.memberId && member.id && w.memberId === member.id) ||
+            (!w.memberId && w.memberName && member.name && String(w.memberName).trim().toLowerCase() === String(member.name).trim().toLowerCase());
+    }).length;
+}
+
+function resolveOfferStatusLabel(member, group, pts) {
+    ensureExternalCollections();
+    const offerCfg = appTeamData.vaultContent.cardPolicies.offer || IU_DEFAULT_VAULT_POLICIES.offer;
+    const mode = (member.offerLockOverride && member.offerLockOverride !== "inherit")
+        ? member.offerLockOverride
+        : (offerCfg.lockMode || appTeamData.vaultContent.offerLockMode || "unlocked");
+    const minPts = (member.offerMinPointsOverride !== undefined && member.offerMinPointsOverride !== null && member.offerMinPointsOverride !== "")
+        ? Number(member.offerMinPointsOverride)
+        : Number(offerCfg.minPoints ?? appTeamData.vaultContent.offerMinPoints ?? 100);
+    const hasUrl = Boolean(member.offerLetterUrl && /^https:\/\//i.test(String(member.offerLetterUrl).trim()));
+    if (mode === "locked_all") return `<span style="color:#ef4444;font-weight:800;font-size:0.75rem;">🔒 Closed</span>`;
+    if (mode === "points_required" && pts < minPts) return `<span style="color:#b45309;font-weight:800;font-size:0.75rem;">🔒 ${pts}/${minPts} pts</span>`;
+    if (hasUrl) return `<span style="color:#059669;font-weight:800;font-size:0.75rem;">⬇ Download Ready</span>`;
+    return `<span style="color:#64748b;font-weight:700;font-size:0.75rem;">📨 Request Only</span>`;
+}
+
+function renderAdminSummaryDashboard() {
+    ensureExternalCollections();
+    const kpiGrid = document.getElementById("admin-summary-kpi-grid");
+    const tbody = document.getElementById("admin-summary-tbody");
+    if (!kpiGrid || !tbody) return;
+
+    const coreList = (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []).map(m => ({ ...m, _group: "core" }));
+    const extList = appTeamData.externalMembers.map(m => ({ ...m, _group: "external" }));
+    const pool = adminSummaryGroup === "core" ? coreList : (adminSummaryGroup === "external" ? extList : coreList.concat(extList));
+    const q = (document.getElementById("admin-summary-search")?.value || "").trim().toLowerCase();
+
+    let totalPts = 0, totalNeg = 0, totalWarn = 0;
+    pool.forEach(m => {
+        totalPts += getMemberPtsByGroup(m.name, m._group);
+        totalNeg += getMemberDemeritSum(m, m._group);
+        totalWarn += getMemberWarningCount(m, m._group);
+    });
+    const pendingOffers = (Array.isArray(appTeamData.offerLetterRequests) ? appTeamData.offerLetterRequests : [])
+        .filter(r => r && (!r.status || String(r.status).toLowerCase().includes("pending"))).length;
+    const openClaims = (Array.isArray(appTeamData.appreciationTasks) ? appTeamData.appreciationTasks : [])
+        .reduce((acc, t) => acc + (Array.isArray(t && t.claims) ? t.claims.filter(c => c && c.status === "pending").length : 0), 0);
+
+    kpiGrid.innerHTML = `
+        <div class="admin-summary-kpi"><span class="kpi-label">Members</span><span class="kpi-val">${pool.length}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Appreciation Pts</span><span class="kpi-val" style="color:#059669;">${totalPts}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Negative Pts</span><span class="kpi-val" style="color:#dc2626;">${totalNeg}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Active Warnings</span><span class="kpi-val" style="color:#ea580c;">${totalWarn}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Pending Offers</span><span class="kpi-val" style="color:#5b21b6;">${pendingOffers}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Open Task Claims</span><span class="kpi-val">${openClaims}</span></div>
+    `;
+
+    const filtered = pool.filter(m => {
+        if (!q) return true;
+        const hay = `${m.name || ""} ${m.role || ""} ${m.desc || ""} ${m.email || ""} ${m.tenure || ""}`.toLowerCase();
+        return hay.includes(q);
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:18px;">No members match your filter.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(m => {
+        const pts = getMemberPtsByGroup(m.name, m._group);
+        const neg = getMemberDemeritSum(m, m._group);
+        const warn = getMemberWarningCount(m, m._group);
+        const groupChip = m._group === "external"
+            ? `<span class="admin-role-chip is-ext">${escapeHtml(m.role || "Volunteer")}</span>`
+            : `<span class="admin-role-chip is-core">Core Committee</span>`;
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHtml(m.name || "Unnamed")}</strong>
+                    ${m.email ? `<div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(m.email)}</div>` : ""}
+                </td>
+                <td>${groupChip}${m._group === "core" && m.tenure ? `<div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">${escapeHtml(m.tenure)}</div>` : ""}</td>
+                <td><strong style="color:#059669;">${pts} pts</strong></td>
+                <td>${neg < 0 ? `<strong style="color:#dc2626;">${neg}</strong>` : `<span style="color:var(--text-muted);">0</span>`}</td>
+                <td>${warn > 0 ? `<strong style="color:#ea580c;">${warn}</strong>` : `<span style="color:var(--text-muted);">0</span>`}</td>
+                <td>${resolveOfferStatusLabel(m, m._group, pts)}</td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="btn-tiny btn-summary-preview-person" data-id="${escapeHtml(m.id)}" data-group="${m._group}" title="Preview Portal">👁️</button>
+                    <button type="button" class="btn-tiny btn-summary-edit-person" data-id="${escapeHtml(m.id)}" data-group="${m._group}">Edit</button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    tbody.querySelectorAll(".btn-summary-preview-person").forEach(btn => {
+        btn.addEventListener("click", () => {
+            openAdminPortalPreview(btn.getAttribute("data-id"), btn.getAttribute("data-group"));
+        });
+    });
+
+    tbody.querySelectorAll(".btn-summary-edit-person").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (typeof openUnifiedEditPersonDrawer === "function") {
+                openUnifiedEditPersonDrawer(btn.getAttribute("data-id"), btn.getAttribute("data-group"));
+            }
+        });
+    });
+}
+
+function syncPointsSubtabView() {
+    document.querySelectorAll("#admin-points-subtabs .admin-subtab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-points-subtab") === adminPointsSubtab);
+    });
+    document.querySelectorAll("#admin-points-group-switch .admin-group-pill").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-points-group") === adminPointsGroup);
+    });
+    const coreWrap = document.getElementById("admin-points-core-wrap");
+    const extWrap = document.getElementById("admin-points-external-wrap");
+    if (coreWrap) coreWrap.style.display = adminPointsGroup === "core" ? "block" : "none";
+    if (extWrap) extWrap.style.display = adminPointsGroup === "external" ? "block" : "none";
+
+    ["appreciation", "demerits", "warnings"].forEach(k => {
+        const panel = document.getElementById("points-subpanel-" + k);
+        if (panel) panel.classList.toggle("active", k === adminPointsSubtab);
+    });
+    if (adminPointsGroup === "external") {
+        renderAdminExternalPointsPanel();
+    }
+}
+
+function renderAdminExternalPointsPanel() {
+    ensureExternalCollections();
+    const sel = document.getElementById("admin-ext-pts-member");
+    const titleEl = document.getElementById("ext-pts-form-title");
+    const amountWrap = document.getElementById("ext-pts-amount-wrap");
+    const amountLabel = document.getElementById("ext-pts-amount-label");
+    const amountInput = document.getElementById("admin-ext-pts-amount");
+    const catWrap = document.getElementById("ext-pts-category-wrap");
+    const submitBtn = document.getElementById("btn-admin-ext-pts-submit");
+    const listTitle = document.getElementById("ext-pts-list-title");
+    const thead = document.getElementById("admin-ext-pts-thead");
+    const tbody = document.getElementById("admin-ext-pts-tbody");
+    if (!sel || !thead || !tbody) return;
+
+    const prev = sel.value;
+    sel.innerHTML = appTeamData.externalMembers.length
+        ? appTeamData.externalMembers.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Volunteer")})</option>`).join("")
+        : `<option value="">No volunteers added yet — add one in Volunteers &amp; Roles</option>`;
+    if (prev && appTeamData.externalMembers.some(m => m.id === prev)) sel.value = prev;
+
+    if (adminPointsSubtab === "appreciation") {
+        if (titleEl) titleEl.textContent = "🌟 Volunteers & Roles — Award Appreciation Points";
+        if (amountWrap) amountWrap.style.display = "block";
+        if (amountLabel) amountLabel.textContent = "Appreciation Points (+) *";
+        if (amountInput) { amountInput.min = "1"; amountInput.removeAttribute("max"); if (Number(amountInput.value) < 1) amountInput.value = "25"; }
+        if (catWrap) catWrap.style.display = "none";
+        if (submitBtn) { submitBtn.textContent = "🌟 Award Appreciation Points"; submitBtn.style.background = "#10b981"; submitBtn.style.borderColor = "#10b981"; }
+        if (listTitle) listTitle.textContent = "📋 Volunteers & Roles Points Ledger";
+        thead.innerHTML = `<tr><th>Member</th><th>Role</th><th>Points</th><th>Citations</th></tr>`;
+        tbody.innerHTML = appTeamData.externalMembers.length
+            ? appTeamData.externalMembers.map(m => {
+                const pts = getMemberPtsByGroup(m.name, "external");
+                const entry = appTeamData.externalLeaderboard.find(l => l && l.name && l.name.toLowerCase() === m.name.toLowerCase());
+                const cnt = entry && Array.isArray(entry.appreciations) ? entry.appreciations.length : 0;
+                return `<tr><td><strong>${escapeHtml(m.name)}</strong></td><td>${escapeHtml(m.role || "Volunteer")}</td><td><strong style="color:#059669;">${pts} pts</strong></td><td>${cnt}</td></tr>`;
+            }).join("")
+            : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px;">No volunteers or external roles yet.</td></tr>`;
+    } else if (adminPointsSubtab === "demerits") {
+        if (titleEl) titleEl.textContent = "⚠️ Volunteers & Roles — Assign Demerit Points";
+        if (amountWrap) amountWrap.style.display = "block";
+        if (amountLabel) amountLabel.textContent = "Demerit Points (negative, e.g. -1) *";
+        if (amountInput) { amountInput.max = "-1"; amountInput.removeAttribute("min"); if (Number(amountInput.value) >= 0) amountInput.value = "-1"; }
+        if (catWrap) catWrap.style.display = "none";
+        if (submitBtn) { submitBtn.textContent = "⚡ Issue Demerit"; submitBtn.style.background = "#ef4444"; submitBtn.style.borderColor = "#ef4444"; }
+        if (listTitle) listTitle.textContent = "⚠️ Volunteers & Roles Demerits Log";
+        thead.innerHTML = `<tr><th>Member</th><th>Penalty</th><th>Reason &amp; Date</th><th>Action</th></tr>`;
+        tbody.innerHTML = appTeamData.externalDemerits.length
+            ? appTeamData.externalDemerits.map(d => `
+                <tr>
+                    <td><strong>${escapeHtml(d.memberName)}</strong></td>
+                    <td style="color:#dc2626;font-weight:800;">${d.points}</td>
+                    <td>${escapeHtml(d.reason)}<div style="font-size:0.68rem;color:var(--text-muted);">${escapeHtml(d.date || "")}</div></td>
+                    <td><button type="button" class="btn-tiny btn-ext-del-demerit" data-id="${escapeHtml(d.id)}">Revoke</button></td>
+                </tr>
+            `).join("")
+            : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px;">No demerits issued.</td></tr>`;
+        tbody.querySelectorAll(".btn-ext-del-demerit").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const id = btn.getAttribute("data-id");
+                appTeamData.externalDemerits = appTeamData.externalDemerits.filter(x => x && x.id !== id);
+                saveTeamData();
+                renderAdminExternalPointsPanel();
+                renderAdminSummaryDashboard();
+            });
+        });
+    } else {
+        if (titleEl) titleEl.textContent = "🚨 Volunteers & Roles — Issue Official Warning";
+        if (amountWrap) amountWrap.style.display = "none";
+        if (catWrap) catWrap.style.display = "block";
+        if (submitBtn) { submitBtn.textContent = "⚠️ Issue Warning"; submitBtn.style.background = "#ea580c"; submitBtn.style.borderColor = "#ea580c"; }
+        if (listTitle) listTitle.textContent = "🚨 Volunteers & Roles Warnings Log";
+        thead.innerHTML = `<tr><th>Member</th><th>Category</th><th>Message &amp; Date</th><th>Action</th></tr>`;
+        tbody.innerHTML = appTeamData.externalWarnings.length
+            ? appTeamData.externalWarnings.map(w => `
+                <tr>
+                    <td><strong>${escapeHtml(w.memberName)}</strong></td>
+                    <td>${escapeHtml(w.category || "Notice")}</td>
+                    <td>${escapeHtml(w.message)}<div style="font-size:0.68rem;color:var(--text-muted);">${escapeHtml(w.date || "")}</div></td>
+                    <td><button type="button" class="btn-tiny btn-ext-del-warning" data-id="${escapeHtml(w.id)}">Dismiss</button></td>
+                </tr>
+            `).join("")
+            : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px;">No warnings issued.</td></tr>`;
+        tbody.querySelectorAll(".btn-ext-del-warning").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const id = btn.getAttribute("data-id");
+                appTeamData.externalWarnings = appTeamData.externalWarnings.filter(x => x && x.id !== id);
+                saveTeamData();
+                renderAdminExternalPointsPanel();
+                renderAdminSummaryDashboard();
+            });
+        });
+    }
+}
+
+function renderExtVaultOverridesForm(overrides = {}) {
+    const grid = document.getElementById("admin-ext-vault-overrides");
+    if (!grid) return;
+    grid.innerHTML = IU_VAULT_CARDS.map(c => {
+        const val = typeof overrides[c.key] === "boolean" ? (overrides[c.key] ? "show" : "hide") : "inherit";
+        return `
+            <div class="admin-ext-vault-item">
+                <span>${escapeHtml(c.label.replace(/^\d+\.\s*/, ""))}</span>
+                <select data-ext-vault-key="${c.key}">
+                    <option value="inherit"${val === "inherit" ? " selected" : ""}>Default</option>
+                    <option value="show"${val === "show" ? " selected" : ""}>Show</option>
+                    <option value="hide"${val === "hide" ? " selected" : ""}>Hide</option>
+                </select>
+            </div>
+        `;
+    }).join("");
+}
+
+let _adminExtPhotoData = "";
+
+function resetExternalMemberForm() {
+    const form = document.getElementById("admin-external-member-form");
+    if (form) form.reset();
+    _adminExtPhotoData = "";
+    const prevImg = document.getElementById("admin-ext-photo-preview");
+    if (prevImg) prevImg.src = "assets/images/logo.png";
+    const idEl = document.getElementById("admin-ext-edit-id");
+    if (idEl) idEl.value = "";
+    const heading = document.getElementById("admin-ext-form-heading");
+    if (heading) heading.textContent = "🤝 Add Volunteer / External Role";
+    const btn = document.getElementById("btn-admin-save-external");
+    if (btn) btn.textContent = "+ Save Volunteer / Role";
+    const cancelBtn = document.getElementById("btn-admin-cancel-external-edit");
+    if (cancelBtn) cancelBtn.style.display = "none";
+    renderExtVaultOverridesForm({});
+}
+
+function renderAdminExternalMembersTab() {
+    ensureExternalCollections();
+    const listEl = document.getElementById("admin-ext-directory-list");
+    const badge = document.getElementById("admin-ext-count-badge");
+    if (badge) badge.textContent = `${appTeamData.externalMembers.length} Members`;
+    if (!document.querySelector("#admin-ext-vault-overrides select")) {
+        renderExtVaultOverridesForm({});
+    }
+    if (!listEl) return;
+
+    const q = (document.getElementById("admin-ext-search")?.value || "").trim().toLowerCase();
+    const list = appTeamData.externalMembers.filter(m => {
+        if (!q) return true;
+        return `${m.name || ""} ${m.role || ""} ${m.email || ""} ${m.tenure || ""}`.toLowerCase().includes(q);
+    });
+
+    if (list.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);padding:24px;font-size:0.84rem;">No volunteers or external roles added yet. Add one on the left!</div>`;
+        return;
+    }
+
+    listEl.innerHTML = list.map(m => {
+        const pts = getMemberPtsByGroup(m.name, "external");
+        const neg = getMemberDemeritSum(m, "external");
+        const warn = getMemberWarningCount(m, "external");
+        const initials = String(m.name || "V").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase() || "V";
+        const avatarHtml = m.image
+            ? `<img src="${safeImgSrc(m.image)}" alt="${escapeHtml(m.name)}" class="admin-comm-item-img" onerror="this.src='assets/images/logo.png'">`
+            : `<div style="width:46px;height:46px;border-radius:50%;background:rgba(16,185,129,0.14);color:#047857;border:1.5px solid rgba(16,185,129,0.4);font-weight:800;font-size:0.9rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(initials)}</div>`;
+        return `
+            <div class="admin-comm-item-card" style="${m.portalLocked ? "opacity:0.78;" : ""}">
+                <div class="admin-comm-item-top">
+                    ${avatarHtml}
+                    <div class="admin-comm-item-info">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span class="admin-comm-item-name">${escapeHtml(m.name)}</span>
+                            <span class="admin-role-chip is-ext">${escapeHtml(m.role || "Volunteer")}</span>
+                            ${m.tenure ? `<span style="font-size:0.72rem;color:var(--text-muted);font-weight:700;">${escapeHtml(m.tenure)}</span>` : ""}
+                            ${m.portalLocked ? `<span style="font-size:0.68rem;background:rgba(239,68,68,0.14);color:#dc2626;padding:2px 7px;border-radius:999px;font-weight:800;">🔒 Blocked</span>` : ""}
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px;">
+                            <span style="font-size:0.71rem;background:rgba(37,99,235,0.09);color:var(--primary);padding:2px 8px;border-radius:999px;font-weight:700;word-break:break-all;">✉️ ${escapeHtml(m.email || "")}</span>
+                            ${resolveOfferStatusLabel(m, "external", pts)}
+                        </div>
+                        <div class="admin-comm-points-pills" style="margin-top:7px;">
+                            <span class="admin-points-pill-pos">🌟 ${pts} pts</span>
+                            <span class="${neg < 0 ? "admin-points-pill-neg" : "admin-points-pill-zero"}">⚠️ Neg: ${neg}</span>
+                            ${warn > 0 ? `<span style="font-size:0.7rem;padding:2px 8px;border-radius:999px;background:rgba(234,88,12,0.12);color:#c2410c;font-weight:800;">🚨 Warn: ${warn}</span>` : ""}
+                        </div>
+                    </div>
+                </div>
+                <div class="admin-comm-item-actions">
+                    <div class="admin-comm-item-actions-left">
+                        <button type="button" class="btn-roster-pill is-edit btn-ext-edit" data-id="${escapeHtml(m.id)}">✏️ Edit</button>
+                        <button type="button" class="btn-roster-pill is-preview btn-ext-preview" data-id="${escapeHtml(m.id)}" title="Preview Volunteer Portal">👁️ Preview</button>
+                        <button type="button" class="btn-roster-pill btn-ext-timer${m.workTimerEnabled ? " is-active-timer" : ""}" data-id="${escapeHtml(m.id)}">${m.workTimerEnabled ? "⏱ Timer: ON" : "⏱ Timer: OFF"}</button>
+                        <button type="button" class="btn-roster-pill btn-ext-dc${m.dailyCheckinEnabled ? " is-active-dc" : ""}" data-id="${escapeHtml(m.id)}">${m.dailyCheckinEnabled ? "📅 Check-In: ON" : "📅 Check-In: OFF"}</button>
+                        <button type="button" class="btn-roster-pill btn-ext-resp${m.responsibilitiesEnabled ? " is-active-timer" : ""}" data-id="${escapeHtml(m.id)}" title="Toggle Responsibilities & Weekly Targets Tab">${m.responsibilitiesEnabled ? "🎯 Targets: ON" : "🎯 Targets: OFF"}</button>
+                        <button type="button" class="btn-roster-pill btn-ext-lock${m.portalLocked ? " is-locked" : ""}" data-id="${escapeHtml(m.id)}" title="Block or unblock portal sign-in">${m.portalLocked ? "🔓 Unlock" : "🔒 Block"}</button>
+                    </div>
+                    <div class="admin-comm-item-actions-right">
+                        <button type="button" class="btn-order-delete btn-ext-del" data-id="${escapeHtml(m.id)}" title="Delete Volunteer">🗑️</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    listEl.querySelectorAll(".btn-ext-edit").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            if (typeof openUnifiedEditPersonDrawer === "function" && document.getElementById("iu-edit-person-drawer")) {
+                openUnifiedEditPersonDrawer(id, "external");
+                return;
+            }
+        });
+    });
+
+    listEl.querySelectorAll(".btn-ext-preview").forEach(btn => {
+        btn.addEventListener("click", () => {
+            openAdminPortalPreview(btn.getAttribute("data-id"), "external");
+        });
+    });
+
+    listEl.querySelectorAll(".btn-ext-timer").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const m = appTeamData.externalMembers.find(x => x.id === btn.getAttribute("data-id"));
+            if (!m) return;
+            m.workTimerEnabled = !m.workTimerEnabled;
+            saveTeamData();
+            renderAdminExternalMembersTab();
+        });
+    });
+
+    listEl.querySelectorAll(".btn-ext-dc").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const m = appTeamData.externalMembers.find(x => x.id === btn.getAttribute("data-id"));
+            if (!m) return;
+            m.dailyCheckinEnabled = !m.dailyCheckinEnabled;
+            if (m.dailyCheckinEnabled && !m.dailyCheckinEnabledSince) {
+                m.dailyCheckinEnabledSince = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+            }
+            saveTeamData();
+            renderAdminExternalMembersTab();
+        });
+    });
+
+    listEl.querySelectorAll(".btn-ext-resp").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const m = appTeamData.externalMembers.find(x => x.id === btn.getAttribute("data-id"));
+            if (!m) return;
+            m.responsibilitiesEnabled = !m.responsibilitiesEnabled;
+            saveTeamData();
+            renderAdminExternalMembersTab();
+        });
+    });
+
+    listEl.querySelectorAll(".btn-ext-lock").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const m = appTeamData.externalMembers.find(x => x.id === btn.getAttribute("data-id"));
+            if (!m) return;
+            m.portalLocked = !m.portalLocked;
+            saveTeamData();
+            renderAdminExternalMembersTab();
+        });
+    });
+
+    listEl.querySelectorAll(".btn-ext-del").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            const m = appTeamData.externalMembers.find(x => x.id === id);
+            if (!m || !confirm(`Remove "${m.name}" and their points/warnings/demerits from Volunteers & External Roles?`)) return;
+            removeMemberAcrossSections(m, "external");
+            saveTeamData();
+            refreshAllPointsDropdowns();
+            renderAdminExternalMembersTab();
+            renderAdminSummaryDashboard();
+        });
+    });
+}
+
+function renderAdminVaultCardPoliciesTable() {
+    ensureExternalCollections();
+    const tbody = document.getElementById("admin-vault-card-policies-tbody");
+    if (!tbody) return;
+    const policies = appTeamData.vaultContent.cardPolicies;
+    tbody.innerHTML = IU_VAULT_CARDS.map(c => {
+        const cfg = policies[c.key] || IU_DEFAULT_VAULT_POLICIES[c.key];
+        const showMin = cfg.lockMode === "points_required";
+        return `
+            <tr data-policy-key="${c.key}">
+                <td><strong>${escapeHtml(c.label)}</strong></td>
+                <td style="text-align:center;"><input type="checkbox" class="vp-vis-core"${cfg.visibleCore !== false ? " checked" : ""}></td>
+                <td style="text-align:center;"><input type="checkbox" class="vp-vis-ext"${cfg.visibleExternal ? " checked" : ""}></td>
+                <td>
+                    <select class="vp-lock-mode">
+                        <option value="unlocked"${cfg.lockMode === "unlocked" ? " selected" : ""}>🔓 Open</option>
+                        <option value="points_required"${cfg.lockMode === "points_required" ? " selected" : ""}>🎯 Min X Pts</option>
+                        <option value="locked_all"${cfg.lockMode === "locked_all" ? " selected" : ""}>🔒 Locked</option>
+                    </select>
+                </td>
+                <td><input type="number" class="vp-min-pts" min="0" value="${Number.isFinite(Number(cfg.minPoints)) ? Number(cfg.minPoints) : 100}" style="width:82px;opacity:${showMin ? "1" : "0.45"};"${showMin ? "" : " disabled"}></td>
+            </tr>
+        `;
+    }).join("");
+
+    tbody.querySelectorAll(".vp-lock-mode").forEach(sel => {
+        sel.addEventListener("change", () => {
+            const tr = sel.closest("tr");
+            const inp = tr && tr.querySelector(".vp-min-pts");
+            if (inp) {
+                const isPts = sel.value === "points_required";
+                inp.disabled = !isPts;
+                inp.style.opacity = isPts ? "1" : "0.45";
+            }
+        });
+    });
+}
+
+// Wrap renderAdminVaultSettings & saveAdminVaultSettings to include the 6-card table
+if (typeof renderAdminVaultSettings === "function") {
+    const _origRenderAdminVaultSettings = renderAdminVaultSettings;
+    renderAdminVaultSettings = function() {
+        _origRenderAdminVaultSettings();
+        renderAdminVaultCardPoliciesTable();
+    };
+}
+
+if (typeof saveAdminVaultSettings === "function") {
+    const _origSaveAdminVaultSettings = saveAdminVaultSettings;
+    saveAdminVaultSettings = function() {
+        ensureExternalCollections();
+        const tbody = document.getElementById("admin-vault-card-policies-tbody");
+        if (tbody) {
+            tbody.querySelectorAll("tr[data-policy-key]").forEach(tr => {
+                const key = tr.getAttribute("data-policy-key");
+                appTeamData.vaultContent.cardPolicies[key] = {
+                    visibleCore: Boolean(tr.querySelector(".vp-vis-core")?.checked),
+                    visibleExternal: Boolean(tr.querySelector(".vp-vis-ext")?.checked),
+                    lockMode: tr.querySelector(".vp-lock-mode")?.value || "locked_all",
+                    minPoints: Math.max(0, parseInt(tr.querySelector(".vp-min-pts")?.value, 10) || 0)
+                };
+            });
+            // Keep legacy offer fields mirrored with the Offer Letter row
+            const offerCfg = appTeamData.vaultContent.cardPolicies.offer;
+            if (offerCfg) {
+                const selLock = document.getElementById("admin-vault-offer-lock-mode");
+                const inpMin = document.getElementById("admin-vault-offer-min-points");
+                if (selLock) selLock.value = offerCfg.lockMode;
+                if (inpMin) inpMin.value = offerCfg.minPoints;
+                appTeamData.vaultContent.offerLockMode = offerCfg.lockMode;
+                appTeamData.vaultContent.offerMinPoints = offerCfg.minPoints;
+            }
+        }
+        _origSaveAdminVaultSettings();
+    };
+}
+
+// Wrap renderMemberVaultTab to enforce visibility, custom-point locks, and direct Offer Letter download link
+if (typeof renderMemberVaultTab === "function") {
+    const _origRenderMemberVaultTab = renderMemberVaultTab;
+    renderMemberVaultTab = function() {
+        _origRenderMemberVaultTab();
+        ensureExternalCollections();
+        if (!currentLoggedInMember) return;
+
+        const ctx = window._memberPortalContext || {};
+        const group = ctx.memberGroup || "core";
+        const myPts = (typeof ctx.memberPoints === "number")
+            ? ctx.memberPoints
+            : getMemberPtsByGroup(currentLoggedInMember.name, group);
+        const serverPolicies = ctx.vaultPolicies || null;
+
+        IU_VAULT_CARDS.forEach(c => {
+            const cardEl = document.getElementById(c.domId);
+            if (!cardEl) return;
+            const cfg = (serverPolicies && serverPolicies[c.key])
+                ? serverPolicies[c.key]
+                : (appTeamData.vaultContent.cardPolicies[c.key] || IU_DEFAULT_VAULT_POLICIES[c.key]);
+            const overrides = currentLoggedInMember.vaultOverrides || {};
+            let visible = serverPolicies
+                ? Boolean(cfg.visible)
+                : (group === "external" ? Boolean(cfg.visibleExternal) : cfg.visibleCore !== false);
+            if (!serverPolicies && typeof overrides[c.key] === "boolean") {
+                visible = overrides[c.key];
+            }
+            cardEl.style.display = visible ? "" : "none";
+
+            if (c.key !== "offer" && visible) {
+                const lockMode = cfg.lockMode || "locked_all";
+                const minPts = Number(cfg.minPoints ?? 100);
+                const unlocked = lockMode === "unlocked" || (lockMode === "points_required" && myPts >= minPts);
+                const badge = cardEl.querySelector(".vault-badge");
+                const actBtn = cardEl.querySelector(".btn-vault-action");
+                if (unlocked) {
+                    cardEl.classList.remove("status-locked");
+                    cardEl.classList.add("status-unlocked");
+                    if (badge) { badge.className = "vault-badge unlocked"; badge.textContent = lockMode === "points_required" ? `🔓 Unlocked (${myPts}/${minPts} pts)` : "🔓 Unlocked"; }
+                    if (actBtn) { actBtn.classList.remove("locked-btn"); actBtn.classList.add("primary"); actBtn.textContent = "✓ Available"; }
+                } else {
+                    cardEl.classList.remove("status-unlocked");
+                    cardEl.classList.add("status-locked");
+                    if (lockMode === "points_required" && badge) {
+                        badge.className = "vault-badge locked";
+                        badge.textContent = `🔒 ${myPts}/${minPts} pts`;
+                    }
+                }
+            }
+        });
+
+        // Direct Offer Letter download link (shown ONLY when unlocked + URL present!)
+        const dlBtn = document.getElementById("btn-download-offer-letter");
+        const reqBtn = document.getElementById("btn-trigger-offer-letter");
+        const offerStatusTxt = document.getElementById("vault-offer-status-txt");
+        const offerBadge = document.getElementById("vault-offer-badge");
+        const offerCard = document.getElementById("vault-card-offer-letter");
+
+        const offerCfg = (serverPolicies && serverPolicies.offer)
+            ? serverPolicies.offer
+            : (appTeamData.vaultContent.cardPolicies.offer || IU_DEFAULT_VAULT_POLICIES.offer);
+        const effMode = (currentLoggedInMember.offerLockOverride && currentLoggedInMember.offerLockOverride !== "inherit")
+            ? currentLoggedInMember.offerLockOverride
+            : (offerCfg.lockMode || "unlocked");
+        const effMin = (currentLoggedInMember.offerMinPointsOverride !== undefined && currentLoggedInMember.offerMinPointsOverride !== null && currentLoggedInMember.offerMinPointsOverride !== "")
+            ? Number(currentLoggedInMember.offerMinPointsOverride)
+            : Number(offerCfg.minPoints ?? 100);
+        const offerUnlocked = serverPolicies
+            ? Boolean(ctx.offerUnlocked)
+            : (effMode === "unlocked" || (effMode === "points_required" && myPts >= effMin));
+        const offerUrl = serverPolicies
+            ? (ctx.offerLetterUrl || "")
+            : (currentLoggedInMember.offerLetterUrl || "");
+
+        if (offerUnlocked && offerUrl && /^https:\/\//i.test(offerUrl)) {
+            if (dlBtn) { dlBtn.href = offerUrl; dlBtn.style.display = "inline-flex"; }
+            if (reqBtn) reqBtn.style.display = "none";
+            if (offerCard) { offerCard.classList.remove("status-locked"); offerCard.classList.add("status-unlocked"); }
+            if (offerBadge) { offerBadge.className = "vault-badge unlocked"; offerBadge.textContent = "🔓 Ready to Download"; }
+            if (offerStatusTxt) offerStatusTxt.innerHTML = `<span style="color:#059669;font-weight:700;">Official Offer Letter Ready</span>`;
+        } else if (!offerUnlocked) {
+            if (dlBtn) { dlBtn.href = "#"; dlBtn.style.display = "none"; }
+            if (reqBtn) reqBtn.style.display = "";
+            if (offerCard) { offerCard.classList.remove("status-unlocked"); offerCard.classList.add("status-locked"); }
+            if (offerBadge) { offerBadge.className = "vault-badge locked"; offerBadge.textContent = effMode === "points_required" ? `🔒 ${myPts}/${effMin} pts` : "🔒 Locked"; }
+            if (offerStatusTxt) offerStatusTxt.textContent = effMode === "points_required" ? `Earn ${Math.max(0, effMin - myPts)} more appreciation pts to unlock` : "Currently closed by Admin";
+        } else {
+            if (dlBtn) { dlBtn.href = "#"; dlBtn.style.display = "none"; }
+            if (reqBtn) reqBtn.style.display = "";
+        }
+    };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    // Summary Dashboard filter & search
+    document.querySelectorAll("#admin-summary-group-filter .admin-group-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+            adminSummaryGroup = btn.getAttribute("data-summary-group") || "all";
+            document.querySelectorAll("#admin-summary-group-filter .admin-group-pill").forEach(b => b.classList.toggle("active", b === btn));
+            renderAdminSummaryDashboard();
+        });
+    });
+    document.getElementById("admin-summary-search")?.addEventListener("input", renderAdminSummaryDashboard);
+    document.querySelectorAll("[data-quick-admin-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const t = btn.getAttribute("data-quick-admin-tab");
+            document.querySelector(`#admin-standalone-nav-tabs .admin-tab-btn[data-tab="${t}"]`)?.click();
+        });
+    });
+
+    // Decluttered Points Sub-Tabs & Group Switcher
+    document.querySelectorAll("#admin-points-subtabs .admin-subtab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            adminPointsSubtab = btn.getAttribute("data-points-subtab") || "appreciation";
+            syncPointsSubtabView();
+        });
+    });
+    document.querySelectorAll("#admin-points-group-switch .admin-group-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+            adminPointsGroup = btn.getAttribute("data-points-group") || "core";
+            syncPointsSubtabView();
+        });
+    });
+
+    // External Points / Demerits / Warnings Form
+    document.getElementById("admin-ext-points-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        ensureExternalCollections();
+        const memberId = document.getElementById("admin-ext-pts-member")?.value;
+        const member = appTeamData.externalMembers.find(m => m.id === memberId);
+        const fb = document.getElementById("admin-ext-pts-feedback");
+        if (!member) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = "Please add a volunteer first."; }
+            return;
+        }
+        const reason = (document.getElementById("admin-ext-pts-reason")?.value || "").trim();
+        const dateStr = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+        if (!reason) return;
+
+        if (adminPointsSubtab === "appreciation") {
+            const pts = Math.max(1, parseInt(document.getElementById("admin-ext-pts-amount")?.value, 10) || 1);
+            let entry = appTeamData.externalLeaderboard.find(l => l && l.name && l.name.toLowerCase() === member.name.toLowerCase());
+            if (!entry) {
+                entry = { name: member.name, points: 0, appreciations: [] };
+                appTeamData.externalLeaderboard.push(entry);
+            }
+            entry.points = (Number(entry.points) || 0) + pts;
+            if (!Array.isArray(entry.appreciations)) entry.appreciations = [];
+            entry.appreciations.unshift({ id: "extapp-" + Date.now(), points: pts, reason, date: dateStr });
+        } else if (adminPointsSubtab === "demerits") {
+            const raw = parseInt(document.getElementById("admin-ext-pts-amount")?.value, 10) || -1;
+            const pts = raw < 0 ? raw : -Math.abs(raw || 1);
+            appTeamData.externalDemerits.unshift({ id: "extdem-" + Date.now(), memberId: member.id, memberName: member.name, points: pts, reason, date: dateStr });
+        } else {
+            const category = document.getElementById("admin-ext-pts-category")?.value || "Operational Advisory";
+            appTeamData.externalWarnings.unshift({ id: "extwrn-" + Date.now(), memberId: member.id, memberName: member.name, category, message: reason, date: dateStr });
+        }
+        document.getElementById("admin-ext-pts-reason").value = "";
+        saveTeamData();
+        renderAdminExternalPointsPanel();
+        renderAdminSummaryDashboard();
+        if (fb) {
+            fb.style.display = "block";
+            fb.style.color = "#059669";
+            fb.textContent = "✓ Saved & synced!";
+            setTimeout(() => { fb.style.display = "none"; }, 3000);
+        }
+    });
+
+    // Volunteers & External Roles Form
+    document.getElementById("admin-ext-photo-file")?.addEventListener("change", function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+            alert("Use PNG, JPEG, or WEBP images only.");
+            this.value = "";
+            return;
+        }
+        if (file.size > 300 * 1024) {
+            alert("Image must be under 300 KB.");
+            this.value = "";
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            _adminExtPhotoData = String(ev.target.result || "");
+            const prev = document.getElementById("admin-ext-photo-preview");
+            if (prev && _adminExtPhotoData) prev.src = _adminExtPhotoData;
+        };
+        reader.readAsDataURL(file);
+    });
+    document.getElementById("btn-admin-cancel-external-edit")?.addEventListener("click", resetExternalMemberForm);
+    document.getElementById("admin-ext-search")?.addEventListener("input", renderAdminExternalMembersTab);
+    document.getElementById("admin-external-member-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        ensureExternalCollections();
+        const fb = document.getElementById("admin-ext-form-feedback");
+        const editId = (document.getElementById("admin-ext-edit-id")?.value || "").trim();
+        const name = (document.getElementById("admin-ext-name")?.value || "").trim();
+        const role = (document.getElementById("admin-ext-role")?.value || "").trim() || "Volunteer";
+        const tenure = (document.getElementById("admin-ext-tenure")?.value || "").trim() || "2026 - 2027";
+        const email = (document.getElementById("admin-ext-email")?.value || "").trim().toLowerCase();
+        const password = document.getElementById("admin-ext-password")?.value || "";
+        const offerLetterUrl = (document.getElementById("admin-ext-offer-url")?.value || "").trim();
+        const offerLockOverride = document.getElementById("admin-ext-offer-lock")?.value || "inherit";
+        const rawMinPts = document.getElementById("admin-ext-offer-min-pts")?.value || "";
+        const offerMinPointsOverride = rawMinPts !== "" ? Math.max(0, parseInt(rawMinPts, 10) || 0) : null;
+
+        if (!name || !email) return;
+        if (offerLetterUrl && !/^https:\/\//i.test(offerLetterUrl)) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = "Offer Letter URL must start with https://"; }
+            return;
+        }
+        if (password && password.length < 8) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = "Password must be at least 8 characters."; }
+            return;
+        }
+
+        const btn = document.getElementById("btn-admin-save-external");
+        if (btn) btn.disabled = true;
+        try {
+            if (password && typeof setMemberAuthPasswordFromAdmin === "function") {
+                await setMemberAuthPasswordFromAdmin(email, password, name);
+            }
+            const vaultOverrides = {};
+            document.querySelectorAll("#admin-ext-vault-overrides select[data-ext-vault-key]").forEach(sel => {
+                const k = sel.getAttribute("data-ext-vault-key");
+                if (sel.value === "show") vaultOverrides[k] = true;
+                else if (sel.value === "hide") vaultOverrides[k] = false;
+            });
+
+            const dcEnabledVal = Boolean(document.getElementById("admin-ext-daily-checkin")?.checked);
+            const respEnabledVal = Boolean(document.getElementById("admin-ext-resp-enabled")?.checked);
+            const respSelfFillVal = Boolean(document.getElementById("admin-ext-resp-selffill")?.checked);
+            const dailyTaskMandatoryVal = Boolean(document.getElementById("admin-ext-daily-task-mandatory")?.checked);
+            const rawLeaveLim = document.getElementById("admin-ext-leave-limit")?.value;
+            const parsedLeaveLim = rawLeaveLim === "" || rawLeaveLim === undefined ? 7 : parseInt(rawLeaveLim, 10);
+            const monthlyLeaveLimit = Number.isFinite(parsedLeaveLim) ? Math.max(0, Math.min(31, parsedLeaveLim)) : 7;
+            const rawTermLim = document.getElementById("admin-ext-term-limit")?.value;
+            const parsedTermLim = rawTermLim === "" || rawTermLim === undefined ? 32 : parseInt(rawTermLim, 10);
+            const terminationDemeritLimit = Number.isFinite(parsedTermLim) ? Math.max(1, Math.min(999, parsedTermLim)) : 32;
+            const todayIstNow = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+            if (editId) {
+                const target = appTeamData.externalMembers.find(x => x.id === editId);
+                if (target) {
+                    const nextSince = dcEnabledVal ? (target.dailyCheckinEnabledSince || todayIstNow) : target.dailyCheckinEnabledSince;
+                    Object.assign(target, { name, role, tenure, email, offerLetterUrl, offerLockOverride, offerMinPointsOverride, vaultOverrides, workTimerEnabled: Boolean(document.getElementById("admin-ext-work-timer")?.checked), dailyCheckinEnabled: dcEnabledVal, dailyCheckinEnabledSince: nextSince, monthlyLeaveLimit, terminationDemeritLimit, responsibilitiesEnabled: respEnabledVal, responsibilitiesSelfFill: respSelfFillVal, dailyTaskMandatory: dailyTaskMandatoryVal });
+                    if (_adminExtPhotoData) target.image = _adminExtPhotoData;
+                }
+            } else {
+                appTeamData.externalMembers.push({
+                    id: "ext-" + Date.now(),
+                    name, role, tenure, email, image: _adminExtPhotoData || "",
+                    offerLetterUrl, offerLockOverride, offerMinPointsOverride,
+                    portalLocked: false,
+                    workTimerEnabled: Boolean(document.getElementById("admin-ext-work-timer")?.checked),
+                    dailyCheckinEnabled: dcEnabledVal,
+                    dailyCheckinEnabledSince: dcEnabledVal ? todayIstNow : null,
+                    monthlyLeaveLimit,
+                    terminationDemeritLimit,
+                    responsibilitiesEnabled: respEnabledVal,
+                    responsibilitiesSelfFill: respSelfFillVal,
+                    dailyTaskMandatory: dailyTaskMandatoryVal,
+                    vaultOverrides
+                });
+            }
+            saveTeamData();
+            resetExternalMemberForm();
+            renderAdminExternalMembersTab();
+            renderAdminSummaryDashboard();
+            if (fb) {
+                fb.style.display = "block";
+                fb.style.color = "#059669";
+                fb.textContent = `✓ Saved ${name} (${role})${password ? " & login password set!" : "!"}`;
+                setTimeout(() => { fb.style.display = "none"; }, 4000);
+            }
+        } catch (err) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message || "Could not save member."}`; }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    syncPointsSubtabView();
+    renderExtVaultOverridesForm({});
+    renderAdminSummaryDashboard();
+});
+
+
+/* Two-Portal Admin Workspace Switcher Controller */
+function switchAdminWorkspace(workspace, openTabId) {
+    const ws = workspace === "players" ? "players" : "team";
+    try { sessionStorage.setItem("interactup_admin_workspace", ws); } catch (_) {}
+
+    document.querySelectorAll("#admin-workspace-switcher .admin-workspace-btn").forEach(btn => {
+        const isActive = btn.getAttribute("data-workspace-target") === ws;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+
+    const navTabs = document.querySelectorAll("#admin-standalone-nav-tabs .admin-tab-btn");
+    navTabs.forEach(btn => {
+        const btnWs = btn.getAttribute("data-workspace") || "team";
+        btn.style.display = (btnWs === ws || btnWs === "both") ? "" : "none";
+    });
+    document.querySelectorAll("#admin-standalone-nav-tabs .admin-sidebar-group").forEach(grp => {
+        const gWs = grp.getAttribute("data-workspace-group") || "team";
+        grp.style.display = (gWs === ws || gWs === "both") ? "" : "none";
+    });
+
+    const defaultTab = ws === "players" ? "tab-arena-overview" : "tab-summary";
+    const targetTab = openTabId || defaultTab;
+    const targetBtn = document.querySelector(`#admin-standalone-nav-tabs .admin-tab-btn[data-tab="${targetTab}"]`);
+    if (targetBtn) {
+        targetBtn.click();
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const switcher = document.getElementById("admin-workspace-switcher");
+    if (!switcher) return;
+    switcher.querySelectorAll(".admin-workspace-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            switchAdminWorkspace(btn.getAttribute("data-workspace-target"));
+        });
+    });
+
+    let savedWs = "team";
+    try {
+        const v = sessionStorage.getItem("interactup_admin_workspace");
+        if (v === "players" || v === "team") savedWs = v;
+    } catch (_) {}
+    switchAdminWorkspace(savedWs);
+
+    // Mobile sidebar drawer toggle
+    const sidebar = document.getElementById("admin-sidebar");
+    const sbBackdrop = document.getElementById("admin-sidebar-backdrop");
+    const menuBtn = document.getElementById("btn-admin-mobile-menu");
+    const closeSidebar = () => {
+        if (sidebar) sidebar.classList.remove("is-mobile-open");
+        if (sbBackdrop) sbBackdrop.classList.remove("is-mobile-open");
+        if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+    };
+    if (menuBtn && sidebar) {
+        menuBtn.addEventListener("click", () => {
+            const next = !sidebar.classList.contains("is-mobile-open");
+            sidebar.classList.toggle("is-mobile-open", next);
+            if (sbBackdrop) sbBackdrop.classList.toggle("is-mobile-open", next);
+            menuBtn.setAttribute("aria-expanded", next ? "true" : "false");
+        });
+    }
+    document.getElementById("btn-admin-mobile-menu-close")?.addEventListener("click", closeSidebar);
+    sbBackdrop?.addEventListener("click", closeSidebar);
+    document.querySelectorAll("#admin-standalone-nav-tabs .admin-tab-btn").forEach(btn => {
+        btn.addEventListener("click", closeSidebar);
+    });
+});
+
+
+/* ==========================================================================
+   UNIFIED "EDIT PERSON" SLIDE-OVER DRAWER (CORE COMMITTEE + VOLUNTEERS)
+   ========================================================================== */
+let _iuEpPhotoData = "";
+
+function renderEpVaultOverrides(overrides = {}) {
+    const grid = document.getElementById("iu-ep-vault-overrides");
+    if (!grid) return;
+    grid.innerHTML = IU_VAULT_CARDS.map(c => {
+        const val = typeof overrides[c.key] === "boolean" ? (overrides[c.key] ? "show" : "hide") : "inherit";
+        return `
+            <div class="admin-ext-vault-item">
+                <span>${escapeHtml(c.label.replace(/^\d+\.\s*/, ""))}</span>
+                <select data-ep-vault-key="${c.key}">
+                    <option value="inherit"${val === "inherit" ? " selected" : ""}>Default</option>
+                    <option value="show"${val === "show" ? " selected" : ""}>Show</option>
+                    <option value="hide"${val === "hide" ? " selected" : ""}>Hide</option>
+                </select>
+            </div>
+        `;
+    }).join("");
+}
+
+function setEpFeedback(msg, isErr) {
+    const fb = document.getElementById("iu-ep-feedback");
+    if (!fb) return;
+    if (!msg) { fb.style.display = "none"; return; }
+    fb.style.display = "block";
+    fb.style.color = isErr ? "#dc2626" : "#059669";
+    fb.textContent = msg;
+}
+
+function openUnifiedEditPersonDrawer(memberId, group) {
+    ensureExternalCollections();
+    const g = group === "external" ? "external" : "core";
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const m = pool.find(x => x && x.id === memberId);
+    if (!m) return;
+
+    const drawer = document.getElementById("iu-edit-person-drawer");
+    const backdrop = document.getElementById("iu-edit-person-backdrop");
+    if (!drawer || !backdrop) return;
+
+    document.getElementById("iu-ep-id").value = m.id;
+    document.getElementById("iu-ep-group").value = g;
+    const badge = document.getElementById("iu-ep-group-badge");
+    if (badge) {
+        badge.textContent = g === "external" ? (m.role || "Volunteer") : "Core Committee";
+        badge.classList.toggle("is-ext", g === "external");
+    }
+    document.getElementById("iu-ep-title").textContent = `Edit ${m.name || "Member"}`;
+    document.getElementById("iu-ep-name").value = m.name || "";
+    document.getElementById("iu-ep-role").value = g === "external" ? (m.role || "") : (m.desc || "");
+    document.getElementById("iu-ep-trait").value = m.trait || "";
+    document.getElementById("iu-ep-email").value = m.email || "";
+    document.getElementById("iu-ep-password").value = "";
+    document.getElementById("iu-ep-locked").checked = Boolean(m.portalLocked);
+    document.getElementById("iu-ep-hidden").checked = Boolean(m.portalHidden);
+    document.getElementById("iu-ep-offer-url").value = m.offerLetterUrl || "";
+    document.getElementById("iu-ep-offer-lock").value = m.offerLockOverride || "inherit";
+    document.getElementById("iu-ep-offer-min-pts").value = (m.offerMinPointsOverride !== null && m.offerMinPointsOverride !== undefined) ? m.offerMinPointsOverride : "";
+    document.getElementById("iu-ep-work-timer").checked = Boolean(m.workTimerEnabled);
+    document.getElementById("iu-ep-daily-checkin").checked = Boolean(m.dailyCheckinEnabled);
+    const epRespChk = document.getElementById("iu-ep-resp-enabled");
+    const epSelfChk = document.getElementById("iu-ep-resp-selffill");
+    const epDailyMandChk = document.getElementById("iu-ep-daily-task-mandatory");
+    if (epRespChk) epRespChk.checked = Boolean(m.responsibilitiesEnabled);
+    if (epSelfChk) epSelfChk.checked = Boolean(m.responsibilitiesSelfFill);
+    if (epDailyMandChk) epDailyMandChk.checked = Boolean(m.dailyTaskMandatory);
+    document.getElementById("iu-ep-leave-limit").value = (m.monthlyLeaveLimit !== undefined && m.monthlyLeaveLimit !== null && m.monthlyLeaveLimit !== "") ? m.monthlyLeaveLimit : 7;
+    const epTermInp = document.getElementById("iu-ep-term-limit");
+    if (epTermInp) epTermInp.value = (m.terminationDemeritLimit !== undefined && m.terminationDemeritLimit !== null && m.terminationDemeritLimit !== "") ? m.terminationDemeritLimit : 32;
+
+    // Group-specific fields
+    const isCore = g === "core";
+    const tSelWrap = document.getElementById("iu-ep-tenure-select-wrap");
+    const tTxtWrap = document.getElementById("iu-ep-tenure-text-wrap");
+    if (tSelWrap) tSelWrap.style.display = isCore ? "" : "none";
+    if (tTxtWrap) tTxtWrap.style.display = isCore ? "none" : "";
+    if (isCore) {
+        const sel = document.getElementById("iu-ep-tenure-select");
+        if (sel) {
+            const tenures = Array.isArray(appTeamData.tenures) ? appTeamData.tenures : [];
+            sel.innerHTML = tenures.map(t => `<option value="${escapeHtml(t)}"${t === m.tenure ? " selected" : ""}>${escapeHtml(t)}</option>`).join("");
+        }
+    } else {
+        document.getElementById("iu-ep-tenure-text").value = m.tenure || "";
+    }
+    const photoRow = document.getElementById("iu-ep-photo-row");
+    const traitWrap = document.getElementById("iu-ep-trait-wrap");
+    const hiddenWrap = document.getElementById("iu-ep-hidden-wrap");
+    if (photoRow) photoRow.style.display = "flex";
+    if (traitWrap) traitWrap.style.display = isCore ? "" : "none";
+    if (hiddenWrap) hiddenWrap.style.display = isCore ? "flex" : "none";
+
+    _iuEpPhotoData = m.image || "";
+    const preview = document.getElementById("iu-ep-photo-preview");
+    if (preview) preview.src = safeImgSrc(m.image);
+    const fileInp = document.getElementById("iu-ep-photo-file");
+    if (fileInp) fileInp.value = "";
+
+    renderEpVaultOverrides(m.vaultOverrides || {});
+    setEpFeedback("", false);
+
+    backdrop.style.display = "block";
+    drawer.style.display = "flex";
+    document.body.style.overflow = "hidden";
+    if (typeof playClickSound === "function") playClickSound();
+}
+
+function closeUnifiedEditPersonDrawer() {
+    const drawer = document.getElementById("iu-edit-person-drawer");
+    const backdrop = document.getElementById("iu-edit-person-backdrop");
+    if (drawer) drawer.style.display = "none";
+    if (backdrop) backdrop.style.display = "none";
+    document.body.style.overflow = "";
+    _iuEpPhotoData = "";
+}
+
+async function saveUnifiedEditPersonDrawer() {
+    if (isStandaloneAdminPage() && isHttpOrigin() && !hasHydratedAdminCloudData) {
+        setEpFeedback("Cloud data is still syncing. Retry in a moment.", true);
+        return;
+    }
+    ensureExternalCollections();
+    const id = (document.getElementById("iu-ep-id")?.value || "").trim();
+    const g = document.getElementById("iu-ep-group")?.value === "external" ? "external" : "core";
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const m = pool.find(x => x && x.id === id);
+    if (!m) {
+        setEpFeedback("Member record not found.", true);
+        return;
+    }
+
+    const name = (document.getElementById("iu-ep-name")?.value || "").trim();
+    const roleVal = (document.getElementById("iu-ep-role")?.value || "").trim();
+    const email = (document.getElementById("iu-ep-email")?.value || "").trim().toLowerCase();
+    const password = document.getElementById("iu-ep-password")?.value || "";
+    const offerLetterUrl = (document.getElementById("iu-ep-offer-url")?.value || "").trim();
+    const offerLockOverride = document.getElementById("iu-ep-offer-lock")?.value || "inherit";
+    const rawMinPts = document.getElementById("iu-ep-offer-min-pts")?.value || "";
+    const offerMinPointsOverride = rawMinPts !== "" ? Math.max(0, parseInt(rawMinPts, 10) || 0) : null;
+    const rawLeaveLim = document.getElementById("iu-ep-leave-limit")?.value;
+    const parsedLim = rawLeaveLim === "" || rawLeaveLim === undefined ? 7 : parseInt(rawLeaveLim, 10);
+    const monthlyLeaveLimit = Number.isFinite(parsedLim) ? Math.max(0, Math.min(31, parsedLim)) : 7;
+    const rawTermLim = document.getElementById("iu-ep-term-limit")?.value;
+    const parsedTerm = rawTermLim === "" || rawTermLim === undefined ? 32 : parseInt(rawTermLim, 10);
+    const terminationDemeritLimit = Number.isFinite(parsedTerm) ? Math.max(1, Math.min(999, parsedTerm)) : 32;
+
+    if (!name || !roleVal) {
+        setEpFeedback("Name and Role Title are required.", true);
+        return;
+    }
+    if (offerLetterUrl && !/^https:\/\//i.test(offerLetterUrl)) {
+        setEpFeedback("Offer Letter URL must start with https://", true);
+        return;
+    }
+    if (password && password.length < 8) {
+        setEpFeedback("New password must be at least 8 characters.", true);
+        return;
+    }
+    if (password && !email) {
+        setEpFeedback("Enter a Login Email before setting a password.", true);
+        return;
+    }
+
+    const saveBtn = document.getElementById("btn-save-ep-drawer");
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+        if (password && typeof setMemberAuthPasswordFromAdmin === "function") {
+            await setMemberAuthPasswordFromAdmin(email, password, name);
+        }
+
+        const vaultOverrides = {};
+        document.querySelectorAll("#iu-ep-vault-overrides select[data-ep-vault-key]").forEach(sel => {
+            const k = sel.getAttribute("data-ep-vault-key");
+            if (sel.value === "show") vaultOverrides[k] = true;
+            else if (sel.value === "hide") vaultOverrides[k] = false;
+        });
+
+        const oldName = String(m.name || "").trim();
+        const dcEnabled = Boolean(document.getElementById("iu-ep-daily-checkin")?.checked);
+        const todayIstNow = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+
+        m.name = name;
+        m.email = email;
+        m.portalLocked = Boolean(document.getElementById("iu-ep-locked")?.checked);
+        m.offerLetterUrl = offerLetterUrl;
+        m.offerLockOverride = offerLockOverride;
+        m.offerMinPointsOverride = offerMinPointsOverride;
+        m.vaultOverrides = vaultOverrides;
+        m.workTimerEnabled = Boolean(document.getElementById("iu-ep-work-timer")?.checked);
+        m.dailyCheckinEnabled = dcEnabled;
+        if (dcEnabled && !m.dailyCheckinEnabledSince) m.dailyCheckinEnabledSince = todayIstNow;
+        m.responsibilitiesEnabled = Boolean(document.getElementById("iu-ep-resp-enabled")?.checked);
+        m.responsibilitiesSelfFill = Boolean(document.getElementById("iu-ep-resp-selffill")?.checked);
+        m.dailyTaskMandatory = Boolean(document.getElementById("iu-ep-daily-task-mandatory")?.checked);
+        m.monthlyLeaveLimit = monthlyLeaveLimit;
+        m.terminationDemeritLimit = terminationDemeritLimit;
+
+        if (g === "core") {
+            m.tenure = document.getElementById("iu-ep-tenure-select")?.value || m.tenure;
+            m.desc = roleVal;
+            m.trait = (document.getElementById("iu-ep-trait")?.value || "").trim();
+            m.portalHidden = Boolean(document.getElementById("iu-ep-hidden")?.checked);
+            if (_iuEpPhotoData) m.image = _iuEpPhotoData;
+            if (oldName && oldName.toLowerCase() !== name.toLowerCase() && Array.isArray(appTeamData.leaderboard)) {
+                appTeamData.leaderboard.forEach(l => {
+                    if (l && l.name && l.name.trim().toLowerCase() === oldName.toLowerCase()) l.name = name;
+                });
+            }
+        } else {
+            m.role = roleVal;
+            m.tenure = (document.getElementById("iu-ep-tenure-text")?.value || "").trim() || m.tenure || "2026 - 2027";
+            if (_iuEpPhotoData) m.image = _iuEpPhotoData;
+            if (oldName && oldName.toLowerCase() !== name.toLowerCase() && Array.isArray(appTeamData.externalLeaderboard)) {
+                appTeamData.externalLeaderboard.forEach(l => {
+                    if (l && l.name && l.name.trim().toLowerCase() === oldName.toLowerCase()) l.name = name;
+                });
+            }
+        }
+
+        saveTeamData();
+        renderAllAdminPanels();
+        closeUnifiedEditPersonDrawer();
+        if (typeof playClickSound === "function") playClickSound();
+    } catch (err) {
+        setEpFeedback(`❌ ${err && err.message ? err.message : "Could not save changes."}`, true);
+    } finally {
+        if (saveBtn) saveBtn.disabled = false;
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-close-ep-drawer")?.addEventListener("click", closeUnifiedEditPersonDrawer);
+    document.getElementById("btn-cancel-ep-drawer")?.addEventListener("click", closeUnifiedEditPersonDrawer);
+    document.getElementById("iu-edit-person-backdrop")?.addEventListener("click", closeUnifiedEditPersonDrawer);
+    document.getElementById("btn-save-ep-drawer")?.addEventListener("click", saveUnifiedEditPersonDrawer);
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            const drawer = document.getElementById("iu-edit-person-drawer");
+            if (drawer && drawer.style.display !== "none") closeUnifiedEditPersonDrawer();
+        }
+    });
+
+    document.getElementById("iu-ep-photo-file")?.addEventListener("change", function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+            setEpFeedback("Use PNG, JPEG, or WEBP images only.", true);
+            this.value = "";
+            return;
+        }
+        if (file.size > 300 * 1024) {
+            setEpFeedback("Image must be under 300 KB.", true);
+            this.value = "";
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            _iuEpPhotoData = String(ev.target.result || "");
+            const prev = document.getElementById("iu-ep-photo-preview");
+            if (prev && _iuEpPhotoData) prev.src = _iuEpPhotoData;
+        };
+        reader.readAsDataURL(file);
+    });
+});
+
+
+/* ==========================================================================
+   CUSTOM CAREER VAULT CARDS (ADMIN CRUD + MEMBER PORTAL RENDERING)
+   ========================================================================== */
+function ensureCustomVaultCards() {
+    ensureExternalCollections();
+    if (!Array.isArray(appTeamData.vaultContent.customCards)) {
+        appTeamData.vaultContent.customCards = [];
+    }
+}
+
+function resetCustomVaultForm() {
+    const form = document.getElementById("admin-vault-custom-form");
+    if (form) form.reset();
+    const idEl = document.getElementById("admin-vc-edit-id");
+    if (idEl) idEl.value = "";
+    const iconEl = document.getElementById("admin-vc-icon");
+    if (iconEl) iconEl.value = "🎁";
+    const minEl = document.getElementById("admin-vc-min-pts");
+    if (minEl) minEl.value = "100";
+    const visCore = document.getElementById("admin-vc-vis-core");
+    if (visCore) visCore.checked = true;
+    const visExt = document.getElementById("admin-vc-vis-ext");
+    if (visExt) visExt.checked = false;
+    const saveBtn = document.getElementById("btn-admin-vc-save");
+    if (saveBtn) saveBtn.textContent = "+ Add Item";
+    const cancelBtn = document.getElementById("btn-admin-vc-cancel");
+    if (cancelBtn) cancelBtn.style.display = "none";
+}
+
+function renderAdminCustomVaultCards() {
+    ensureCustomVaultCards();
+    const tbody = document.getElementById("admin-vault-custom-tbody");
+    if (!tbody) return;
+    const cards = appTeamData.vaultContent.customCards;
+    if (cards.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:14px;">No custom Career Vault items yet. Use the form above to add new perks or resources anytime.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = cards.map(c => {
+        const vis = [c.visibleCore !== false ? "Core" : "", c.visibleExternal ? "Volunteers" : ""].filter(Boolean).join(", ") || "Hidden";
+        const lockTxt = c.lockMode === "unlocked" ? "🔓 Open" : (c.lockMode === "points_required" ? `🎯 ${c.minPoints || 100} pts` : "🔒 Locked");
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHtml(c.icon || "🎁")} ${escapeHtml(c.title)}</strong>
+                    ${c.subtitle ? `<div style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(c.subtitle)}</div>` : ""}
+                </td>
+                <td>${escapeHtml(vis)}</td>
+                <td>${escapeHtml(lockTxt)}</td>
+                <td>
+                    <div style="display:flex;gap:5px;">
+                        <button type="button" class="btn-tiny btn-vc-edit" data-id="${escapeHtml(c.id)}">Edit</button>
+                        <button type="button" class="btn-tiny btn-vc-del" data-id="${escapeHtml(c.id)}" style="color:#dc2626;">Delete</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    tbody.querySelectorAll(".btn-vc-edit").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const c = appTeamData.vaultContent.customCards.find(x => x.id === btn.getAttribute("data-id"));
+            if (!c) return;
+            document.getElementById("admin-vc-edit-id").value = c.id;
+            document.getElementById("admin-vc-icon").value = c.icon || "🎁";
+            document.getElementById("admin-vc-title").value = c.title || "";
+            document.getElementById("admin-vc-action-label").value = c.actionLabel || "";
+            document.getElementById("admin-vc-link").value = c.linkUrl || "";
+            document.getElementById("admin-vc-sub").value = c.subtitle || "";
+            document.getElementById("admin-vc-lock").value = c.lockMode || "unlocked";
+            document.getElementById("admin-vc-min-pts").value = Number.isFinite(Number(c.minPoints)) ? c.minPoints : 100;
+            document.getElementById("admin-vc-vis-core").checked = c.visibleCore !== false;
+            document.getElementById("admin-vc-vis-ext").checked = Boolean(c.visibleExternal);
+            document.getElementById("btn-admin-vc-save").textContent = "💾 Update";
+            document.getElementById("btn-admin-vc-cancel").style.display = "inline-flex";
+        });
+    });
+
+    tbody.querySelectorAll(".btn-vc-del").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            const c = appTeamData.vaultContent.customCards.find(x => x.id === id);
+            if (!c || !confirm(`Delete custom Career Vault item "${c.title}"?`)) return;
+            appTeamData.vaultContent.customCards = appTeamData.vaultContent.customCards.filter(x => x.id !== id);
+            saveTeamData();
+            renderAdminCustomVaultCards();
+            if (typeof renderMemberVaultTab === "function") renderMemberVaultTab();
+        });
+    });
+}
+
+function renderMemberCustomVaultCards() {
+    const grid = document.querySelector("#portal-tab-vault .career-vault-grid");
+    if (!grid || !currentLoggedInMember) return;
+    grid.querySelectorAll(".vault-custom-card-dynamic").forEach(el => el.remove());
+
+    const ctx = window._memberPortalContext || {};
+    const group = ctx.memberGroup || "core";
+    const myPts = (typeof ctx.memberPoints === "number")
+        ? ctx.memberPoints
+        : getMemberPtsByGroup(currentLoggedInMember.name, group);
+
+    let cards = [];
+    if (Array.isArray(ctx.customVaultCards)) {
+        cards = ctx.customVaultCards;
+    } else {
+        ensureCustomVaultCards();
+        cards = appTeamData.vaultContent.customCards
+            .filter(c => c && (group === "external" ? Boolean(c.visibleExternal) : c.visibleCore !== false))
+            .map(c => {
+                const mode = c.lockMode || "locked_all";
+                const minPts = Number.isFinite(Number(c.minPoints)) ? Number(c.minPoints) : 100;
+                const unlocked = mode === "unlocked" || (mode === "points_required" && myPts >= minPts);
+                return { ...c, lockMode: mode, minPoints: minPts, unlocked, linkUrl: unlocked ? (c.linkUrl || "") : "" };
+            });
+    }
+
+    cards.forEach(c => {
+        const el = document.createElement("div");
+        el.className = `career-vault-banner-card vault-custom-card-dynamic ${c.unlocked ? "status-unlocked" : "status-locked"}`;
+        const badgeTxt = c.unlocked
+            ? (c.lockMode === "points_required" ? `🔓 Unlocked (${myPts}/${c.minPoints} pts)` : "🔓 Available Now")
+            : (c.lockMode === "points_required" ? `🔒 ${myPts}/${c.minPoints} pts` : "🔒 Locked");
+        const safeUrl = c.unlocked && c.linkUrl && /^https:\/\//i.test(c.linkUrl) ? c.linkUrl : "";
+        const actionHtml = c.unlocked
+            ? (safeUrl
+                ? `<a class="btn-vault-action download" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${escapeHtml(c.actionLabel || "Open")} ↗</a>`
+                : `<span class="btn-vault-action primary">✓ Available</span>`)
+            : `<button type="button" class="btn-vault-action locked-btn" disabled>🔒 Locked</button>`;
+        el.innerHTML = `
+            <div>
+                <div class="vault-card-header">
+                    <div class="vault-icon-frame"${c.unlocked ? ' style="border-color:rgba(16,185,129,0.4);color:#10b981;"' : ""}>${escapeHtml(c.icon || "🎁")}</div>
+                    <span class="vault-badge ${c.unlocked ? "unlocked" : "locked"}">${escapeHtml(badgeTxt)}</span>
+                </div>
+                <h4 class="vault-title">${escapeHtml(c.title)}</h4>
+                <p class="vault-desc">${escapeHtml(c.subtitle || "")}</p>
+            </div>
+            <div class="vault-action-row">
+                <span style="color:${c.unlocked ? "#059669" : "var(--text-muted)"};font-weight:700;">
+                    ${c.unlocked ? "Ready" : (c.lockMode === "points_required" ? `Need ${Math.max(0, c.minPoints - myPts)} more pts` : "Locked by Admin")}
+                </span>
+                ${actionHtml}
+            </div>
+        `;
+        grid.appendChild(el);
+    });
+}
+
+if (typeof renderAdminVaultSettings === "function") {
+    const _prevRenderAdminVaultSettings = renderAdminVaultSettings;
+    renderAdminVaultSettings = function() {
+        _prevRenderAdminVaultSettings();
+        renderAdminCustomVaultCards();
+    };
+}
+
+if (typeof renderMemberVaultTab === "function") {
+    const _prevRenderMemberVaultTab = renderMemberVaultTab;
+    renderMemberVaultTab = function() {
+        _prevRenderMemberVaultTab();
+        renderMemberCustomVaultCards();
+    };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-admin-vc-cancel")?.addEventListener("click", resetCustomVaultForm);
+    document.getElementById("admin-vault-custom-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        ensureCustomVaultCards();
+        const editId = (document.getElementById("admin-vc-edit-id")?.value || "").trim();
+        const icon = (document.getElementById("admin-vc-icon")?.value || "").trim() || "🎁";
+        const title = (document.getElementById("admin-vc-title")?.value || "").trim();
+        const actionLabel = (document.getElementById("admin-vc-action-label")?.value || "").trim() || "Open";
+        const linkUrl = (document.getElementById("admin-vc-link")?.value || "").trim();
+        const subtitle = (document.getElementById("admin-vc-sub")?.value || "").trim();
+        const lockMode = document.getElementById("admin-vc-lock")?.value || "unlocked";
+        const minPoints = Math.max(0, parseInt(document.getElementById("admin-vc-min-pts")?.value, 10) || 0);
+        const visibleCore = Boolean(document.getElementById("admin-vc-vis-core")?.checked);
+        const visibleExternal = Boolean(document.getElementById("admin-vc-vis-ext")?.checked);
+
+        if (!title) return;
+        if (linkUrl && !/^https:\/\//i.test(linkUrl)) {
+            alert("Custom Career Vault link URL must start with https://");
+            return;
+        }
+        const payload = { id: editId || ("vcustom-" + Date.now()), icon, title, subtitle, actionLabel, linkUrl, lockMode, minPoints, visibleCore, visibleExternal };
+        if (editId) {
+            const idx = appTeamData.vaultContent.customCards.findIndex(x => x.id === editId);
+            if (idx >= 0) appTeamData.vaultContent.customCards[idx] = payload;
+        } else {
+            appTeamData.vaultContent.customCards.push(payload);
+        }
+        saveTeamData();
+        resetCustomVaultForm();
+        renderAdminCustomVaultCards();
+        if (typeof renderMemberVaultTab === "function") renderMemberVaultTab();
+    });
+});
+
+
+/* ==========================================================================
+   OPT-IN REAL-TIME WORK TIMER & ADMIN WORK LOG SHEET
+   ========================================================================== */
+let _wtTickInterval = null;
+let _wtPendingStopLog = null;
+
+function formatDurationHuman(mins) {
+    const m = Math.max(0, Math.round(Number(mins) || 0));
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return rem ? `${h}h ${rem}m` : `${h}h`;
+}
+
+function formatClockHMS(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+    const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+    const s = String(totalSec % 60).padStart(2, "0");
+    return `${h}:${m}:${s}`;
+}
+
+function formatTimeShort(iso) {
+    if (!iso) return "—";
+    try {
+        return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch (_) {
+        return "—";
+    }
+}
+
+function getMemberOwnWorkLogs() {
+    const ctx = window._memberPortalContext || {};
+    if (Array.isArray(ctx.workLogs) && ctx.workLogs.length >= 0 && !isServerVerifiedAdmin) {
+        return ctx.workLogs;
+    }
+    const all = Array.isArray(appTeamData.workLogs) ? appTeamData.workLogs : [];
+    if (!currentLoggedInMember) return [];
+    const nameKey = String(currentLoggedInMember.name || "").trim().toLowerCase();
+    return all.filter(w => w && (
+        (w.memberId && w.memberId === currentLoggedInMember.id) ||
+        (!w.memberId && w.memberName && String(w.memberName).trim().toLowerCase() === nameKey)
+    ));
+}
+
+function setWtFeedback(msg, isErr) {
+    const fb = document.getElementById("wt-feedback");
+    if (!fb) return;
+    if (!msg) { fb.style.display = "none"; return; }
+    fb.style.display = "block";
+    fb.style.color = isErr ? "#dc2626" : "#059669";
+    fb.textContent = msg;
+}
+
+function renderMemberWorkTimerTab() {
+    const clockEl = document.getElementById("wt-live-clock");
+    const metaEl = document.getElementById("wt-started-meta");
+    const badgeEl = document.getElementById("wt-status-badge");
+    const btnStart = document.getElementById("btn-wt-start");
+    const btnStop = document.getElementById("btn-wt-stop");
+    const stopForm = document.getElementById("wt-stop-summary-form");
+    const tbody = document.getElementById("wt-my-logs-tbody");
+    if (!clockEl || !tbody) return;
+
+    if (_wtTickInterval) { clearInterval(_wtTickInterval); _wtTickInterval = null; }
+
+    const logs = getMemberOwnWorkLogs();
+    const active = logs.find(w => w && w.status === "active") || null;
+    const homeClockEl = document.getElementById("home-wt-clock");
+    const homeMetaEl = document.getElementById("home-wt-meta");
+    const homeBadgeEl = document.getElementById("home-wt-badge");
+    const homeBtnStart = document.getElementById("btn-home-wt-start");
+    const homeBtnStop = document.getElementById("btn-home-wt-stop");
+
+    if (active) {
+        const startMs = new Date(active.startedAt).getTime();
+        const updateTick = () => {
+            const hms = formatClockHMS(Date.now() - startMs);
+            clockEl.textContent = hms;
+            if (homeClockEl) homeClockEl.textContent = hms;
+        };
+        updateTick();
+        _wtTickInterval = setInterval(updateTick, 1000);
+        const startedTxt = `Started at ${formatTimeShort(active.startedAt)} (${active.date}) — saved on server`;
+        if (metaEl) metaEl.textContent = startedTxt;
+        if (homeMetaEl) homeMetaEl.textContent = startedTxt;
+        if (badgeEl) {
+            badgeEl.textContent = "🟢 Working";
+            badgeEl.style.background = "rgba(16, 185, 129, 0.16)";
+            badgeEl.style.color = "#047857";
+        }
+        if (homeBadgeEl) { homeBadgeEl.textContent = "🟢 Working"; homeBadgeEl.className = "member-home-pill is-green"; }
+        if (btnStart) btnStart.style.display = "none";
+        if (btnStop) btnStop.style.display = _wtPendingStopLog ? "none" : "inline-flex";
+        if (homeBtnStart) homeBtnStart.style.display = "none";
+        if (homeBtnStop) homeBtnStop.style.display = "inline-flex";
+    } else {
+        clockEl.textContent = "00:00:00";
+        if (homeClockEl) homeClockEl.textContent = "00:00:00";
+        if (metaEl) metaEl.textContent = "Timer not started yet.";
+        if (homeMetaEl) homeMetaEl.textContent = "Ready to clock in";
+        if (badgeEl) {
+            badgeEl.textContent = "Idle";
+            badgeEl.style.background = "rgba(100, 116, 139, 0.14)";
+            badgeEl.style.color = "#475569";
+        }
+        if (homeBadgeEl) { homeBadgeEl.textContent = "Idle"; homeBadgeEl.className = "member-home-pill"; }
+        if (btnStart) btnStart.style.display = "inline-flex";
+        if (btnStop) btnStop.style.display = "none";
+        if (homeBtnStart) homeBtnStart.style.display = "inline-flex";
+        if (homeBtnStop) homeBtnStop.style.display = "none";
+        if (stopForm) stopForm.style.display = "none";
+        _wtPendingStopLog = null;
+    }
+
+    if (logs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="padding:14px;text-align:center;color:var(--text-muted);">No work sessions logged yet. Click Start Working when you begin!</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = logs.map(w => {
+        const timeRange = w.status === "active"
+            ? `${formatTimeShort(w.startedAt)} → Active`
+            : `${formatTimeShort(w.startedAt)} → ${formatTimeShort(w.endedAt)}`;
+        const dur = w.status === "active"
+            ? "In progress"
+            : formatDurationHuman(w.durationMinutes);
+        return `
+            <tr style="border-bottom:1px solid var(--border-light);">
+                <td style="padding:8px;white-space:nowrap;"><strong>${escapeHtml(w.date || "")}</strong></td>
+                <td style="padding:8px;white-space:nowrap;">${escapeHtml(timeRange)}</td>
+                <td style="padding:8px;white-space:nowrap;"><strong>${escapeHtml(dur)}</strong></td>
+                <td style="padding:8px;">${escapeHtml(w.summary || (w.status === "active" ? "Session in progress..." : "—"))}</td>
+                <td style="padding:8px;">${w.status === "active" ? `<span style="color:#047857;font-weight:800;">🟢 Active</span>` : `<span style="color:#475569;font-weight:700;">✓ Done</span>`}</td>
+            </tr>
+        `;
+    }).join("");
+}
+
+function renderAdminWorkLogsTab() {
+    const kpiEl = document.getElementById("admin-work-logs-kpis");
+    const tbody = document.getElementById("admin-work-logs-tbody");
+    const filterSel = document.getElementById("admin-work-logs-member-filter");
+    if (!kpiEl || !tbody) return;
+
+    const logs = Array.isArray(appTeamData.workLogs) ? appTeamData.workLogs : [];
+    const q = (document.getElementById("admin-work-logs-search")?.value || "").trim().toLowerCase();
+
+    if (filterSel) {
+        const prev = filterSel.value || "all";
+        const names = [...new Set(logs.map(w => w && w.memberName).filter(Boolean))].sort();
+        filterSel.innerHTML = `<option value="all">All Tracked Members</option>` +
+            names.map(n => `<option value="${escapeHtml(n)}"${prev === n ? " selected" : ""}>${escapeHtml(n)}</option>`).join("");
+    }
+    const selMember = filterSel ? filterSel.value : "all";
+
+    const filtered = logs.filter(w => {
+        if (!w) return false;
+        if (selMember !== "all" && w.memberName !== selMember) return false;
+        if (q) {
+            const hay = `${w.memberName || ""} ${w.memberRole || ""} ${w.date || ""} ${w.summary || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    const totalMins = filtered.reduce((sum, w) => sum + (Number(w.durationMinutes) || 0), 0);
+    const activeCount = filtered.filter(w => w.status === "active").length;
+    kpiEl.innerHTML = `
+        <div class="admin-summary-kpi"><span class="kpi-label">Logged Sessions</span><span class="kpi-val">${filtered.length}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Total Time Logged</span><span class="kpi-val" style="color:#059669;">${formatDurationHuman(totalMins)}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Active Timers Now</span><span class="kpi-val" style="color:#5b21b6;">${activeCount}</span></div>
+    `;
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">No work logs recorded yet. Enable "Work Timer & Log Tab" for a member to let them log sessions.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(w => {
+        const range = w.status === "active"
+            ? `${formatTimeShort(w.startedAt)} → Active`
+            : `${formatTimeShort(w.startedAt)} → ${formatTimeShort(w.endedAt)}`;
+        return `
+            <tr>
+                <td>
+                    <strong>${escapeHtml(w.memberName || "")}</strong>
+                    <div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(w.memberRole || "")}</div>
+                </td>
+                <td style="white-space:nowrap;">${escapeHtml(w.date || "")}</td>
+                <td style="white-space:nowrap;">${escapeHtml(range)}</td>
+                <td style="white-space:nowrap;"><strong style="color:#059669;">${w.status === "active" ? "In progress" : escapeHtml(formatDurationHuman(w.durationMinutes))}</strong></td>
+                <td>${escapeHtml(w.summary || (w.status === "active" ? "Working..." : "—"))}</td>
+                <td>${w.status === "active" ? `<span class="admin-role-chip is-ext">🟢 Active</span>` : `<span style="color:#475569;font-weight:700;font-size:0.75rem;">✓ Done</span>`}</td>
+            </tr>
+        `;
+    }).join("");
+}
+
+async function callWorkTimerAction(payload) {
+    if (!auth || !auth.currentUser) throw new Error("Please sign in first.");
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch("/api/member-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify(payload)
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.detail || json.error || `HTTP ${res.status}`);
+    return json;
+}
+
+if (typeof renderMemberPortal === "function") {
+    const _origRenderMemberPortalForWT = renderMemberPortal;
+    renderMemberPortal = function() {
+        _origRenderMemberPortalForWT();
+        renderMemberWorkTimerTab();
+    };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("admin-work-logs-search")?.addEventListener("input", renderAdminWorkLogsTab);
+    document.getElementById("admin-work-logs-member-filter")?.addEventListener("change", renderAdminWorkLogsTab);
+
+    document.getElementById("btn-wt-start")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-wt-start");
+        if (btn) btn.disabled = true;
+        setWtFeedback("", false);
+        try {
+            const json = await callWorkTimerAction({ action: "work_timer_start" });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (!Array.isArray(ctx.workLogs)) ctx.workLogs = [];
+            if (json.log && !ctx.workLogs.some(w => w && w.id === json.log.id)) {
+                ctx.workLogs.unshift(json.log);
+            }
+            setWtFeedback("✓ Work timer started & recorded on the server!", false);
+            renderMemberWorkTimerTab();
+        } catch (err) {
+            setWtFeedback(`❌ ${err.message}`, true);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    document.getElementById("btn-wt-stop")?.addEventListener("click", () => {
+        const logs = getMemberOwnWorkLogs();
+        const active = logs.find(w => w && w.status === "active");
+        if (!active) return;
+        _wtPendingStopLog = active;
+        const mins = Math.max(1, Math.round((Date.now() - new Date(active.startedAt).getTime()) / 60000));
+        const callout = document.getElementById("wt-elapsed-callout");
+        if (callout) callout.textContent = `You worked for ${formatDurationHuman(mins)} — tell us what you completed:`;
+        const stopForm = document.getElementById("wt-stop-summary-form");
+        if (stopForm) stopForm.style.display = "block";
+        const btnStop = document.getElementById("btn-wt-stop");
+        if (btnStop) btnStop.style.display = "none";
+        document.getElementById("wt-summary-input")?.focus();
+    });
+
+    document.getElementById("btn-wt-cancel-stop")?.addEventListener("click", () => {
+        _wtPendingStopLog = null;
+        const stopForm = document.getElementById("wt-stop-summary-form");
+        if (stopForm) stopForm.style.display = "none";
+        const btnStop = document.getElementById("btn-wt-stop");
+        if (btnStop) btnStop.style.display = "inline-flex";
+    });
+
+    document.getElementById("wt-stop-summary-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!_wtPendingStopLog) return;
+        const summary = (document.getElementById("wt-summary-input")?.value || "").trim();
+        if (!summary) {
+            setWtFeedback("Please enter what you worked on before saving.", true);
+            return;
+        }
+        const btn = document.getElementById("btn-wt-submit-log");
+        if (btn) btn.disabled = true;
+        setWtFeedback("", false);
+        try {
+            const json = await callWorkTimerAction({
+                action: "work_timer_stop",
+                logId: _wtPendingStopLog.id,
+                summary
+            });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (!Array.isArray(ctx.workLogs)) ctx.workLogs = [];
+            if (json.log) {
+                const idx = ctx.workLogs.findIndex(w => w && w.id === json.log.id);
+                if (idx >= 0) ctx.workLogs[idx] = json.log;
+                else ctx.workLogs.unshift(json.log);
+            }
+            _wtPendingStopLog = null;
+            document.getElementById("wt-summary-input").value = "";
+            setWtFeedback(`✓ Saved ${formatDurationHuman(json.log?.durationMinutes || 1)} work session to the backend log sheet!`, false);
+            renderMemberWorkTimerTab();
+        } catch (err) {
+            setWtFeedback(`❌ ${err.message}`, true);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+});
+
+
+/* ==========================================================================
+   OPT-IN DAILY 24H CHECK-IN, LEAVE CALENDAR (MAX 7/MONTH) & ADMIN DASHBOARD
+   ========================================================================== */
+function getClientIstToday() {
+    const ctx = window._memberPortalContext || {};
+    if (ctx.todayIst) return ctx.todayIst;
+    return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+}
+
+function getMemberOwnDailyData() {
+    const ctx = window._memberPortalContext || {};
+    if (!isServerVerifiedAdmin && Array.isArray(ctx.dailyUpdates) && Array.isArray(ctx.memberLeaves)) {
+        return { updates: ctx.dailyUpdates, leaves: ctx.memberLeaves };
+    }
+    if (!currentLoggedInMember) return { updates: [], leaves: [] };
+    const nameKey = String(currentLoggedInMember.name || "").trim().toLowerCase();
+    const match = (r) => r && ((r.memberId && r.memberId === currentLoggedInMember.id) || (!r.memberId && r.memberName && String(r.memberName).trim().toLowerCase() === nameKey));
+    return {
+        updates: (Array.isArray(appTeamData.dailyUpdates) ? appTeamData.dailyUpdates : []).filter(match),
+        leaves: (Array.isArray(appTeamData.memberLeaves) ? appTeamData.memberLeaves : []).filter(match)
+    };
+}
+
+let _dcTickInterval = null;
+
+function formatIstDeadlineLabel(isoDateStr) {
+    // Returns e.g. "30 December, 12:00 AM IST" for the midnight IST closing the given day
+    const parts = String(isoDateStr || "").split("-").map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return "12:00 AM IST";
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const nextUtc = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+    return `${nextUtc.getUTCDate()} ${months[nextUtc.getUTCMonth()]}, 12:00 AM IST`;
+}
+
+function getIstMidnightEndMs(isoDateStr) {
+    // Midnight IST (00:00 IST) at the END of isoDateStr (= next day 00:00 IST = UTC-5.5h)
+    const parts = String(isoDateStr || "").split("-").map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return Date.now();
+    const nextUtcMidnight = Date.UTC(parts[0], parts[1] - 1, parts[2] + 1, 0, 0, 0, 0);
+    return nextUtcMidnight - (5.5 * 60 * 60 * 1000);
+}
+
+function updateDailyCheckinCountdownUi(todayIso, isSubmitted, isOnLeave) {
+    const banner = document.getElementById("dc-deadline-banner");
+    const titleEl = document.getElementById("dc-deadline-title");
+    const subEl = document.getElementById("dc-deadline-sub");
+    const cdEl = document.getElementById("dc-deadline-countdown");
+    const tabBtn = document.getElementById("btn-portal-tab-tracker");
+    if (!banner || !titleEl || !subEl || !cdEl) return;
+
+    const nowMs = Date.now();
+    const endOfTodayMs = getIstMidnightEndMs(todayIso);
+    const todayDeadlineLabel = formatIstDeadlineLabel(todayIso);
+    const parts = todayIso.split("-").map(Number);
+    const tomorrowIso = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1)).toISOString().slice(0, 10);
+    const nextDeadlineLabel = formatIstDeadlineLabel(tomorrowIso);
+
+    const homeDcDeadline = document.getElementById("home-dc-deadline");
+    const homeDcCd = document.getElementById("home-dc-countdown");
+    const homeDcForm = document.getElementById("home-dc-quick-form");
+
+    if (isSubmitted) {
+        banner.style.borderColor = "rgba(16, 185, 129, 0.45)";
+        banner.style.background = "rgba(16, 185, 129, 0.1)";
+        titleEl.style.color = "#047857";
+        titleEl.textContent = `✅ Today's Update Submitted!`;
+        subEl.innerHTML = `You're safe from any automatic demerit today. Next deadline: <strong>${escapeHtml(nextDeadlineLabel)}</strong>.`;
+        cdEl.style.color = "#047857";
+        cdEl.style.borderColor = "rgba(16, 185, 129, 0.4)";
+        cdEl.textContent = "✓ Done for today";
+        if (tabBtn) tabBtn.textContent = "📋 Daily & Weekly Tracker ✓";
+        if (homeDcDeadline) homeDcDeadline.textContent = `Next deadline: ${nextDeadlineLabel}`;
+        if (homeDcCd) { homeDcCd.textContent = "✓ Submitted"; homeDcCd.className = "member-home-pill is-green"; }
+        if (homeDcForm) homeDcForm.style.display = "none";
+        return;
+    }
+
+    if (isOnLeave) {
+        banner.style.borderColor = "rgba(91, 33, 182, 0.4)";
+        banner.style.background = "rgba(91, 33, 182, 0.1)";
+        titleEl.style.color = "#5b21b6";
+        titleEl.textContent = `🏖️ Approved Leave Today`;
+        subEl.innerHTML = `No daily update needed today (auto-demerit skipped). Next deadline: <strong>${escapeHtml(nextDeadlineLabel)}</strong>.`;
+        cdEl.style.color = "#5b21b6";
+        cdEl.style.borderColor = "rgba(91, 33, 182, 0.35)";
+        cdEl.textContent = "On Leave";
+        if (tabBtn) tabBtn.textContent = "📋 Daily & Weekly Tracker (Leave)";
+        if (homeDcDeadline) homeDcDeadline.textContent = `Approved leave today • Next: ${nextDeadlineLabel}`;
+        if (homeDcCd) { homeDcCd.textContent = "On Leave"; homeDcCd.className = "member-home-pill is-purple"; }
+        if (homeDcForm) homeDcForm.style.display = "none";
+        return;
+    }
+
+    const remMs = Math.max(0, endOfTodayMs - nowMs);
+    const totalSec = Math.floor(remMs / 1000);
+    const hh = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+    const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+    const ss = String(totalSec % 60).padStart(2, "0");
+    const isUrgent = remMs < (2 * 60 * 60 * 1000);
+
+    banner.style.borderColor = isUrgent ? "rgba(220, 38, 38, 0.55)" : "rgba(245, 158, 11, 0.5)";
+    banner.style.background = isUrgent ? "rgba(239, 68, 68, 0.1)" : "rgba(245, 158, 11, 0.12)";
+    titleEl.style.color = isUrgent ? "#b91c1c" : "#92400e";
+    titleEl.textContent = `⏰ 24-Hour Deadline: ${todayDeadlineLabel}`;
+    subEl.innerHTML = `Submit what you worked on before <strong>${escapeHtml(todayDeadlineLabel)}</strong>, else an automatic <strong>-1 demerit</strong> will be recorded.`;
+    cdEl.style.color = isUrgent ? "#dc2626" : "#b45309";
+    cdEl.style.borderColor = isUrgent ? "rgba(220, 38, 38, 0.45)" : "rgba(245, 158, 11, 0.45)";
+    cdEl.textContent = remMs > 0 ? `${hh}h ${mm}m ${ss}s left` : "Deadline passed";
+    if (tabBtn) tabBtn.textContent = remMs > 0 ? `📋 Tracker · ${Number(hh)}h ${mm}m left` : "📋 Tracker !";
+    if (homeDcDeadline) homeDcDeadline.textContent = `Deadline: ${todayDeadlineLabel} (-1 if missed)`;
+    if (homeDcCd) {
+        homeDcCd.textContent = remMs > 0 ? `${hh}h ${mm}m ${ss}s left` : "Deadline passed";
+        homeDcCd.className = `member-home-pill ${isUrgent ? "is-red" : "is-amber"}`;
+    }
+    if (homeDcForm) homeDcForm.style.display = "block";
+}
+
+function renderMemberDailyCheckinTab() {
+    const badgeEl = document.getElementById("dc-today-badge");
+    const quotaEl = document.getElementById("dc-leave-quota-badge");
+    const leavesEl = document.getElementById("dc-my-leaves-list");
+    const tbody = document.getElementById("dc-my-updates-tbody");
+    const summaryInp = document.getElementById("dc-summary-input");
+    if (!badgeEl || !tbody) return;
+
+    if (_dcTickInterval) { clearInterval(_dcTickInterval); _dcTickInterval = null; }
+
+    const today = getClientIstToday();
+    const curMonth = today.slice(0, 7);
+    const { updates, leaves } = getMemberOwnDailyData();
+    const todayUpd = updates.find(u => u && u.date === today) || null;
+    const todayLeave = leaves.find(l => l && l.date === today) || null;
+    const monthLeaves = leaves.filter(l => l && String(l.date || "").startsWith(curMonth));
+
+    const dcEnabledFlag = Boolean((window._memberPortalContext && window._memberPortalContext.dailyCheckinEnabled) || (currentLoggedInMember && currentLoggedInMember.dailyCheckinEnabled));
+    if (dcEnabledFlag) {
+        updateDailyCheckinCountdownUi(today, Boolean(todayUpd), Boolean(todayLeave));
+        if (!todayUpd && !todayLeave) {
+            _dcTickInterval = setInterval(() => {
+                if (!currentLoggedInMember) { clearInterval(_dcTickInterval); _dcTickInterval = null; return; }
+                updateDailyCheckinCountdownUi(today, false, false);
+            }, 1000);
+        }
+    }
+
+    if (todayUpd) {
+        badgeEl.textContent = "✓ Submitted Today";
+        badgeEl.style.background = "rgba(16, 185, 129, 0.16)";
+        badgeEl.style.color = "#047857";
+        if (summaryInp && !summaryInp.value) summaryInp.value = todayUpd.summary || "";
+    } else if (todayLeave) {
+        badgeEl.textContent = "🏖️ On Leave Today";
+        badgeEl.style.background = "rgba(91, 33, 182, 0.14)";
+        badgeEl.style.color = "#5b21b6";
+    } else {
+        badgeEl.textContent = "⏳ Pending Today";
+        badgeEl.style.background = "rgba(245, 158, 11, 0.16)";
+        badgeEl.style.color = "#b45309";
+    }
+
+    const ctxDc = window._memberPortalContext || {};
+    const maxDays = (ctxDc.monthlyLeaveLimit !== undefined && ctxDc.monthlyLeaveLimit !== null && Number.isFinite(Number(ctxDc.monthlyLeaveLimit)))
+        ? Math.max(0, Math.min(31, Math.floor(Number(ctxDc.monthlyLeaveLimit))))
+        : (currentLoggedInMember && currentLoggedInMember.monthlyLeaveLimit !== undefined && currentLoggedInMember.monthlyLeaveLimit !== null && currentLoggedInMember.monthlyLeaveLimit !== ""
+            ? Math.max(0, Math.min(31, Math.floor(Number(currentLoggedInMember.monthlyLeaveLimit))))
+            : 7);
+    if (quotaEl) quotaEl.textContent = `${monthLeaves.length} / ${maxDays} days this month`;
+    const limitTxtEl = document.getElementById("dc-leave-limit-text");
+    if (limitTxtEl) limitTxtEl.textContent = `${maxDays} day${maxDays === 1 ? "" : "s"} per month`;
+
+    if (leavesEl) {
+        const sortedLeaves = leaves.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        leavesEl.innerHTML = sortedLeaves.length
+            ? sortedLeaves.slice(0, 10).map(l => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:8px;border:1px solid var(--border-light);font-size:0.78rem;">
+                    <span><strong>${escapeHtml(l.date)}</strong>${l.reason ? ` — ${escapeHtml(l.reason)}` : ""}</span>
+                    ${l.date >= today ? `<button type="button" class="btn-tiny btn-dc-cancel-leave" data-date="${escapeHtml(l.date)}" style="color:#dc2626;">Cancel</button>` : `<span style="color:var(--text-muted);font-size:0.7rem;">Past</span>`}
+                </div>
+            `).join("")
+            : `<div style="font-size:0.76rem;color:var(--text-muted);">No leave dates marked yet.</div>`;
+
+        leavesEl.querySelectorAll(".btn-dc-cancel-leave").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const dateStr = btn.getAttribute("data-date");
+                try {
+                    const json = await callWorkTimerAction({ action: "leave_remove", date: dateStr });
+                    const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+                    if (Array.isArray(json.leaves)) ctx.memberLeaves = json.leaves;
+                    renderMemberDailyCheckinTab();
+                } catch (err) {
+                    const fb = document.getElementById("dc-leave-feedback");
+                    if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message}`; }
+                }
+            });
+        });
+    }
+
+    const sortedUpdates = updates.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    tbody.innerHTML = sortedUpdates.length
+        ? sortedUpdates.map(u => `<tr style="border-bottom:1px solid var(--border-light);"><td style="padding:8px;white-space:nowrap;"><strong>${escapeHtml(u.date)}</strong></td><td style="padding:8px;">${escapeHtml(u.summary)}</td></tr>`).join("")
+        : `<tr><td colspan="2" style="padding:14px;text-align:center;color:var(--text-muted);">No daily updates submitted yet.</td></tr>`;
+}
+
+function renderAdminDailyCheckinsTab() {
+    const kpiEl = document.getElementById("admin-dc-kpis");
+    const statusTbody = document.getElementById("admin-dc-status-tbody");
+    const logTbody = document.getElementById("admin-dc-log-tbody");
+    if (!kpiEl || !statusTbody || !logTbody) return;
+
+    const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+    const curMonth = today.slice(0, 7);
+    const updates = Array.isArray(appTeamData.dailyUpdates) ? appTeamData.dailyUpdates : [];
+    const leaves = Array.isArray(appTeamData.memberLeaves) ? appTeamData.memberLeaves : [];
+    const autoDemerits = [
+        ...(Array.isArray(appTeamData.demerits) ? appTeamData.demerits : []),
+        ...(Array.isArray(appTeamData.externalDemerits) ? appTeamData.externalDemerits : [])
+    ].filter(d => d && d.isAuto);
+
+    const tracked = [
+        ...(Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []).map(m => ({ ...m, _group: "Core Committee", _pool: "core" })),
+        ...(Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers : []).map(m => ({ ...m, _group: m.role || "Volunteer", _pool: "external" }))
+    ].filter(m => m && m.dailyCheckinEnabled === true);
+
+    let subToday = 0, onLeaveToday = 0;
+    const rowsHtml = tracked.map(m => {
+        const hasU = updates.some(u => u && u.date === today && (u.memberId === m.id || u.memberName === m.name));
+        const hasL = leaves.some(l => l && l.date === today && (l.memberId === m.id || l.memberName === m.name));
+        const monthCnt = leaves.filter(l => l && String(l.date || "").startsWith(curMonth) && (l.memberId === m.id || l.memberName === m.name)).length;
+        const limitVal = (m.monthlyLeaveLimit !== undefined && m.monthlyLeaveLimit !== null && m.monthlyLeaveLimit !== "" && Number.isFinite(Number(m.monthlyLeaveLimit)))
+            ? Math.max(0, Math.min(31, Math.floor(Number(m.monthlyLeaveLimit))))
+            : 7;
+        if (hasU) subToday++;
+        else if (hasL) onLeaveToday++;
+        const badge = hasU
+            ? `<span style="color:#047857;font-weight:800;">✓ Submitted</span>`
+            : (hasL ? `<span style="color:#5b21b6;font-weight:800;">🏖️ Leave</span>` : `<span style="color:#b45309;font-weight:800;">⏳ Pending</span>`);
+        return `<tr><td><strong>${escapeHtml(m.name)}</strong><div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(m._group)}</div></td><td>${badge}</td><td style="white-space:nowrap;"><strong>${monthCnt}</strong> / <input type="number" class="admin-dc-limit-input" data-id="${escapeHtml(m.id)}" data-pool="${m._pool}" min="0" max="31" value="${limitVal}" title="Max holidays allowed per month (0–31)" style="width:52px;padding:3px 5px;border-radius:6px;border:1.5px solid var(--border-bold);font-weight:700;font-size:0.78rem;text-align:center;"></td></tr>`;
+    }).join("");
+
+    statusTbody.innerHTML = tracked.length
+        ? rowsHtml
+        : `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:16px;">No members enrolled yet. Click "📅 Check-In: ON" on any Core or Volunteer card.</td></tr>`;
+
+    statusTbody.querySelectorAll(".admin-dc-limit-input").forEach(inp => {
+        inp.addEventListener("change", () => {
+            const id = inp.getAttribute("data-id");
+            const pool = inp.getAttribute("data-pool");
+            const raw = parseInt(inp.value, 10);
+            const val = Number.isFinite(raw) ? Math.max(0, Math.min(31, raw)) : 7;
+            inp.value = String(val);
+            const arr = pool === "external" ? appTeamData.externalMembers : appTeamData.committeeMembers;
+            const target = Array.isArray(arr) ? arr.find(x => x && x.id === id) : null;
+            if (target) {
+                target.monthlyLeaveLimit = val;
+                saveTeamData();
+            }
+        });
+    });
+
+    kpiEl.innerHTML = `
+        <div class="admin-summary-kpi"><span class="kpi-label">Opt-In Members</span><span class="kpi-val">${tracked.length}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Submitted Today</span><span class="kpi-val" style="color:#059669;">${subToday}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">On Leave Today</span><span class="kpi-val" style="color:#5b21b6;">${onLeaveToday}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Pending Today</span><span class="kpi-val" style="color:#b45309;">${Math.max(0, tracked.length - subToday - onLeaveToday)}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Auto-Demerits</span><span class="kpi-val" style="color:#dc2626;">${autoDemerits.length}</span></div>
+    `;
+
+    const combined = [
+        ...updates.map(u => ({ memberName: u.memberName, date: u.date, text: `✓ ${u.summary}`, sortKey: u.submittedAt || u.date })),
+        ...leaves.map(l => ({ memberName: l.memberName, date: l.date, text: `🏖️ Leave${l.reason ? `: ${l.reason}` : ""}`, sortKey: l.createdAt || l.date }))
+    ].sort((a, b) => String(b.sortKey || "").localeCompare(String(a.sortKey || "")));
+
+    logTbody.innerHTML = combined.length
+        ? combined.slice(0, 60).map(item => `<tr><td><strong>${escapeHtml(item.memberName)}</strong></td><td style="white-space:nowrap;">${escapeHtml(item.date)}</td><td>${escapeHtml(item.text)}</td></tr>`).join("")
+        : `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:16px;">No updates or leaves recorded yet.</td></tr>`;
+}
+
+if (typeof renderMemberPortal === "function") {
+    const _prevRenderMemberPortalDC = renderMemberPortal;
+    renderMemberPortal = function() {
+        _prevRenderMemberPortalDC();
+        renderMemberDailyCheckinTab();
+    };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("dc-update-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fb = document.getElementById("dc-update-feedback");
+        const summary = (document.getElementById("dc-summary-input")?.value || "").trim();
+        if (!summary) return;
+        const btn = document.getElementById("btn-dc-submit-update");
+        if (btn) btn.disabled = true;
+        try {
+            const json = await callWorkTimerAction({ action: "daily_update_submit", summary });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (!Array.isArray(ctx.dailyUpdates)) ctx.dailyUpdates = [];
+            if (json.update) {
+                const idx = ctx.dailyUpdates.findIndex(u => u && u.date === json.update.date);
+                if (idx >= 0) ctx.dailyUpdates[idx] = json.update;
+                else ctx.dailyUpdates.unshift(json.update);
+            }
+            if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = "✓ Today's update saved!"; }
+            renderMemberDailyCheckinTab();
+        } catch (err) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message}`; }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    document.getElementById("dc-leave-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fb = document.getElementById("dc-leave-feedback");
+        const dateVal = document.getElementById("dc-leave-date")?.value || "";
+        const reason = (document.getElementById("dc-leave-reason")?.value || "").trim();
+        if (!dateVal) return;
+        const btn = document.getElementById("btn-dc-apply-leave");
+        if (btn) btn.disabled = true;
+        try {
+            const json = await callWorkTimerAction({ action: "leave_apply", dates: [dateVal], reason });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (Array.isArray(json.leaves)) ctx.memberLeaves = json.leaves;
+            document.getElementById("dc-leave-reason").value = "";
+            if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = `✓ Marked unavailable on ${dateVal}.`; }
+            renderMemberDailyCheckinTab();
+        } catch (err) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message}`; }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+});
+
+
+/* ==========================================================================
+   KEY RESPONSIBILITIES & WEEKLY OBJECTIVES (ADMIN + MEMBER PORTAL)
+   ========================================================================== */
+function getAllAdminPeopleList() {
+    ensureExternalCollections();
+    const core = (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []).map(m => ({ ...m, _group: "core", _label: m.desc || "Core Committee" }));
+    const ext = appTeamData.externalMembers.map(m => ({ ...m, _group: "external", _label: m.role || "Volunteer" }));
+    return core.concat(ext).filter(m => m && m.id && m.name);
+}
+
+function getMemberOwnResponsibilities() {
+    const ctx = window._memberPortalContext || {};
+    if (!isServerVerifiedAdmin && Array.isArray(ctx.memberResponsibilities)) {
+        return ctx.memberResponsibilities;
+    }
+    if (!currentLoggedInMember) return [];
+    const all = Array.isArray(appTeamData.memberResponsibilities) ? appTeamData.memberResponsibilities : [];
+    const nameKey = String(currentLoggedInMember.name || "").trim().toLowerCase();
+    return all.filter(r => r && (
+        (r.memberId && r.memberId === currentLoggedInMember.id) ||
+        (!r.memberId && r.memberName && String(r.memberName).trim().toLowerCase() === nameKey)
+    ));
+}
+
+const IU_DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const IU_MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function getTaskIsoDate(item) {
+    if (item && /^\d{4}-\d{2}-\d{2}$/.test(String(item.taskDate || "").trim())) {
+        return String(item.taskDate).trim();
+    }
+    if (item && item.createdAt) {
+        const ms = new Date(item.createdAt).getTime();
+        if (Number.isFinite(ms)) return new Date(ms + 5.5 * 3600000).toISOString().slice(0, 10);
+    }
+    return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+}
+
+function formatTaskDateParts(isoDate) {
+    const m = String(isoDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return { dateLabel: isoDate || "—", dayLabel: "—" };
+    const y = Number(m[1]), mo = Number(m[2]) - 1, d = Number(m[3]);
+    const utc = new Date(Date.UTC(y, mo, d));
+    return {
+        dateLabel: `${String(d).padStart(2, "0")} ${IU_MONTH_SHORT[mo] || ""} ${y}`,
+        dayLabel: IU_DAY_SHORT[utc.getUTCDay()] || "—"
+    };
+}
+
+function getTodayIstIso() {
+    return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+}
+
+function renderSlateRowHtml(item, opts) {
+    const isDone = item.status === "done";
+    const canDel = !opts.readOnly && (opts.isAdmin || (opts.canSelfFill && item.createdBy === "member"));
+    const controls = opts.readOnly
+        ? `<span class="iu-slate-status-dot">${isDone ? "✅" : item.status === "in_progress" ? "🔄" : "⏳"}</span>`
+        : `<div class="iu-slate-controls">
+            <select class="resp-status-select ${opts.statusCls}" data-id="${escapeHtml(item.id)}" aria-label="Task status">
+                <option value="pending"${item.status === "pending" ? " selected" : ""}>Pending</option>
+                <option value="in_progress"${item.status === "in_progress" ? " selected" : ""}>In Progress</option>
+                <option value="done"${item.status === "done" ? " selected" : ""}>Done</option>
+            </select>
+            ${canDel ? `<button type="button" class="iu-slate-del-btn ${opts.delCls}" data-id="${escapeHtml(item.id)}" title="Delete">&times;</button>` : ""}
+           </div>`;
+    return `
+        <div class="iu-slate-row${isDone ? " is-done" : ""}">
+            <div class="iu-slate-row-main">
+                ${opts.showOwner && item.memberName ? `<span class="iu-slate-owner">${escapeHtml(item.memberName)}</span>` : ""}
+                <span class="iu-slate-row-text">${escapeHtml(item.title)}</span>
+                ${item.weekLabel ? `<span class="iu-slate-week">${escapeHtml(item.weekLabel)}</span>` : ""}
+            </div>
+            ${controls}
+        </div>
+    `;
+}
+
+function renderDailyTableRowsHtml(dailyItems, opts) {
+    if (!dailyItems.length) {
+        return `<tr><td colspan="3" class="iu-slate-empty">No daily tasks recorded yet.</td></tr>`;
+    }
+    const sorted = [...dailyItems].sort((a, b) => getTaskIsoDate(b).localeCompare(getTaskIsoDate(a)));
+    return sorted.map(item => {
+        const isDone = item.status === "done";
+        const { dateLabel, dayLabel } = formatTaskDateParts(getTaskIsoDate(item));
+        const canDel = !opts.readOnly && (opts.isAdmin || (opts.canSelfFill && item.createdBy === "member"));
+        const controls = opts.readOnly
+            ? `<span class="iu-slate-status-dot">${isDone ? "✅" : item.status === "in_progress" ? "🔄" : "⏳"}</span>`
+            : `<div class="iu-slate-controls">
+                <select class="resp-status-select ${opts.statusCls}" data-id="${escapeHtml(item.id)}" aria-label="Task status">
+                    <option value="pending"${item.status === "pending" ? " selected" : ""}>Pending</option>
+                    <option value="in_progress"${item.status === "in_progress" ? " selected" : ""}>In Progress</option>
+                    <option value="done"${item.status === "done" ? " selected" : ""}>Done</option>
+                </select>
+                ${canDel ? `<button type="button" class="iu-slate-del-btn ${opts.delCls}" data-id="${escapeHtml(item.id)}" title="Delete">&times;</button>` : ""}
+               </div>`;
+        return `
+            <tr class="${isDone ? "is-done" : ""}">
+                <td class="iu-slate-date">${escapeHtml(dateLabel)}</td>
+                <td class="iu-slate-day">${escapeHtml(dayLabel)}</td>
+                <td>
+                    <div class="iu-slate-task-cell">
+                        <div class="iu-slate-row-main">
+                            ${opts.showOwner && item.memberName ? `<span class="iu-slate-owner">${escapeHtml(item.memberName)}</span>` : ""}
+                            <span class="iu-slate-row-text">${escapeHtml(item.title)}</span>
+                        </div>
+                        ${controls}
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+function renderRespCardHtml(item, opts) {
+    return renderSlateRowHtml(item, opts);
+}
+
+function renderMemberResponsibilitiesTab() {
+    const badgeEl = document.getElementById("resp-portal-progress-badge");
+    const subEl = document.getElementById("resp-portal-subtitle");
+    const selfForm = document.getElementById("resp-self-form");
+    const dailyForm = document.getElementById("resp-daily-form");
+    const dailyDateInp = document.getElementById("resp-daily-date");
+    const weeklyList = document.getElementById("resp-portal-weekly-list");
+    const weeklyCount = document.getElementById("resp-weekly-count");
+    const keyWrap = document.getElementById("resp-portal-key-wrap");
+    const keyList = document.getElementById("resp-portal-key-list");
+    const dailyTbody = document.getElementById("resp-portal-daily-tbody");
+    const dailyCount = document.getElementById("resp-daily-count");
+    const dailyBadge = document.getElementById("resp-daily-req-badge");
+    if (!weeklyList || !dailyTbody || !currentLoggedInMember) return;
+
+    const ctx = window._memberPortalContext || {};
+    const canSelfFill = Boolean(ctx.responsibilitiesSelfFill || currentLoggedInMember.responsibilitiesSelfFill);
+    const dailyMandatory = Boolean(ctx.dailyTaskMandatory || currentLoggedInMember.dailyTaskMandatory);
+
+    if (selfForm) selfForm.style.display = canSelfFill ? "flex" : "none";
+    if (dailyForm) dailyForm.style.display = canSelfFill ? "flex" : "none";
+    if (dailyDateInp && !dailyDateInp.value) dailyDateInp.value = ctx.todayIst || getTodayIstIso();
+
+    if (subEl) {
+        const dailyNote = dailyMandatory ? "Daily tasks are mandatory for your account." : "Daily tasks are optional.";
+        subEl.textContent = canSelfFill
+            ? `Weekly tasks are mandatory. ${dailyNote} Use the quick-add rows below to update your slate.`
+            : `Weekly tasks are mandatory. ${dailyNote} Mark progress status as you complete each item.`;
+    }
+    if (dailyBadge) {
+        dailyBadge.textContent = dailyMandatory ? "MANDATORY" : "OPTIONAL";
+        dailyBadge.className = `iu-req-badge ${dailyMandatory ? "is-mandatory" : "is-optional"}`;
+    }
+
+    const items = getMemberOwnResponsibilities();
+    const doneCnt = items.filter(x => x && x.status === "done").length;
+    if (badgeEl) badgeEl.textContent = `${doneCnt} / ${items.length} Done`;
+
+    const keys = items.filter(x => x && x.periodType === "key");
+    const weeklies = items.filter(x => x && (!x.periodType || x.periodType === "weekly"));
+    const dailies = items.filter(x => x && x.periodType === "daily");
+
+    if (weeklyCount) weeklyCount.textContent = `${weeklies.length} ${weeklies.length === 1 ? "task" : "tasks"}`;
+    if (dailyCount) dailyCount.textContent = `${dailies.length} ${dailies.length === 1 ? "row" : "rows"}`;
+
+    // Populate clean READ-ONLY plain-slate summary on Today & Home
+    const sumBadge = document.getElementById("home-resp-summary-badge");
+    const sumWeekly = document.getElementById("home-resp-summary-weekly");
+    const sumDailyTbody = document.getElementById("home-resp-summary-daily-tbody");
+    const sumDailyBadge = document.getElementById("home-resp-daily-req-badge");
+    if (sumBadge) sumBadge.textContent = `${doneCnt} / ${items.length} Done`;
+    if (sumDailyBadge) {
+        sumDailyBadge.textContent = dailyMandatory ? "MANDATORY" : "OPTIONAL";
+        sumDailyBadge.className = `iu-req-badge ${dailyMandatory ? "is-mandatory" : "is-optional"}`;
+    }
+    if (sumWeekly) {
+        const homeWeeklyAll = weeklies.concat(keys);
+        sumWeekly.innerHTML = homeWeeklyAll.length
+            ? homeWeeklyAll.map(i => renderSlateRowHtml(i, { readOnly: true, showOwner: false })).join("")
+            : `<div class="iu-slate-empty">No weekly tasks added yet.</div>`;
+    }
+    if (sumDailyTbody) {
+        sumDailyTbody.innerHTML = renderDailyTableRowsHtml(dailies, { readOnly: true, showOwner: false });
+    }
+
+    const opts = { isAdmin: false, canSelfFill, readOnly: false, showOwner: false, statusCls: "resp-member-status", delCls: "resp-member-del" };
+    weeklyList.innerHTML = weeklies.length
+        ? weeklies.map(i => renderSlateRowHtml(i, opts)).join("")
+        : `<div class="iu-slate-empty">No weekly tasks added yet.${canSelfFill ? " Add your mandatory weekly task below." : ""}</div>`;
+    if (keyWrap && keyList) {
+        keyWrap.style.display = keys.length ? "block" : "none";
+        keyList.innerHTML = keys.map(i => renderSlateRowHtml(i, opts)).join("");
+    }
+    dailyTbody.innerHTML = renderDailyTableRowsHtml(dailies, opts);
+
+    document.querySelectorAll("#home-card-responsibilities .resp-member-status").forEach(sel => {
+        sel.addEventListener("change", async () => {
+            try {
+                const json = await callWorkTimerAction({ action: "responsibility_save", id: sel.getAttribute("data-id"), status: sel.value });
+                const pCtx = window._memberPortalContext || (window._memberPortalContext = {});
+                if (Array.isArray(json.items)) pCtx.memberResponsibilities = json.items;
+                renderMemberResponsibilitiesTab();
+            } catch (err) {
+                alert(err.message || "Could not update status.");
+                renderMemberResponsibilitiesTab();
+            }
+        });
+    });
+
+    document.querySelectorAll("#home-card-responsibilities .resp-member-del").forEach(btn => {
+        btn.addEventListener("click", async () => {
+            if (!confirm("Delete this task?")) return;
+            try {
+                const json = await callWorkTimerAction({ action: "responsibility_delete", id: btn.getAttribute("data-id") });
+                const pCtx = window._memberPortalContext || (window._memberPortalContext = {});
+                if (Array.isArray(json.items)) pCtx.memberResponsibilities = json.items;
+                renderMemberResponsibilitiesTab();
+            } catch (err) {
+                alert(err.message || "Could not delete task.");
+            }
+        });
+    });
+}
+
+function renderAdminResponsibilitiesTab() {
+    const kpiEl = document.getElementById("admin-resp-kpis");
+    const memSel = document.getElementById("admin-resp-member");
+    const filterMem = document.getElementById("admin-resp-filter-member");
+    const listEl = document.getElementById("admin-resp-list");
+    const dateInp = document.getElementById("admin-resp-date");
+    if (!kpiEl || !listEl) return;
+    if (dateInp && !dateInp.value) dateInp.value = getTodayIstIso();
+
+    const people = getAllAdminPeopleList();
+    if (memSel) {
+        const prev = memSel.value;
+        memSel.innerHTML = people.length
+            ? people.map(p => `<option value="${escapeHtml(p.id)}" data-group="${p._group}">${escapeHtml(p.name)} (${escapeHtml(p._label)})</option>`).join("")
+            : `<option value="">Add a member or volunteer first</option>`;
+        if (prev && people.some(p => p.id === prev)) memSel.value = prev;
+    }
+    if (filterMem) {
+        const prevF = filterMem.value || "all";
+        filterMem.innerHTML = `<option value="all">All People</option>` +
+            people.map(p => `<option value="${escapeHtml(p.id)}"${prevF === p.id ? " selected" : ""}>${escapeHtml(p.name)}</option>`).join("");
+    }
+
+    const items = Array.isArray(appTeamData.memberResponsibilities) ? appTeamData.memberResponsibilities : [];
+    const q = (document.getElementById("admin-resp-search")?.value || "").trim().toLowerCase();
+    const selMem = filterMem ? filterMem.value : "all";
+    const selSt = document.getElementById("admin-resp-filter-status")?.value || "all";
+
+    const filtered = items.filter(r => {
+        if (!r) return false;
+        if (selMem !== "all" && r.memberId !== selMem) return false;
+        if (selSt !== "all" && r.status !== selSt) return false;
+        if (q && !`${r.memberName || ""} ${r.title || ""} ${r.weekLabel || ""} ${r.taskDate || ""} ${r.notes || ""}`.toLowerCase().includes(q)) return false;
+        return true;
+    });
+
+    const totalDone = items.filter(r => r && r.status === "done").length;
+    const weeklyCnt = items.filter(r => r && (!r.periodType || r.periodType === "weekly")).length;
+    const dailyCnt = items.filter(r => r && r.periodType === "daily").length;
+    kpiEl.innerHTML = `
+        <div class="admin-summary-kpi"><span class="kpi-label">Total Tasks</span><span class="kpi-val">${items.length}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Weekly Tasks</span><span class="kpi-val" style="color:#0f766e;">${weeklyCnt}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Daily Tasks</span><span class="kpi-val" style="color:#4338ca;">${dailyCnt}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Completed</span><span class="kpi-val" style="color:#059669;">${totalDone}</span></div>
+    `;
+
+    const weeklies = filtered.filter(r => r && (!r.periodType || r.periodType === "weekly"));
+    const keys = filtered.filter(r => r && r.periodType === "key");
+    const dailies = filtered.filter(r => r && r.periodType === "daily");
+    const opts = { isAdmin: true, canSelfFill: true, readOnly: false, showOwner: true, statusCls: "resp-admin-status", delCls: "resp-admin-del" };
+
+    listEl.innerHTML = `
+        <div class="iu-slate-box">
+            <div class="iu-slate-head">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="iu-slate-title">📅 Weekly Tasks</span>
+                    <span class="iu-req-badge is-mandatory">MANDATORY</span>
+                </div>
+                <span class="iu-slate-meta">${weeklies.length} ${weeklies.length === 1 ? "task" : "tasks"}</span>
+            </div>
+            <div class="iu-slate-rows">
+                ${weeklies.length ? weeklies.map(r => renderSlateRowHtml(r, opts)).join("") : `<div class="iu-slate-empty">No weekly tasks match your filter.</div>`}
+            </div>
+            ${keys.length ? `<div style="border-top:1px dashed var(--border-light);"><div class="iu-slate-subhead">⭐ Key Responsibilities</div><div class="iu-slate-rows">${keys.map(r => renderSlateRowHtml(r, opts)).join("")}</div></div>` : ""}
+        </div>
+        <div class="iu-slate-box">
+            <div class="iu-slate-head">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="iu-slate-title">📆 Daily Tasks Log</span>
+                    <span class="iu-req-badge is-optional">OPTIONAL / PER-PERSON</span>
+                </div>
+                <span class="iu-slate-meta">${dailies.length} ${dailies.length === 1 ? "row" : "rows"}</span>
+            </div>
+            <div class="iu-slate-table-wrap">
+                <table class="iu-slate-table">
+                    <thead>
+                        <tr>
+                            <th style="width:118px;">Date</th>
+                            <th style="width:76px;">Day</th>
+                            <th>Task</th>
+                        </tr>
+                    </thead>
+                    <tbody>${renderDailyTableRowsHtml(dailies, opts)}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    listEl.querySelectorAll(".resp-admin-status").forEach(sel => {
+        sel.addEventListener("change", () => {
+            const id = sel.getAttribute("data-id");
+            const target = appTeamData.memberResponsibilities.find(x => x && x.id === id);
+            if (!target) return;
+            target.status = sel.value;
+            target.updatedAt = new Date().toISOString();
+            saveTeamData();
+            renderAdminResponsibilitiesTab();
+        });
+    });
+
+    listEl.querySelectorAll(".resp-admin-del").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            if (!confirm("Delete this task?")) return;
+            appTeamData.memberResponsibilities = appTeamData.memberResponsibilities.filter(x => !(x && x.id === id));
+            saveTeamData();
+            renderAdminResponsibilitiesTab();
+        });
+    });
+}
+
+if (typeof renderMemberPortal === "function") {
+    const _prevRenderMemberPortalResp = renderMemberPortal;
+    renderMemberPortal = function() {
+        _prevRenderMemberPortalResp();
+        renderMemberResponsibilitiesTab();
+    };
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("admin-resp-search")?.addEventListener("input", renderAdminResponsibilitiesTab);
+    document.getElementById("admin-resp-filter-member")?.addEventListener("change", renderAdminResponsibilitiesTab);
+    document.getElementById("admin-resp-filter-status")?.addEventListener("change", renderAdminResponsibilitiesTab);
+
+    const adminRespTypeSel = document.getElementById("admin-resp-type");
+    const syncAdminRespTypeFields = () => {
+        const isDaily = adminRespTypeSel && adminRespTypeSel.value === "daily";
+        const dWrap = document.getElementById("admin-resp-date-wrap");
+        const wWrap = document.getElementById("admin-resp-week-wrap");
+        if (dWrap) dWrap.style.display = isDaily ? "" : "none";
+        if (wWrap) wWrap.style.display = isDaily ? "none" : "";
+    };
+    adminRespTypeSel?.addEventListener("change", syncAdminRespTypeFields);
+    syncAdminRespTypeFields();
+
+    document.getElementById("admin-resp-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const memId = document.getElementById("admin-resp-member")?.value || "";
+        const person = getAllAdminPeopleList().find(p => p.id === memId);
+        const title = (document.getElementById("admin-resp-title")?.value || "").trim();
+        const fb = document.getElementById("admin-resp-feedback");
+        if (!person || !title) return;
+        const rawType = document.getElementById("admin-resp-type")?.value || "weekly";
+        const periodType = ["weekly", "daily", "key"].includes(rawType) ? rawType : "weekly";
+        const weekLabel = periodType === "daily" ? "" : (document.getElementById("admin-resp-week")?.value || "").trim();
+        const taskDate = periodType === "daily" ? ((document.getElementById("admin-resp-date")?.value || "").trim() || getTodayIstIso()) : "";
+        const notes = (document.getElementById("admin-resp-notes")?.value || "").trim();
+        const autoEnable = Boolean(document.getElementById("admin-resp-auto-enable")?.checked);
+        const ts = new Date().toISOString();
+
+        if (!Array.isArray(appTeamData.memberResponsibilities)) appTeamData.memberResponsibilities = [];
+        appTeamData.memberResponsibilities.unshift({
+            id: "resp-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+            memberId: person.id,
+            memberName: person.name,
+            memberGroup: person._group,
+            title,
+            periodType,
+            weekLabel,
+            ...(taskDate ? { taskDate } : {}),
+            notes,
+            status: "pending",
+            createdBy: "admin",
+            createdAt: ts,
+            updatedAt: ts
+        });
+
+        if (autoEnable) {
+            const arr = person._group === "external" ? appTeamData.externalMembers : appTeamData.committeeMembers;
+            const rawMem = Array.isArray(arr) ? arr.find(x => x && x.id === person.id) : null;
+            if (rawMem) rawMem.responsibilitiesEnabled = true;
+        }
+
+        document.getElementById("admin-resp-title").value = "";
+        document.getElementById("admin-resp-notes").value = "";
+        saveTeamData();
+        renderAdminResponsibilitiesTab();
+        if (fb) {
+            fb.style.display = "block";
+            fb.style.color = "#059669";
+            fb.textContent = `✓ Assigned to ${person.name}!`;
+            setTimeout(() => { fb.style.display = "none"; }, 3000);
+        }
+    });
+
+    document.getElementById("resp-self-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = (document.getElementById("resp-self-title")?.value || "").trim();
+        const fb = document.getElementById("resp-self-feedback");
+        if (!title) return;
+        const btn = document.getElementById("btn-resp-self-add");
+        if (btn) btn.disabled = true;
+        try {
+            const json = await callWorkTimerAction({
+                action: "responsibility_save",
+                title,
+                periodType: document.getElementById("resp-self-type")?.value || "weekly",
+                weekLabel: (document.getElementById("resp-self-week")?.value || "").trim(),
+                status: "pending"
+            });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (Array.isArray(json.items)) ctx.memberResponsibilities = json.items;
+            document.getElementById("resp-self-title").value = "";
+            if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = "✓ Added to weekly slate!"; setTimeout(() => { fb.style.display = "none"; }, 3000); }
+            renderMemberResponsibilitiesTab();
+        } catch (err) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message}`; }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+
+    document.getElementById("resp-daily-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = (document.getElementById("resp-daily-title")?.value || "").trim();
+        const taskDate = (document.getElementById("resp-daily-date")?.value || "").trim() || getTodayIstIso();
+        const fb = document.getElementById("resp-self-feedback");
+        if (!title) return;
+        const btn = document.getElementById("btn-resp-daily-add");
+        if (btn) btn.disabled = true;
+        try {
+            const json = await callWorkTimerAction({
+                action: "responsibility_save",
+                title,
+                periodType: "daily",
+                taskDate,
+                status: "pending"
+            });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (Array.isArray(json.items)) ctx.memberResponsibilities = json.items;
+            document.getElementById("resp-daily-title").value = "";
+            if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = "✓ Added to daily task table!"; setTimeout(() => { fb.style.display = "none"; }, 3000); }
+            renderMemberResponsibilitiesTab();
+        } catch (err) {
+            if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message}`; }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+});
+
+
+/* ==========================================================================
+   ADMIN READ-ONLY MEMBER / VOLUNTEER PORTAL PREVIEW MODAL
+   ========================================================================== */
+let _iuPvState = { member: null, group: "core", activeTab: "home" };
+
+function buildPreviewMemberDraftFromDrawer() {
+    const id = (document.getElementById("iu-ep-id")?.value || "").trim();
+    const g = document.getElementById("iu-ep-group")?.value === "external" ? "external" : "core";
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const base = pool.find(x => x && x.id === id);
+    if (!base) return null;
+    const vaultOverrides = {};
+    document.querySelectorAll("#iu-ep-vault-overrides select[data-ep-vault-key]").forEach(sel => {
+        const k = sel.getAttribute("data-ep-vault-key");
+        if (sel.value === "show") vaultOverrides[k] = true;
+        else if (sel.value === "hide") vaultOverrides[k] = false;
+    });
+    const rawLeave = document.getElementById("iu-ep-leave-limit")?.value;
+    const rawTerm = document.getElementById("iu-ep-term-limit")?.value;
+    return {
+        ...base,
+        name: (document.getElementById("iu-ep-name")?.value || "").trim() || base.name,
+        role: g === "external" ? ((document.getElementById("iu-ep-role")?.value || "").trim() || base.role) : base.role,
+        desc: g === "core" ? ((document.getElementById("iu-ep-role")?.value || "").trim() || base.desc) : base.desc,
+        offerLetterUrl: (document.getElementById("iu-ep-offer-url")?.value || "").trim(),
+        offerLockOverride: document.getElementById("iu-ep-offer-lock")?.value || "inherit",
+        offerMinPointsOverride: (document.getElementById("iu-ep-offer-min-pts")?.value || "") !== "" ? Math.max(0, parseInt(document.getElementById("iu-ep-offer-min-pts").value, 10) || 0) : null,
+        vaultOverrides,
+        workTimerEnabled: Boolean(document.getElementById("iu-ep-work-timer")?.checked),
+        dailyCheckinEnabled: Boolean(document.getElementById("iu-ep-daily-checkin")?.checked),
+        responsibilitiesEnabled: Boolean(document.getElementById("iu-ep-resp-enabled")?.checked),
+        responsibilitiesSelfFill: Boolean(document.getElementById("iu-ep-resp-selffill")?.checked),
+        dailyTaskMandatory: Boolean(document.getElementById("iu-ep-daily-task-mandatory")?.checked),
+        monthlyLeaveLimit: Number.isFinite(parseInt(rawLeave, 10)) ? Math.max(0, Math.min(31, parseInt(rawLeave, 10))) : 7,
+        terminationDemeritLimit: Number.isFinite(parseInt(rawTerm, 10)) ? Math.max(1, Math.min(999, parseInt(rawTerm, 10))) : 32
+    };
+}
+
+function renderAdminPortalPreviewContent() {
+    const sb = document.getElementById("iu-pv-sidebar");
+    const main = document.getElementById("iu-pv-main");
+    const m = _iuPvState.member;
+    const g = _iuPvState.group;
+    if (!sb || !main || !m) return;
+
+    const isExt = g === "external";
+    const wtOn = Boolean(m.workTimerEnabled);
+    const dcOn = Boolean(m.dailyCheckinEnabled);
+    const respOn = Boolean(m.responsibilitiesEnabled);
+    const selfFill = Boolean(m.responsibilitiesSelfFill);
+    const dailyMand = Boolean(m.dailyTaskMandatory);
+    const anyTracker = wtOn || dcOn || respOn;
+    const leaveMax = Number.isFinite(Number(m.monthlyLeaveLimit)) ? Number(m.monthlyLeaveLimit) : 7;
+    const termLim = Number.isFinite(Number(m.terminationDemeritLimit)) && Number(m.terminationDemeritLimit) >= 1 ? Number(m.terminationDemeritLimit) : 32;
+    const pts = typeof getMemberPointsForGroup === "function" ? getMemberPointsForGroup(m, g) : 0;
+    const neg = typeof getMemberNegativeTotal === "function" ? getMemberNegativeTotal(m, g) : 0;
+    const warn = typeof getMemberWarningCount === "function" ? getMemberWarningCount(m, g) : 0;
+
+    if (!anyTracker && _iuPvState.activeTab === "tracker") _iuPvState.activeTab = "home";
+    if (isExt && _iuPvState.activeTab === "leaderboard") _iuPvState.activeTab = "home";
+
+    const items = (Array.isArray(appTeamData.memberResponsibilities) ? appTeamData.memberResponsibilities : [])
+        .filter(r => r && (r.memberId === m.id || (!r.memberId && String(r.memberName || "").trim().toLowerCase() === String(m.name || "").trim().toLowerCase())));
+    const weeklies = items.filter(x => !x.periodType || x.periodType === "weekly");
+    const keys = items.filter(x => x.periodType === "key");
+    const dailies = items.filter(x => x.periodType === "daily");
+    const doneCnt = items.filter(x => x.status === "done").length;
+
+    const btnCls = (t) => `iu-pv-sb-btn${_iuPvState.activeTab === t ? " active" : ""}`;
+    sb.innerHTML = `
+        <div class="iu-pv-sb-group">Home</div>
+        <button type="button" class="${btnCls("home")}" data-pv-tab="home">🏠 Today &amp; Home</button>
+        ${anyTracker ? `<div class="iu-pv-sb-group">Work &amp; Tracking</div><button type="button" class="${btnCls("tracker")}" data-pv-tab="tracker">📋 Daily &amp; Weekly Tracker</button>` : ""}
+        ${!isExt ? `<div class="iu-pv-sb-group">Community</div><button type="button" class="${btnCls("leaderboard")}" data-pv-tab="leaderboard">🏆 Team Leaderboard</button>` : ""}
+        <div class="iu-pv-sb-group">Account</div>
+        <button type="button" class="${btnCls("vault")}" data-pv-tab="vault">💎 Career Vault</button>
+        <button type="button" class="${btnCls("accountability")}" data-pv-tab="accountability">⚖️ Accountability</button>
+    `;
+    sb.querySelectorAll("[data-pv-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            _iuPvState.activeTab = btn.getAttribute("data-pv-tab");
+            renderAdminPortalPreviewContent();
+        });
+    });
+
+    if (_iuPvState.activeTab === "home") {
+        main.innerHTML = `
+            ${(wtOn || dcOn) ? `<div class="iu-pv-comp-bar"><strong>COMPULSORY:</strong> Complete enabled tracking actions daily. Missing costs <strong>-1</strong> negative point. Full guidelines are under <strong>Accountability</strong>.</div>` : ""}
+            ${(wtOn || dcOn) ? `
+                <div class="iu-slate-grid" style="margin-top:0;">
+                    ${wtOn ? `<div class="iu-pv-card"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>⏱ Clock-In / Clock-Out</strong><span class="iu-req-badge is-mandatory">COMPULSORY</span></div><div style="font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums;margin:8px 0;">00:00:00</div><span style="font-size:0.74rem;color:var(--text-muted);">Live session timer button visible here.</span></div>` : ""}
+                    ${dcOn ? `<div class="iu-pv-card"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>📅 24-Hour Work Update</strong><span class="iu-req-badge is-mandatory">COMPULSORY</span></div><div style="font-size:0.78rem;font-weight:800;color:#b45309;margin:6px 0;">Deadline: 12:00 AM IST tonight</div><span style="font-size:0.74rem;color:var(--text-muted);">Quick submit box &amp; live countdown shown here.</span></div>` : ""}
+                </div>
+            ` : ""}
+            ${respOn ? `
+                <div class="iu-pv-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                        <strong>🎯 Tasks Summary (Read-Only on Home)</strong>
+                        <span style="font-size:0.72rem;font-weight:800;color:#0f766e;">${doneCnt} / ${items.length} Done</span>
+                    </div>
+                    <div class="iu-slate-grid" style="margin-top:0;">
+                        <div class="iu-slate-box">
+                            <div class="iu-slate-head"><span class="iu-slate-title">Weekly Tasks</span><span class="iu-req-badge is-mandatory">MANDATORY</span></div>
+                            <div class="iu-slate-rows">${weeklies.concat(keys).length ? weeklies.concat(keys).map(i => renderSlateRowHtml(i, { readOnly: true })).join("") : `<div class="iu-slate-empty">No weekly tasks yet.</div>`}</div>
+                        </div>
+                        <div class="iu-slate-box">
+                            <div class="iu-slate-head"><span class="iu-slate-title">Daily Tasks</span><span class="iu-req-badge ${dailyMand ? "is-mandatory" : "is-optional"}">${dailyMand ? "MANDATORY" : "OPTIONAL"}</span></div>
+                            <div class="iu-slate-table-wrap"><table class="iu-slate-table"><thead><tr><th>Date</th><th>Day</th><th>Task</th></tr></thead><tbody>${renderDailyTableRowsHtml(dailies, { readOnly: true })}</tbody></table></div>
+                        </div>
+                    </div>
+                </div>
+            ` : ""}
+            <div class="iu-pv-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span style="font-size:0.8rem;color:var(--text-secondary);font-weight:600;">Signed in as <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(isExt ? (m.role || "Volunteer") : (m.desc || "Core Committee"))})</span>
+                <div style="display:flex;gap:6px;">
+                    <span class="btn-roster-pill">💎 Career Vault</span>
+                    ${!isExt ? `<span class="btn-roster-pill">🏆 Team Leaderboard</span>` : `<span style="font-size:0.7rem;color:var(--text-muted);font-style:italic;">Leaderboard hidden for Volunteers</span>`}
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    if (_iuPvState.activeTab === "tracker") {
+        main.innerHTML = `
+            ${wtOn ? `<div class="iu-pv-card"><strong>⏱ Work Timer &amp; Session Log</strong><div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">Enabled — records server start/end timestamps &amp; completed work summary.</div></div>` : ""}
+            ${dcOn ? `<div class="iu-pv-card"><strong>📅 Daily 24h Check-In &amp; Leave Calendar</strong><div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;">Enabled — monthly holiday limit: <strong>${leaveMax} days / month</strong>.</div></div>` : ""}
+            ${respOn ? `
+                <div class="iu-slate-box">
+                    <div class="iu-slate-head"><div style="display:flex;align-items:center;gap:8px;"><span class="iu-slate-title">📅 Weekly Tasks</span><span class="iu-req-badge is-mandatory">MANDATORY</span></div><span class="iu-slate-meta">${selfFill ? "Self-Fill ON" : "Admin-Only"}</span></div>
+                    <div class="iu-slate-rows">${weeklies.length ? weeklies.map(i => renderSlateRowHtml(i, { readOnly: true })).join("") : `<div class="iu-slate-empty">No weekly tasks yet.</div>`}</div>
+                    ${selfFill ? `<div class="iu-slate-quickadd" style="opacity:0.75;"><span style="font-size:0.74rem;color:var(--text-muted);">Quick-add row: <code>[ Week ] [ Add weekly task... ] [ + Add ]</code></span></div>` : ""}
+                </div>
+                <div class="iu-slate-box">
+                    <div class="iu-slate-head"><div style="display:flex;align-items:center;gap:8px;"><span class="iu-slate-title">📆 Daily Tasks</span><span class="iu-req-badge ${dailyMand ? "is-mandatory" : "is-optional"}">${dailyMand ? "MANDATORY" : "OPTIONAL"}</span></div><span class="iu-slate-meta">${dailies.length} rows</span></div>
+                    <div class="iu-slate-table-wrap"><table class="iu-slate-table"><thead><tr><th style="width:118px;">Date</th><th style="width:76px;">Day</th><th>Task</th></tr></thead><tbody>${renderDailyTableRowsHtml(dailies, { readOnly: true })}</tbody></table></div>
+                    ${selfFill ? `<div class="iu-slate-quickadd" style="opacity:0.75;"><span style="font-size:0.74rem;color:var(--text-muted);">Quick-add row: <code>[ Date ] [ Add daily task... ] [ + Add Row ]</code></span></div>` : ""}
+                </div>
+            ` : ""}
+        `;
+        return;
+    }
+
+    if (_iuPvState.activeTab === "leaderboard") {
+        main.innerHTML = `<div class="iu-pv-card"><strong>🏆 Team Leaderboard (Core Committee Only)</strong><div style="font-size:0.8rem;color:var(--text-muted);margin-top:6px;">Core members see full peer standings. Volunteers and External Roles never see this tab.</div></div>`;
+        return;
+    }
+
+    if (_iuPvState.activeTab === "vault") {
+        const offerStatus = typeof resolveOfferStatusLabel === "function" ? resolveOfferStatusLabel(m, g, pts) : `${pts} pts`;
+        const vc = (appTeamData.vaultContent && typeof appTeamData.vaultContent === "object") ? appTeamData.vaultContent : {};
+        const defs = [
+            ["offer", "Offer Letter"],
+            ["lor", "Letter of Recommendation"],
+            ["certs", "Verified Certificates"],
+            ["stipend", "Stipend & Perks"],
+            ["mentor", "Mentorship Access"],
+            ["alum", "Alumni Network"]
+        ];
+        const overrides = (m.vaultOverrides && typeof m.vaultOverrides === "object") ? m.vaultOverrides : {};
+        const policyRows = defs.map(([k, label]) => {
+            const ov = overrides[k];
+            const state = ov === true ? "Visible (Override)" : ov === false ? "Hidden (Override)" : (k === "offer" ? "Active Policy" : (isExt ? "Hidden (Default)" : "Visible (Default)"));
+            return `<div class="iu-slate-row"><span class="iu-slate-row-text">${escapeHtml(label)}</span><span class="iu-slate-meta">${escapeHtml(state)}</span></div>`;
+        }).join("");
+        const customRows = (Array.isArray(vc.customCards) ? vc.customCards : [])
+            .filter(c => c && (isExt ? Boolean(c.visibleExternal) : c.visibleCore !== false))
+            .map(c => `<div class="iu-slate-row"><span class="iu-slate-row-text">${escapeHtml(c.icon || "🎁")} ${escapeHtml(c.title || "Custom Card")}</span><span class="iu-slate-meta">${escapeHtml(c.lockMode || "locked_all")}</span></div>`).join("");
+        main.innerHTML = `
+            <div class="iu-pv-card"><strong>💎 Career Vault &amp; Offer Letter</strong><div style="margin-top:6px;font-size:0.8rem;">Current Points: <strong>${pts} pts</strong> • Offer Letter: ${offerStatus}</div></div>
+            <div class="iu-slate-box"><div class="iu-slate-head"><span class="iu-slate-title">Card Visibility for ${escapeHtml(m.name)}</span></div><div class="iu-slate-rows">${policyRows}${customRows}</div></div>
+        `;
+        return;
+    }
+
+    main.innerHTML = `
+        <div class="iu-pv-card">
+            <strong>⚖️ Accountability Summary</strong>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;">
+                <span class="admin-points-pill-pos">🌟 Appreciation: ${pts} pts</span>
+                <span class="${neg < 0 ? "admin-points-pill-neg" : "admin-points-pill-zero"}">⚠️ Negative: ${neg} pts</span>
+                <span style="font-size:0.74rem;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(234,88,12,0.12);color:#c2410c;">🚨 Warnings: ${warn}</span>
+            </div>
+            <div style="margin-top:12px;padding:10px 12px;border-radius:9px;background:rgba(220,38,38,0.07);border:1px solid rgba(220,38,38,0.22);font-size:0.8rem;">
+                <strong>Account Termination Policy Threshold:</strong> <strong>${termLim} negative points</strong> (Tier 3: 16 to ${Math.max(16, termLim - 1)} pts • Tier 4: ${termLim}+ pts).
+            </div>
+        </div>
+    `;
+}
+
+function openAdminPortalPreview(memberId, group, draftOverride) {
+    ensureExternalCollections();
+    const g = group === "external" ? "external" : "core";
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const m = draftOverride || pool.find(x => x && x.id === memberId);
+    const modal = document.getElementById("iu-portal-preview-modal");
+    if (!m || !modal) return;
+
+    _iuPvState = { member: m, group: g, activeTab: "home" };
+    const av = document.getElementById("iu-pv-avatar");
+    if (av) {
+        if (m.image) {
+            av.innerHTML = `<img src="${escapeHtml(safeImgSrc(m.image))}" alt="${escapeHtml(m.name || "")}">`;
+        } else {
+            av.textContent = String(m.name || "?").trim().charAt(0).toUpperCase() || "?";
+        }
+    }
+    const titleEl = document.getElementById("iu-pv-title");
+    if (titleEl) titleEl.textContent = `${m.name || "Member"} — Portal Preview`;
+    const badge = document.getElementById("iu-pv-role-badge");
+    if (badge) {
+        badge.textContent = g === "external" ? (m.role || "Volunteer") : "Core Committee";
+        badge.classList.toggle("is-ext", g === "external");
+    }
+    renderAdminPortalPreviewContent();
+    modal.style.display = "flex";
+}
+
+function closeAdminPortalPreview() {
+    const modal = document.getElementById("iu-portal-preview-modal");
+    if (modal) modal.style.display = "none";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-close-pv-modal")?.addEventListener("click", closeAdminPortalPreview);
+    document.getElementById("iu-portal-preview-modal")?.addEventListener("click", (e) => {
+        if (e.target && e.target.id === "iu-portal-preview-modal") closeAdminPortalPreview();
+    });
+    document.querySelectorAll(".iu-pv-dev-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const w = btn.getAttribute("data-pv-width") || "desktop";
+            document.querySelectorAll(".iu-pv-dev-btn").forEach(b => b.classList.toggle("active", b === btn));
+            const frame = document.getElementById("iu-pv-frame");
+            if (frame) {
+                frame.classList.toggle("is-tablet", w === "tablet");
+                frame.classList.toggle("is-mobile", w === "mobile");
+            }
+        });
+    });
+    document.getElementById("btn-ep-preview-portal")?.addEventListener("click", () => {
+        const draft = buildPreviewMemberDraftFromDrawer();
+        const g = document.getElementById("iu-ep-group")?.value === "external" ? "external" : "core";
+        if (draft) openAdminPortalPreview(draft.id, g, draft);
+    });
+});
+
+
+/* ==========================================================================
+   ADMIN WORKFLOW GUIDE & OFFLINE SMART QUERY / Q&A PORTAL
+   ========================================================================== */
+const IU_ADMIN_HELP_KB = [
+    {
+        q: "How do I edit any member or volunteer's details?",
+        tags: ["edit", "member", "volunteer", "drawer", "profile", "update", "core", "change", "photo", "email", "password"],
+        tab: "tab-summary", tabLabel: "Team Dashboard", workspace: "team",
+        summary: "Everything for a person now lives inside ONE Unified Edit slide-over panel.",
+        steps: [
+            "Open Team Dashboard, Tenures & Committee, or Volunteers & Roles.",
+            "Click Edit next to any Core Committee member or Volunteer.",
+            "Update Identity, Login/Password, Offer Letter URL & Lock Rule, Career Vault visibility, Work Timer, Daily Check-In, Responsibilities, or Holiday Limit.",
+            "Click Save Changes — everything updates and syncs automatically."
+        ]
+    },
+    {
+        q: "Where do I add Offer Letter links and lock rules?",
+        tags: ["offer", "letter", "link", "url", "download", "lock", "100", "points", "drive", "pdf"],
+        tab: "tab-summary", tabLabel: "Team Dashboard", workspace: "team",
+        summary: "Attach an https:// Offer Letter link (e.g., Google Drive) per person, and set global or per-member lock rules.",
+        steps: [
+            "Click Edit on the member or volunteer in Team Dashboard, Tenures & Committee, or Volunteers & Roles.",
+            "Scroll to Section 3: Offer Letter & Career Vault.",
+            "Paste the https:// download URL and choose the Lock Rule (Use Global Rule / Always Downloadable / Locked Min Pts / Closed).",
+            "To change defaults for everyone, go to Career Vault Settings. Locked links are automatically hidden by the backend."
+        ]
+    },
+    {
+        q: "How do Key Responsibilities & Weekly Objectives work?",
+        tags: ["responsibility", "responsibilities", "weekly", "target", "targets", "objective", "objectives", "kpi", "self", "fill", "goal"],
+        tab: "tab-responsibilities", tabLabel: "Responsibilities", workspace: "team",
+        summary: "Assign ongoing Key Responsibilities or Weekly Targets per person — with optional self-fill.",
+        steps: [
+            "Go to Tracking → Responsibilities to assign a Key Responsibility or Weekly Target to any Core member or Volunteer (auto-enables the tab on their portal).",
+            "To let a person add/edit their own weekly targets, click Edit on them → Section 4 → check 'Allow Self-Fill Weekly Targets'.",
+            "On their portal, they can update progress status (Pending / In Progress / Done) anytime, and add/delete their own items if self-fill is enabled.",
+            "Leave it turned OFF for senior members who don't need it."
+        ]
+    },
+    {
+        q: "How does the Daily 24h Check-In & auto -1 demerit work?",
+        tags: ["daily", "checkin", "check-in", "24", "24h", "demerit", "auto", "missed", "update", "midnight", "ist", "leave"],
+        tab: "tab-daily-checkins", tabLabel: "Daily Check-Ins", workspace: "team",
+        summary: "Opt-in daily check-in gives members until midnight IST to submit what they did (or mark leave) — otherwise the system automatically records -1 demerit.",
+        steps: [
+            "Enable Daily Check-In per person via Edit → Section 4 (or the Check-In toggle on their card). Disabled by default for seniors.",
+            "Never penalizes past days before the date you turned it ON.",
+            "Runs automatically and idempotently on backend reads/submissions (zero paid cron job needed).",
+            "Members on marked leave skip the penalty automatically."
+        ]
+    },
+    {
+        q: "How do I change how many holidays/leaves someone gets per month?",
+        tags: ["holiday", "holidays", "leave", "leaves", "limit", "month", "days", "7", "quota", "max", "absent"],
+        tab: "tab-daily-checkins", tabLabel: "Daily Check-Ins", workspace: "team",
+        summary: "Each member has their own monthly holiday limit (0–31 days, default 7), enforced server-side.",
+        steps: [
+            "Fastest way: Open Tracking → Daily Check-Ins and change the number box in the 'Leaves / Max' column (auto-saves immediately).",
+            "Or click Edit on any person → Section 4 → change 'Monthly Holiday Limit (days, 0–31)'.",
+            "Setting 0 disables self-service leaves; past-date leaves are blocked for non-admins."
+        ]
+    },
+    {
+        q: "How does the real-time Work Timer & Log Sheet work?",
+        tags: ["timer", "work", "log", "logs", "hours", "minutes", "session", "time", "start", "stop", "clock"],
+        tab: "tab-work-logs", tabLabel: "Work Logs", workspace: "team",
+        summary: "Opt-in live timer for members or volunteers who promised specific hours. Timestamps are recorded server-side.",
+        steps: [
+            "Enable Work Timer for a person via Edit → Section 4 (or the Timer toggle on their card). Hidden for seniors.",
+            "When they click Start Working, the backend records the exact start timestamp.",
+            "When they click End Working, it calculates elapsed minutes and asks what they completed.",
+            "View every session, date, duration, and work summary inside Tracking → Work Logs."
+        ]
+    },
+    {
+        q: "What is the difference between Block/Lock and Hide?",
+        tags: ["lock", "block", "unlock", "hide", "show", "delete", "login", "access", "portal"],
+        tab: "tab-committee", tabLabel: "Tenures & Committee", workspace: "team",
+        summary: "Block/Lock controls login access; Hide controls the public website; Delete removes their record.",
+        steps: [
+            "Block / Lock Portal Login: Stops them from signing into their portal (backend returns 403) without deleting their points, work logs, or history. Re-enable anytime.",
+            "Hide from Public Website (Core only): Removes them from the public committee page while keeping their internal login intact.",
+            "Delete: Permanently removes them and cleans them out of Appreciation, Demerit, Warning, and Offer Letter lists."
+        ]
+    },
+    {
+        q: "Why can't Volunteers see the Core Committee leaderboard or points?",
+        tags: ["volunteer", "volunteers", "external", "leaderboard", "points", "separate", "isolated", "see", "privacy", "priya"],
+        tab: "tab-external-members", tabLabel: "Volunteers & Roles", workspace: "team",
+        summary: "Volunteers & External Roles are strictly isolated from Core Committee data.",
+        steps: [
+            "Volunteers only see their own role, own points (tracked separately in Leaderboard & Points → Volunteers & Roles), Career Vault (only cards enabled for them), and any opt-in tabs you turn on (Timer, Check-In, Responsibilities).",
+            "They do NOT see Core Committee leaderboard, tasks, peer ratings, or other members' points — enforced both on backend and frontend."
+        ]
+    },
+    {
+        q: "How do I add custom items to Career Vault?",
+        tags: ["vault", "career", "custom", "card", "perk", "resource", "add", "visibility", "more"],
+        tab: "tab-vault-admin", tabLabel: "Career Vault Settings", workspace: "team",
+        summary: "Control all 6 built-in Career Vault cards AND add unlimited custom perks/resources anytime.",
+        steps: [
+            "Open Site & Settings → Career Vault Settings.",
+            "Use the 6-card policy table to set Core visibility, Volunteer visibility, and Open / Min X Pts / Locked rules.",
+            "Scroll to 'Add Custom Career Vault Items' to add new cards with title, icon, https:// link, visibility, and point threshold."
+        ]
+    },
+    {
+        q: "How do I add a new Streak Arena player and activate their ID?",
+        tags: ["player", "arena", "streak", "activate", "activation", "new", "certificate", "cert", "code", "temp", "password", "event", "winner"],
+        tab: "tab-arena-players", tabLabel: "Players & Audit", workspace: "players",
+        summary: "Only certified Central Event winners can activate a Streak Arena player account using your manual Certificate Code + Temporary Password.",
+        steps: [
+            "Switch to Players Portal → Players & Audit (or Central Events).",
+            "Create the winner with their Name, Temporary Password, and one or more manual Certificate IDs (linking existing or new past Central Events; Position is optional).",
+            "Give the player any one Certificate Code + Temporary Password.",
+            "On their first sign-in at /streak, they enter their email, create their own permanent password, and old unused activation codes auto-revoke. Their email then appears in Admin."
+        ]
+    },
+    {
+        q: "How does HR verify a player's certificate?",
+        tags: ["hr", "verify", "verification", "certificate", "public", "id", "code", "check"],
+        tab: "tab-arena-certificates", tabLabel: "Certificates", workspace: "players",
+        summary: "Verification is strictly by exact Certificate ID — never by name (to avoid name collisions).",
+        steps: [
+            "Any HR or visitor opens /streak and pastes the exact Certificate ID into the verification box.",
+            "The server checks live records and displays whether the certificate is Valid or Revoked, showing the winner, event, position, and clean Navy & Gold InteractUp certificate preview."
+        ]
+    },
+    {
+        q: "How does the 10,000-block map & 1v1 challenge system work?",
+        tags: ["block", "blocks", "map", "10000", "challenge", "reclaim", "transfer", "mint", "conquest", "arena"],
+        tab: "tab-arena-matches", tabLabel: "Challenges & Matches", workspace: "players",
+        summary: "Progressive conquest map: only minted blocks appear (up to 10,000 max). Challenges transfer existing blocks — they never create new ones.",
+        steps: [
+            "Central Event win: Mints exactly 1 new sequential block and expands the map.",
+            "1v1 Challenge win: Transfers 1 existing opponent block after admin confirms the official match result. Zero new blocks are created.",
+            "Reclamation: If a player loses a block, they can challenge again to win the exact same block back.",
+            "Players with 0 blocks stay eligible to challenge and appear on the leaderboard."
+        ]
+    },
+    {
+        q: "What about security, passwords, and Vercel limits?",
+        tags: ["security", "safe", "vercel", "limit", "10", "12", "serverless", "firestore", "rules", "password", "plaintext", "hobby"],
+        tab: "tab-export", tabLabel: "Save & Export", workspace: "team",
+        summary: "Your backend stays within Vercel Hobby's free limits with strict backend-only security.",
+        steps: [
+            "Vercel Hobby serverless functions: 10 / 12 used (2 slots still free — all new features run inside existing API routes).",
+            "Firestore & Storage rules are deny-all: direct browser reads/writes are blocked.",
+            "Passwords are never stored in plaintext or exposed to any API/browser. Only Firebase Auth handles password hashes.",
+            "All private arrays (Volunteers, Work Logs, Daily Check-Ins, Leaves, Responsibilities, Custom Vault URLs) are stripped from public /api/public-data."
+        ]
+    }
+];
+
+const IU_ADMIN_WORKFLOWS = [
+    {
+        title: "🏛️ Core Committee Member Lifecycle",
+        steps: [
+            "Add in Tenures & Committee (or edit anytime via unified Edit drawer).",
+            "Set Firebase Auth email + initial password so they can sign in at /committee.",
+            "Track Appreciation Points, Demerits, Warnings, Tasks & Peer Ratings.",
+            "Optionally enable Work Timer, Daily 24h Check-In, Holiday Limit, & Weekly Responsibilities.",
+            "Add Offer Letter https:// URL & lock rule; control Career Vault card access."
+        ]
+    },
+    {
+        title: "🤝 Volunteer & External Roles Lifecycle",
+        steps: [
+            "Add in Volunteers & Roles with custom role title (Intern, Campus Lead, etc.).",
+            "Create their login email & password — their portal is strictly isolated from Core Committee.",
+            "Control their exact Career Vault cards (default or per-person override) and Offer Letter lock.",
+            "Optionally enable Work Timer, Daily Check-In (custom monthly holiday limit), or Responsibilities.",
+            "Points/Demerits/Warnings are tracked separately under Leaderboard & Points → Volunteers & Roles."
+        ]
+    },
+    {
+        title: "⚔️ Streak Arena Player & Block Lifecycle",
+        steps: [
+            "Admin creates a Central Event (or links a past event inline while onboarding a winner).",
+            "Admin assigns manual Certificate Code + Temporary Password (no open public signup).",
+            "Winner activates their ID at /streak, sets their own password & email.",
+            "Confirmed Central Event win mints 1 sequential block (max 10,000); 1v1 challenge transfers an existing block.",
+            "HRs verify any certificate strictly by exact Certificate ID on the public /streak page."
+        ]
+    },
+    {
+        title: "💎 Career Vault & Offer Letter Rules",
+        steps: [
+            "Set global defaults for all 6 built-in cards in Career Vault Settings (Core/Vol visibility + Open/Min Pts/Locked).",
+            "Add custom perks/links anytime via Custom Career Vault Items.",
+            "Override any individual person inside their unified Edit drawer (Section 3).",
+            "Backend hides Offer Letter & Custom Card URLs whenever a card is locked for that user."
+        ]
+    }
+];
+
+function renderAdminHelpAnswer(queryText) {
+    const area = document.getElementById("admin-help-answer-area");
+    if (!area) return;
+    const raw = String(queryText || "").trim();
+    const q = raw.toLowerCase();
+
+    if (!q) {
+        area.innerHTML = "";
+        return;
+    }
+
+    const words = q.replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter(w => w.length >= 2);
+    const scored = IU_ADMIN_HELP_KB.map(entry => {
+        let score = 0;
+        const haystack = (entry.q + " " + entry.summary + " " + entry.steps.join(" ")).toLowerCase();
+        for (const w of words) {
+            if (entry.tags.includes(w)) score += 5;
+            else if (entry.tags.some(t => t.includes(w) || w.includes(t))) score += 3;
+            if (entry.q.toLowerCase().includes(w)) score += 3;
+            if (haystack.includes(w)) score += 1;
+        }
+        return { entry, score };
+    }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+
+    if (scored.length === 0) {
+        area.innerHTML = `
+            <div class="admin-help-answer-card">
+                <h5>🤔 No exact match found for "${escapeHtml(raw)}"</h5>
+                <p style="margin:0;">Try keywords like <strong>offer letter</strong>, <strong>weekly target</strong>, <strong>holiday limit</strong>, <strong>daily check-in</strong>, <strong>work timer</strong>, <strong>volunteer</strong>, <strong>lock vs hide</strong>, <strong>new player</strong>, <strong>HR verify</strong>, or <strong>Vercel limit</strong> — or browse the complete workflows below.</p>
+            </div>
+        `;
+        return;
+    }
+
+    area.innerHTML = scored.map(({ entry }) => `
+        <div class="admin-help-answer-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                <h5>${escapeHtml(entry.q)}</h5>
+                <button type="button" class="btn btn-secondary btn-sm btn-help-jump-tab" data-ws="${entry.workspace}" data-tab="${entry.tab}" style="white-space:nowrap;">Go to ${escapeHtml(entry.tabLabel)} →</button>
+            </div>
+            <p style="margin:0 0 6px 0;font-weight:600;">${escapeHtml(entry.summary)}</p>
+            <ol>${entry.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+        </div>
+    `).join("");
+
+    area.querySelectorAll(".btn-help-jump-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (typeof switchAdminWorkspace === "function") {
+                switchAdminWorkspace(btn.getAttribute("data-ws"), btn.getAttribute("data-tab"));
+            }
+        });
+    });
+}
+
+function renderAdminHelpPortal() {
+    const chipsEl = document.getElementById("admin-help-quick-chips");
+    const gridEl = document.getElementById("admin-help-workflow-grid");
+    if (chipsEl && !chipsEl.dataset.built) {
+        chipsEl.dataset.built = "true";
+        const quickPrompts = [
+            "Where do I add Offer Letter links?",
+            "How do Weekly Responsibilities work?",
+            "How to change holiday limit?",
+            "How does Daily 24h Check-In work?",
+            "What is Block vs Hide?",
+            "How do I add a new player?",
+            "Why can't volunteers see leaderboard?",
+            "Vercel limit & security"
+        ];
+        chipsEl.innerHTML = quickPrompts.map(p => `<button type="button" class="admin-help-chip" data-q="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join("");
+        chipsEl.querySelectorAll(".admin-help-chip").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const q = btn.getAttribute("data-q");
+                const inp = document.getElementById("admin-help-query-input");
+                if (inp) inp.value = q;
+                renderAdminHelpAnswer(q);
+            });
+        });
+    }
+    if (gridEl && !gridEl.dataset.built) {
+        gridEl.dataset.built = "true";
+        gridEl.innerHTML = IU_ADMIN_WORKFLOWS.map(wf => `
+            <div class="admin-workflow-card">
+                <h6>${escapeHtml(wf.title)}</h6>
+                <ol class="admin-workflow-steps">${wf.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+            </div>
+        `).join("");
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    renderAdminHelpPortal();
+    document.getElementById("admin-help-query-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        renderAdminHelpAnswer(document.getElementById("admin-help-query-input")?.value || "");
+    });
+    document.getElementById("admin-help-query-input")?.addEventListener("input", function () {
+        if (!this.value.trim()) renderAdminHelpAnswer("");
+    });
+
+    // Member Portal Left Sidebar (Mobile Drawer) + Home Widget Wiring
+    const mSidebar = document.getElementById("member-sidebar");
+    const mBackdrop = document.getElementById("member-sidebar-backdrop");
+    const mMenuBtn = document.getElementById("btn-member-mobile-menu");
+    const closeMemberSidebar = () => {
+        if (mSidebar) mSidebar.classList.remove("is-mobile-open");
+        if (mBackdrop) mBackdrop.classList.remove("is-mobile-open");
+        if (mMenuBtn) mMenuBtn.setAttribute("aria-expanded", "false");
+    };
+    if (mMenuBtn && mSidebar) {
+        mMenuBtn.addEventListener("click", () => {
+            const next = !mSidebar.classList.contains("is-mobile-open");
+            mSidebar.classList.toggle("is-mobile-open", next);
+            if (mBackdrop) mBackdrop.classList.toggle("is-mobile-open", next);
+            mMenuBtn.setAttribute("aria-expanded", next ? "true" : "false");
+        });
+    }
+    document.getElementById("btn-member-mobile-menu-close")?.addEventListener("click", closeMemberSidebar);
+    mBackdrop?.addEventListener("click", closeMemberSidebar);
+    document.querySelectorAll("#member-portal-nav-tabs .portal-tab-btn").forEach(btn => {
+        btn.addEventListener("click", closeMemberSidebar);
+    });
+
+    // Quick jump buttons on thin Home tab
+    document.querySelectorAll("[data-jump-portal-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const t = btn.getAttribute("data-jump-portal-tab");
+            document.querySelector(`#member-portal-nav-tabs .portal-tab-btn[data-portal-tab="${t}"]`)?.click();
+        });
+    });
+
+    // Unified per-box ? help popover toggles on Today & Home
+    document.querySelectorAll("#portal-tab-home [data-home-help-target]").forEach(btn => {
+        btn.addEventListener("click", function () {
+            const targetId = this.getAttribute("data-home-help-target");
+            const pop = targetId ? document.getElementById(targetId) : null;
+            if (!pop) return;
+            const nextOpen = pop.style.display === "none" || !pop.style.display;
+            pop.style.display = nextOpen ? "block" : "none";
+            this.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        });
+    });
+
+    // Home Clock-In / Clock-Out buttons mirror the main Work Timer section inside Tracker
+    document.getElementById("btn-home-wt-start")?.addEventListener("click", () => {
+        document.getElementById("btn-wt-start")?.click();
+    });
+    document.getElementById("btn-home-wt-stop")?.addEventListener("click", () => {
+        document.querySelector('#member-portal-nav-tabs .portal-tab-btn[data-portal-tab="portal-tab-tracker"]')?.click();
+        setTimeout(() => document.getElementById("btn-wt-stop")?.click(), 60);
+    });
+
+    // Home Quick 24-Hour Work Update Submit
+    document.getElementById("home-dc-quick-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("home-dc-input");
+        const fb = document.getElementById("home-dc-feedback");
+        const summary = (inp?.value || "").trim();
+        if (!summary) return;
+        const btn = document.getElementById("btn-home-dc-submit");
+        if (btn) btn.disabled = true;
+        try {
+            const json = await callWorkTimerAction({ action: "daily_update_submit", summary });
+            const ctx = window._memberPortalContext || (window._memberPortalContext = {});
+            if (!Array.isArray(ctx.dailyUpdates)) ctx.dailyUpdates = [];
+            if (json.update) {
+                const idx = ctx.dailyUpdates.findIndex(u => u && u.date === json.update.date);
+                if (idx >= 0) ctx.dailyUpdates[idx] = json.update;
+                else ctx.dailyUpdates.unshift(json.update);
+            }
+            if (inp) inp.value = "";
+            if (fb) { fb.style.display = "inline"; fb.style.color = "#059669"; fb.textContent = "✓ Saved!"; }
+            renderMemberDailyCheckinTab();
+        } catch (err) {
+            if (fb) { fb.style.display = "inline"; fb.style.color = "#dc2626"; fb.textContent = `❌ ${err.message}`; }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+});
+
+
+/* ==========================================================================
+   FIRST-TIME GUIDED PORTAL WALKTHROUGH TOUR (VOLUNTEERS & CORE MEMBERS)
+   ========================================================================== */
+let _iuTourSteps = [];
+let _iuTourIdx = 0;
+
+function clearIuTourHighlight() {
+    document.querySelectorAll(".iu-tour-highlight").forEach(el => el.classList.remove("iu-tour-highlight"));
+}
+
+function buildPortalTourSteps() {
+    const ctx = window._memberPortalContext || {};
+    const isExt = ctx.memberGroup === "external" ||
+        (currentLoggedInMember && Array.isArray(appTeamData.externalMembers) && appTeamData.externalMembers.some(x => x && x.id === currentLoggedInMember.id));
+    const hasTracker = Boolean(
+        ctx.workTimerEnabled || ctx.dailyCheckinEnabled || ctx.responsibilitiesEnabled ||
+        (currentLoggedInMember && (currentLoggedInMember.workTimerEnabled || currentLoggedInMember.dailyCheckinEnabled || currentLoggedInMember.responsibilitiesEnabled))
+    );
+
+    const steps = [
+        {
+            selector: "#member-sidebar",
+            title: isExt ? "Welcome to your Volunteer Portal!" : "Welcome to your Core Committee Portal!",
+            body: isExt
+                ? "Use this left menu to move around your portal: Today & Home, Daily & Weekly Tracker (if assigned), Career Vault, and Accountability. Your portal stays private and focused on your own role."
+                : "Use this left menu to switch cleanly between Today & Home, Daily & Weekly Tracker, Community (Leaderboard, Tasks, Peer Ratings), and your Account (Career Vault & Accountability)."
+        },
+        {
+            selector: "#portal-tab-home",
+            title: "🏠 Today & Home — Your Quick Summary",
+            body: "This home page gives you only what matters today: compulsory Clock-In / Clock-Out, your 24-hour work update countdown, and a read-only summary of your tasks. Tap any ? button on a box for quick rules (-1 negative point if missed). Full penalty guidelines are inside Accountability."
+        }
+    ];
+
+    if (hasTracker) {
+        steps.push({
+            selector: "#btn-portal-tab-tracker",
+            title: "📋 Daily & Weekly Tracker (All-in-One)",
+            body: "Click here to view your full Work Timer log sheet, submit daily updates, mark Leave/Unavailability dates, and update or add your Key & Weekly Responsibilities — everything in one single tab instead of scattered menus."
+        });
+    }
+
+    steps.push({
+        selector: '#member-portal-nav-tabs .portal-tab-btn[data-portal-tab="portal-tab-vault"]',
+        title: "💎 Career Vault & Offer Letter",
+        body: "Open Career Vault to view or download your official Offer Letter (once unlocked) and any perks or onboarding resources enabled for you. You can replay this tour anytime using the ❓ Tour button at the top."
+    });
+
+    return steps;
+}
+
+function renderIuTourStep() {
+    const overlay = document.getElementById("iu-portal-tour-overlay");
+    const badge = document.getElementById("iu-tour-step-badge");
+    const title = document.getElementById("iu-tour-title");
+    const body = document.getElementById("iu-tour-body");
+    const dots = document.getElementById("iu-tour-dots");
+    const btnBack = document.getElementById("btn-iu-tour-back");
+    const btnNext = document.getElementById("btn-iu-tour-next");
+    if (!overlay || !_iuTourSteps.length) return;
+
+    clearIuTourHighlight();
+    const step = _iuTourSteps[_iuTourIdx];
+    const target = step.selector ? document.querySelector(step.selector) : null;
+    if (target && target.offsetParent !== null) {
+        target.classList.add("iu-tour-highlight");
+    }
+
+    if (badge) badge.textContent = `Step ${_iuTourIdx + 1} of ${_iuTourSteps.length}`;
+    if (title) title.textContent = step.title;
+    if (body) body.textContent = step.body;
+    if (dots) {
+        dots.innerHTML = _iuTourSteps.map((_, i) => `<span class="iu-tour-dot${i === _iuTourIdx ? " active" : ""}"></span>`).join("");
+    }
+    if (btnBack) btnBack.style.visibility = _iuTourIdx === 0 ? "hidden" : "visible";
+    if (btnNext) btnNext.textContent = _iuTourIdx === _iuTourSteps.length - 1 ? "Got It ✓" : "Next →";
+    overlay.style.display = "flex";
+}
+
+function startPortalWalkthrough(forceReset) {
+    if (!currentLoggedInMember) return;
+    _iuTourSteps = buildPortalTourSteps();
+    if (!_iuTourSteps.length) return;
+    _iuTourIdx = 0;
+    // Always jump to Home first so spotlights match cleanly
+    document.querySelector('#member-portal-nav-tabs .portal-tab-btn[data-portal-tab="portal-tab-home"]')?.click();
+    if (forceReset) {
+        try { localStorage.removeItem("iu_portal_tour_done_" + (currentLoggedInMember.id || currentLoggedInMember.email || "user")); } catch (_) {}
+    }
+    renderIuTourStep();
+}
+
+function closePortalWalkthrough() {
+    clearIuTourHighlight();
+    const overlay = document.getElementById("iu-portal-tour-overlay");
+    if (overlay) overlay.style.display = "none";
+    if (currentLoggedInMember) {
+        try {
+            localStorage.setItem("iu_portal_tour_done_" + (currentLoggedInMember.id || currentLoggedInMember.email || "user"), "1");
+        } catch (_) {}
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-member-tour")?.addEventListener("click", () => startPortalWalkthrough(true));
+    document.getElementById("btn-iu-tour-skip")?.addEventListener("click", closePortalWalkthrough);
+    document.getElementById("btn-iu-tour-back")?.addEventListener("click", () => {
+        if (_iuTourIdx > 0) {
+            _iuTourIdx--;
+            renderIuTourStep();
+        }
+    });
+    document.getElementById("btn-iu-tour-next")?.addEventListener("click", () => {
+        if (_iuTourIdx < _iuTourSteps.length - 1) {
+            _iuTourIdx++;
+            renderIuTourStep();
+        } else {
+            closePortalWalkthrough();
+        }
+    });
 });

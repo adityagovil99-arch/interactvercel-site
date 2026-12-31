@@ -635,7 +635,7 @@ let appTeamData = (() => {
                 impactContent: (parsed.impactContent && typeof parsed.impactContent === 'object') ? parsed.impactContent : DEFAULT_TEAM_DATA.impactContent,
                 vaultContent: (parsed.vaultContent && typeof parsed.vaultContent === 'object') ? parsed.vaultContent : JSON.parse(JSON.stringify(DEFAULT_TEAM_DATA.vaultContent))
             };
-            ensureDemoCommitteeMembers(data);
+            // Keep saved local cache verbatim — never resurrect deleted members or overwrite edits
             return data;
         }
     } catch (e) {
@@ -986,9 +986,9 @@ function applyCloudData(cloud) {
     if (cloud.vaultContent && typeof cloud.vaultContent === 'object') {
         appTeamData.vaultContent = cloud.vaultContent;
     }
-    ensureDemoCommitteeMembers(appTeamData);
+    // Cloud data is ALWAYS the single source of truth — never resurrect deleted members or overwrite saved fields!
     if (typeof currentLoggedInMember !== 'undefined' && currentLoggedInMember) {
-        const updatedSelf = appTeamData.committeeMembers.find(m => m.id === currentLoggedInMember.id);
+        const updatedSelf = (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []).find(m => m.id === currentLoggedInMember.id);
         if (updatedSelf) currentLoggedInMember = updatedSelf;
         if (typeof renderMemberPortal === 'function') renderMemberPortal();
     }
@@ -3113,8 +3113,9 @@ function renderAdminCommitteeRosterList() {
     list.querySelectorAll(".btn-delete-row").forEach(btn => {
         btn.addEventListener("click", function() {
             const id = this.getAttribute("data-id");
-            if (confirm("Remove this member profile and their points/warnings/demerits from all sections?")) {
-                const target = (appTeamData.committeeMembers || []).find(x => x && x.id === id);
+            const target = (appTeamData.committeeMembers || []).find(x => x && x.id === id);
+            const nm = target && target.name ? target.name : "this member";
+            if (confirm(`PERMANENTLY delete "${nm}" and ALL of their past appreciation points, demerits, and warnings?\n\nTip: If you want to keep their past points, click Cancel and use "Lock" or "Hide" instead.`)) {
                 removeMemberAcrossSections(target || { id }, "core");
                 saveTeamData();
                 refreshAllPointsDropdowns();

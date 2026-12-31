@@ -168,7 +168,8 @@ module.exports = async function handler(req, res) {
           lockMode: mode,
           minPoints: minPts,
           unlocked,
-          linkUrl: unlocked && c.linkUrl ? c.linkUrl : ''
+          linkUrl: unlocked && c.linkUrl ? c.linkUrl : '',
+          lockMessage: unlocked ? '' : String(c.lockMessage || '').trim().slice(0, 300)
         };
       });
 

@@ -4161,6 +4161,20 @@
         </div>
     </div>
 
+    <!-- Optional Career Vault Lock Message Modal (shown only when Admin sets a message) -->
+    <div id="iu-vault-lock-modal" role="dialog" aria-modal="true" aria-labelledby="iu-vault-lock-title" style="position:fixed;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px;z-index:10050;">
+        <div style="width:100%;max-width:440px;background:var(--bg-surface,#ffffff);color:var(--text-primary,#0f172a);border:1.5px solid var(--border-light,#e2e8f0);border-radius:16px;padding:18px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.28);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <h3 id="iu-vault-lock-title" style="margin:0;font-size:1.02rem;font-weight:800;color:var(--text-primary,#0f172a);">🔒 Locked</h3>
+                <button type="button" id="iu-vault-lock-close" class="iu-panel-close-btn" aria-label="Close">&times;</button>
+            </div>
+            <p id="iu-vault-lock-msg" style="margin:12px 0 16px 0;font-size:0.9rem;color:var(--text-secondary,#334155);line-height:1.55;white-space:pre-wrap;"></p>
+            <div style="display:flex;justify-content:flex-end;">
+                <button type="button" id="iu-vault-lock-ok" class="btn btn-primary btn-sm">Got it</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <!-- Firebase Auth SDK (Backend-only Firestore boundary: no client Firestore SDK) -->
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>

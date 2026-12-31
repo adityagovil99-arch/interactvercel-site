@@ -583,7 +583,7 @@
                                         <option value="inherit">Use Global Rule</option>
                                         <option value="unlocked">Always Downloadable</option>
                                         <option value="points_required">Locked (Min Pts)</option>
-                                        <option value="locked_all">Closed / Locked</option>
+                                        <option value="locked_all">Locked</option>
                                     </select>
                                 </div>
                                 <div>
@@ -687,7 +687,7 @@
                                         <option value="inherit">Use Global Rule</option>
                                         <option value="unlocked">Always Downloadable</option>
                                         <option value="points_required">Locked (Min Pts)</option>
-                                        <option value="locked_all">Closed / Locked</option>
+                                        <option value="locked_all">Locked</option>
                                     </select>
                                 </div>
                                 <div>
@@ -1127,6 +1127,7 @@
                                         <th style="text-align:center;">Volunteers Visible</th>
                                         <th>Access Rule</th>
                                         <th style="width: 110px;">Min Pts</th>
+                                        <th style="min-width: 210px;">Lock Message (Optional)</th>
                                     </tr>
                                 </thead>
                                 <tbody id="admin-vault-card-policies-tbody">
@@ -1173,6 +1174,10 @@
                             <div class="form-field" style="margin: 0;">
                                 <label for="admin-vc-min-pts">Min Points</label>
                                 <input type="number" id="admin-vc-min-pts" min="0" value="100">
+                            </div>
+                            <div class="form-field" style="margin: 0; grid-column: 1 / -1;">
+                                <label for="admin-vc-lock-msg">Lock Message When Clicked (Optional — leave blank to show nothing)</label>
+                                <input type="text" id="admin-vc-lock-msg" maxlength="300" placeholder="e.g. Complete 100 appreciation points to unlock (blank = silent when clicked)">
                             </div>
                             <div style="display: flex; gap: 12px; align-items: center; padding-bottom: 6px; font-size: 0.78rem; font-weight: 700;">
                                 <label style="display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer;"><input type="checkbox" id="admin-vc-vis-core" checked style="width:16px;height:16px;accent-color:#10b981;"> Core</label>
@@ -2274,13 +2279,17 @@
                             <option value="inherit">Use Global Rule</option>
                             <option value="unlocked">Always Downloadable</option>
                             <option value="points_required">Locked (Min Pts)</option>
-                            <option value="locked_all">Closed / Locked</option>
+                            <option value="locked_all">Locked</option>
                         </select>
                     </div>
                     <div class="form-field">
                         <label for="iu-ep-offer-min-pts">Min Points Override</label>
                         <input type="number" id="iu-ep-offer-min-pts" min="0" placeholder="100">
                     </div>
+                </div>
+                <div class="form-field">
+                    <label for="iu-ep-offer-lock-msg">Offer Letter Lock Message (Optional — blank = no message)</label>
+                    <input type="text" id="iu-ep-offer-lock-msg" maxlength="300" placeholder="Shown only if locked &amp; clicked (optional)">
                 </div>
                 <div class="form-field" style="margin-bottom: 0;">
                     <label style="margin-bottom: 6px;">Career Vault Card Visibility (Default / Show / Hide)</label>

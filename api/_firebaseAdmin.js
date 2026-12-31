@@ -279,6 +279,7 @@ function sanitizePublicData(data) {
         delete pub.offerLetterUrl;
         delete pub.offerLockOverride;
         delete pub.offerMinPointsOverride;
+        delete pub.offerLockMessageOverride;
         delete pub.vaultOverrides;
         delete pub.workTimerEnabled;
         delete pub.dailyCheckinEnabled;
@@ -377,6 +378,8 @@ function resolveVaultCardPolicies(data, member, group) {
       visible = memberOverrides[key];
     }
 
+    let lockMessage = String(cfg.lockMessage || '').trim().slice(0, 300);
+
     // Per-member Offer Letter lock override
     if (key === 'offer' && member && member.offerLockOverride && member.offerLockOverride !== 'inherit') {
       if (['unlocked', 'points_required', 'locked_all'].includes(member.offerLockOverride)) {
@@ -386,10 +389,14 @@ function resolveVaultCardPolicies(data, member, group) {
         const mp = Number(member.offerMinPointsOverride);
         if (Number.isFinite(mp) && mp >= 0) minPoints = Math.floor(mp);
       }
+      if (member.offerLockMessageOverride !== undefined && member.offerLockMessageOverride !== null) {
+        const ovMsg = String(member.offerLockMessageOverride).trim().slice(0, 300);
+        if (ovMsg) lockMessage = ovMsg;
+      }
     }
 
     const unlocked = lockMode === 'unlocked' || (lockMode === 'points_required' && pts >= minPoints);
-    resolved[key] = { visible, lockMode, minPoints, unlocked, currentPoints: pts };
+    resolved[key] = { visible, lockMode, minPoints, unlocked, currentPoints: pts, lockMessage: unlocked ? '' : lockMessage };
   }
   return resolved;
 }

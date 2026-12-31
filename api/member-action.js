@@ -114,7 +114,7 @@ module.exports = async function handler(req, res) {
 
         if (!isExempt && !isAdmin) {
           if (offerPolicy.lockMode === 'locked_all') {
-            throw new HttpError(403, 'offer_letter_locked', 'Official offer letter requests are currently closed.');
+            throw new HttpError(403, 'offer_letter_locked', offerPolicy.lockMessage || 'Locked.');
           }
           if (offerPolicy.lockMode === 'points_required') {
             const pts = getMemberPointsForGroup(data, targetMember, targetGroup);

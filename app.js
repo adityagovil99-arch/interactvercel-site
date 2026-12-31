@@ -896,6 +896,7 @@ function clearPrivateDataFromState() {
             delete clean.offerLetterUrl;
             delete clean.offerLockOverride;
             delete clean.offerMinPointsOverride;
+            delete clean.offerLockMessageOverride;
             delete clean.vaultOverrides;
             delete clean.workTimerEnabled;
             delete clean.dailyCheckinEnabled;
@@ -9228,13 +9229,13 @@ function renderMemberVaultTab() {
         isUnlocked = true;
     } else if (lockMode === "locked_all") {
         isUnlocked = false;
-        lockReason = "Offer letter requests are currently closed by Master Admin.";
+        lockReason = "";
     } else if (lockMode === "points_required") {
         if (myPts >= minPoints) {
             isUnlocked = true;
         } else {
             isUnlocked = false;
-            lockReason = `Requires ${minPoints} appreciation points to unlock (You have ${myPts} / ${minPoints} pts). Earn ${minPoints - myPts} more points to qualify!`;
+            lockReason = "";
         }
     }
 
@@ -9284,47 +9285,29 @@ function renderMemberVaultTab() {
             if (offerBadge) {
                 offerBadge.className = "vault-badge locked";
                 if (lockMode === "points_required") {
-                    offerBadge.textContent = `🔒 Locked (${myPts}/${minPoints} pts)`;
+                    offerBadge.textContent = `🔒 ${myPts}/${minPoints} pts`;
                 } else {
-                    offerBadge.textContent = "🔒 Locked by Admin";
+                    offerBadge.textContent = "🔒 Locked";
                 }
             }
             
             if (lockMode === "points_required") {
-                offerStatusTxt.innerHTML = `<span style="color: #ef4444; font-weight: 700;">🔒 Requires ${minPoints} pts (${myPts}/${minPoints} earned)</span>`;
-                btnTriggerOffer.textContent = `🔒 Locked (${myPts}/${minPoints} pts)`;
+                offerStatusTxt.innerHTML = `<span style="color: #ef4444; font-weight: 700;">Requires ${minPoints} pts (${myPts}/${minPoints})</span>`;
+                btnTriggerOffer.textContent = `🔒 ${myPts}/${minPoints} pts`;
             } else {
-                offerStatusTxt.innerHTML = `<span style="color: #ef4444; font-weight: 700;">🔒 Requests Currently Closed</span>`;
+                offerStatusTxt.innerHTML = `<span style="color: #ef4444; font-weight: 700;">Locked</span>`;
                 btnTriggerOffer.textContent = "🔒 Locked";
             }
             
             btnTriggerOffer.className = "btn-vault-action locked-btn";
             btnTriggerOffer.onclick = () => {
-                alert(`🔒 Official Executive Offer Letter\n\nStatus: Locked\n\nRequirement: ${lockReason}`);
-                playClickSound();
+                if (typeof openVaultLockMessageModal === "function" && lockReason) {
+                    openVaultLockMessageModal("Official Executive Offer Letter", lockReason);
+                }
             };
         }
     }
-    
-    // Wire locked cards info toasts
-    const lockedCards = [
-        { id: "vault-card-completion", name: "Certificate of Completion", req: "Unlocks automatically upon reaching the end of your official tenure cycle." },
-        { id: "vault-card-lor", name: "Letter of Recommendation (LOR)", req: "Authored and signed based strictly on high performance and positive appreciation standing during tenure." },
-        { id: "vault-card-alumni", name: "Executive Alum Guild", req: "Unlocks post-tenure upon successful tenure completion." },
-        { id: "vault-card-board-share", name: "Board Share & 20-Year Endowment", req: "Annual payouts for 20 years from the Board Fund. Allocation tier is based on net appreciation points, tenure, and zero-infraction standing." },
-        { id: "vault-card-many-more", name: "Many More Sovereign Perks", req: "Classified founder grants, incubators, and leadership perks will be revealed with time." }
-    ];
-    
-    lockedCards.forEach(c => {
-        const el = document.getElementById(c.id);
-        if (el && !el.dataset.bound) {
-            el.dataset.bound = "true";
-            el.addEventListener("click", () => {
-                alert(`🔒 ${c.name}\n\nStatus: Locked\n\nCriteria: ${c.req}`);
-                playClickSound();
-            });
-        }
-    });
+    // Locked card click popups are handled dynamically by the wrapper using Admin's optional lockMessage.
 }
 
 // 🏛️ ADMIN: CAREER VAULT SETTINGS EDITOR
@@ -9478,13 +9461,31 @@ function openOfferLetterModal() {
         if (leaderItem) myPts = leaderItem.points || 0;
     }
 
+    const offerCardPolicy = (vc.cardPolicies && vc.cardPolicies.offer) ? vc.cardPolicies.offer : {};
+    const effOfferMode = (currentLoggedInMember && currentLoggedInMember.offerLockOverride && currentLoggedInMember.offerLockOverride !== "inherit")
+        ? currentLoggedInMember.offerLockOverride
+        : (offerCardPolicy.lockMode || lockMode);
+    const effOfferMin = (currentLoggedInMember && currentLoggedInMember.offerMinPointsOverride !== undefined && currentLoggedInMember.offerMinPointsOverride !== null && currentLoggedInMember.offerMinPointsOverride !== "")
+        ? Number(currentLoggedInMember.offerMinPointsOverride)
+        : (Number.isFinite(Number(offerCardPolicy.minPoints)) ? Number(offerCardPolicy.minPoints) : minPoints);
+    const ctxOffer = (window._memberPortalContext && window._memberPortalContext.vaultPolicies && window._memberPortalContext.vaultPolicies.offer) || null;
+    const effOfferMsg = ctxOffer
+        ? String(ctxOffer.lockMessage || "").trim()
+        : String(((currentLoggedInMember && currentLoggedInMember.offerLockOverride && currentLoggedInMember.offerLockOverride !== "inherit" && String(currentLoggedInMember.offerLockMessageOverride || "").trim())
+            ? currentLoggedInMember.offerLockMessageOverride
+            : (offerCardPolicy.lockMessage || ""))).trim();
+
     if (!isExempt) {
-        if (lockMode === "locked_all") {
-            alert("🔒 Official Executive Offer Letter requests are currently closed by Master Admin.");
+        if (effOfferMode === "locked_all") {
+            if (effOfferMsg && typeof openVaultLockMessageModal === "function") {
+                openVaultLockMessageModal("Official Executive Offer Letter", effOfferMsg);
+            }
             return;
         }
-        if (lockMode === "points_required" && myPts < minPoints) {
-            alert(`🔒 Offer Letter Locked\n\nYou need at least ${minPoints} appreciation points to request an offer letter.\nYour current points: ${myPts} pts (${minPoints - myPts} more needed).`);
+        if (effOfferMode === "points_required" && myPts < effOfferMin) {
+            if (effOfferMsg && typeof openVaultLockMessageModal === "function") {
+                openVaultLockMessageModal("Official Executive Offer Letter", effOfferMsg);
+            }
             return;
         }
     }
@@ -10156,6 +10157,25 @@ function renderAdminExternalMembersTab() {
     });
 }
 
+function openVaultLockMessageModal(title, message) {
+    const msg = String(message || "").trim();
+    if (!msg) return;
+    const modal = document.getElementById("iu-vault-lock-modal");
+    const titleEl = document.getElementById("iu-vault-lock-title");
+    const msgEl = document.getElementById("iu-vault-lock-msg");
+    if (!modal || !msgEl) return;
+    if (titleEl) titleEl.textContent = `🔒 ${title || "Locked"}`;
+    msgEl.textContent = msg;
+    modal.style.display = "flex";
+    const close = () => { modal.style.display = "none"; };
+    const closeBtn = document.getElementById("iu-vault-lock-close");
+    const okBtn = document.getElementById("iu-vault-lock-ok");
+    if (closeBtn) closeBtn.onclick = close;
+    if (okBtn) okBtn.onclick = close;
+    modal.onclick = (e) => { if (e.target === modal) close(); };
+    if (typeof playClickSound === "function") playClickSound();
+}
+
 function renderAdminVaultCardPoliciesTable() {
     ensureExternalCollections();
     const tbody = document.getElementById("admin-vault-card-policies-tbody");
@@ -10164,6 +10184,8 @@ function renderAdminVaultCardPoliciesTable() {
     tbody.innerHTML = IU_VAULT_CARDS.map(c => {
         const cfg = policies[c.key] || IU_DEFAULT_VAULT_POLICIES[c.key];
         const showMin = cfg.lockMode === "points_required";
+        const isLockedMode = cfg.lockMode !== "unlocked";
+        const lockMsg = String(cfg.lockMessage || "");
         return `
             <tr data-policy-key="${c.key}">
                 <td><strong>${escapeHtml(c.label)}</strong></td>
@@ -10177,6 +10199,7 @@ function renderAdminVaultCardPoliciesTable() {
                     </select>
                 </td>
                 <td><input type="number" class="vp-min-pts" min="0" value="${Number.isFinite(Number(cfg.minPoints)) ? Number(cfg.minPoints) : 100}" style="width:82px;opacity:${showMin ? "1" : "0.45"};"${showMin ? "" : " disabled"}></td>
+                <td><input type="text" class="vp-lock-msg" maxlength="300" value="${escapeHtml(lockMsg)}" placeholder="Optional message (blank = silent)" style="width:100%;min-width:190px;padding:6px 8px;border-radius:6px;border:1px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;opacity:${isLockedMode ? "1" : "0.45"};"${isLockedMode ? "" : " disabled"}></td>
             </tr>
         `;
     }).join("");
@@ -10189,6 +10212,12 @@ function renderAdminVaultCardPoliciesTable() {
                 const isPts = sel.value === "points_required";
                 inp.disabled = !isPts;
                 inp.style.opacity = isPts ? "1" : "0.45";
+            }
+            const msgInp = tr && tr.querySelector(".vp-lock-msg");
+            if (msgInp) {
+                const isLocked = sel.value !== "unlocked";
+                msgInp.disabled = !isLocked;
+                msgInp.style.opacity = isLocked ? "1" : "0.45";
             }
         });
     });
@@ -10215,7 +10244,8 @@ if (typeof saveAdminVaultSettings === "function") {
                     visibleCore: Boolean(tr.querySelector(".vp-vis-core")?.checked),
                     visibleExternal: Boolean(tr.querySelector(".vp-vis-ext")?.checked),
                     lockMode: tr.querySelector(".vp-lock-mode")?.value || "locked_all",
-                    minPoints: Math.max(0, parseInt(tr.querySelector(".vp-min-pts")?.value, 10) || 0)
+                    minPoints: Math.max(0, parseInt(tr.querySelector(".vp-min-pts")?.value, 10) || 0),
+                    lockMessage: String(tr.querySelector(".vp-lock-msg")?.value || "").trim().slice(0, 300)
                 };
             });
             // Keep legacy offer fields mirrored with the Offer Letter row
@@ -10266,6 +10296,7 @@ if (typeof renderMemberVaultTab === "function") {
             if (c.key !== "offer" && visible) {
                 const lockMode = cfg.lockMode || "locked_all";
                 const minPts = Number(cfg.minPoints ?? 100);
+                const lockMsg = String(cfg.lockMessage || "").trim();
                 const unlocked = lockMode === "unlocked" || (lockMode === "points_required" && myPts >= minPts);
                 const badge = cardEl.querySelector(".vault-badge");
                 const actBtn = cardEl.querySelector(".btn-vault-action");
@@ -10273,14 +10304,26 @@ if (typeof renderMemberVaultTab === "function") {
                     cardEl.classList.remove("status-locked");
                     cardEl.classList.add("status-unlocked");
                     if (badge) { badge.className = "vault-badge unlocked"; badge.textContent = lockMode === "points_required" ? `🔓 Unlocked (${myPts}/${minPts} pts)` : "🔓 Unlocked"; }
-                    if (actBtn) { actBtn.classList.remove("locked-btn"); actBtn.classList.add("primary"); actBtn.textContent = "✓ Available"; }
+                    if (actBtn) { actBtn.classList.remove("locked-btn"); actBtn.classList.add("primary"); actBtn.textContent = "✓ Available"; actBtn.onclick = null; }
+                    cardEl.style.cursor = "";
+                    cardEl.onclick = null;
                 } else {
                     cardEl.classList.remove("status-unlocked");
                     cardEl.classList.add("status-locked");
-                    if (lockMode === "points_required" && badge) {
+                    if (badge) {
                         badge.className = "vault-badge locked";
-                        badge.textContent = `🔒 ${myPts}/${minPts} pts`;
+                        badge.textContent = lockMode === "points_required" ? `🔒 ${myPts}/${minPts} pts` : "🔒 Locked";
                     }
+                    if (actBtn) {
+                        actBtn.classList.remove("primary");
+                        actBtn.classList.add("locked-btn");
+                        actBtn.textContent = lockMode === "points_required" ? `🔒 ${myPts}/${minPts} pts` : "🔒 Locked";
+                        actBtn.style.cursor = lockMsg ? "pointer" : "default";
+                    }
+                    cardEl.style.cursor = lockMsg ? "pointer" : "default";
+                    cardEl.onclick = lockMsg
+                        ? () => openVaultLockMessageModal(c.label.replace(/^[^\w]+/, "").trim(), lockMsg)
+                        : null;
                 }
             }
         });
@@ -10301,9 +10344,25 @@ if (typeof renderMemberVaultTab === "function") {
         const effMin = (currentLoggedInMember.offerMinPointsOverride !== undefined && currentLoggedInMember.offerMinPointsOverride !== null && currentLoggedInMember.offerMinPointsOverride !== "")
             ? Number(currentLoggedInMember.offerMinPointsOverride)
             : Number(offerCfg.minPoints ?? 100);
+        const offerLockMsg = serverPolicies
+            ? String(offerCfg.lockMessage || "").trim()
+            : String((currentLoggedInMember.offerLockOverride && currentLoggedInMember.offerLockOverride !== "inherit" && String(currentLoggedInMember.offerLockMessageOverride || "").trim())
+                ? currentLoggedInMember.offerLockMessageOverride
+                : (offerCfg.lockMessage || "")).trim();
+        const requests = Array.isArray(appTeamData.offerLetterRequests) ? appTeamData.offerLetterRequests : [];
+        const myReq = requests.find(r =>
+            r && (
+                (r.memberId && r.memberId === currentLoggedInMember.id) ||
+                (!r.memberId && r.memberName && r.memberName.trim().toLowerCase() === currentLoggedInMember.name.trim().toLowerCase())
+            )
+        );
+        const vcOffer = appTeamData.vaultContent || {};
+        const exemptPast = vcOffer.exemptPastSubmitters === undefined
+            ? true
+            : (vcOffer.exemptPastSubmitters === true || vcOffer.exemptPastSubmitters === "true");
         const offerUnlocked = serverPolicies
             ? Boolean(ctx.offerUnlocked)
-            : (effMode === "unlocked" || (effMode === "points_required" && myPts >= effMin));
+            : (effMode === "unlocked" || (effMode === "points_required" && myPts >= effMin) || (exemptPast && Boolean(myReq)));
         const offerUrl = serverPolicies
             ? (ctx.offerLetterUrl || "")
             : (currentLoggedInMember.offerLetterUrl || "");
@@ -10311,18 +10370,57 @@ if (typeof renderMemberVaultTab === "function") {
         if (offerUnlocked && offerUrl && /^https:\/\//i.test(offerUrl)) {
             if (dlBtn) { dlBtn.href = offerUrl; dlBtn.style.display = "inline-flex"; }
             if (reqBtn) reqBtn.style.display = "none";
-            if (offerCard) { offerCard.classList.remove("status-locked"); offerCard.classList.add("status-unlocked"); }
+            if (offerCard) { offerCard.classList.remove("status-locked"); offerCard.classList.add("status-unlocked"); offerCard.style.cursor = ""; offerCard.onclick = null; }
             if (offerBadge) { offerBadge.className = "vault-badge unlocked"; offerBadge.textContent = "🔓 Ready to Download"; }
             if (offerStatusTxt) offerStatusTxt.innerHTML = `<span style="color:#059669;font-weight:700;">Official Offer Letter Ready</span>`;
         } else if (!offerUnlocked) {
             if (dlBtn) { dlBtn.href = "#"; dlBtn.style.display = "none"; }
-            if (reqBtn) reqBtn.style.display = "";
-            if (offerCard) { offerCard.classList.remove("status-unlocked"); offerCard.classList.add("status-locked"); }
+            if (reqBtn) {
+                reqBtn.style.display = "";
+                reqBtn.className = "btn-vault-action locked-btn";
+                reqBtn.textContent = effMode === "points_required" ? `🔒 ${myPts}/${effMin} pts` : "🔒 Locked";
+                reqBtn.style.cursor = offerLockMsg ? "pointer" : "default";
+                reqBtn.onclick = offerLockMsg
+                    ? () => openVaultLockMessageModal("Official Executive Offer Letter", offerLockMsg)
+                    : null;
+            }
+            if (offerCard) {
+                offerCard.classList.remove("status-unlocked");
+                offerCard.classList.add("status-locked");
+                offerCard.style.cursor = offerLockMsg ? "pointer" : "default";
+                offerCard.onclick = offerLockMsg
+                    ? (e) => { if (e.target && e.target.closest("#btn-trigger-offer-letter")) return; openVaultLockMessageModal("Official Executive Offer Letter", offerLockMsg); }
+                    : null;
+            }
             if (offerBadge) { offerBadge.className = "vault-badge locked"; offerBadge.textContent = effMode === "points_required" ? `🔒 ${myPts}/${effMin} pts` : "🔒 Locked"; }
-            if (offerStatusTxt) offerStatusTxt.textContent = effMode === "points_required" ? `Earn ${Math.max(0, effMin - myPts)} more appreciation pts to unlock` : "Currently closed by Admin";
+            if (offerStatusTxt) {
+                offerStatusTxt.innerHTML = effMode === "points_required"
+                    ? `<span style="color:#ef4444;font-weight:700;">Requires ${effMin} pts (${myPts}/${effMin})</span>`
+                    : `<span style="color:#ef4444;font-weight:700;">Locked</span>`;
+            }
         } else {
             if (dlBtn) { dlBtn.href = "#"; dlBtn.style.display = "none"; }
-            if (reqBtn) reqBtn.style.display = "";
+            if (offerCard) { offerCard.classList.remove("status-locked"); offerCard.classList.add("status-unlocked"); offerCard.style.cursor = ""; offerCard.onclick = null; }
+            if (offerBadge) {
+                offerBadge.className = "vault-badge unlocked";
+                offerBadge.textContent = myReq
+                    ? "🔓 Unlocked (Request On File)"
+                    : (effMode === "points_required" ? `🔓 Unlocked (${myPts}/${effMin} pts)` : "🔓 Available Now");
+            }
+            if (offerStatusTxt) {
+                offerStatusTxt.innerHTML = myReq
+                    ? `<span style="color:#10b981;font-weight:700;">✓ Requested (${escapeHtml(myReq.email || "")}) &bull; ${escapeHtml(myReq.status || "Pending Dispatch")}</span>`
+                    : (effMode === "points_required"
+                        ? `<span style="color:#10b981;font-weight:700;">✓ Threshold Met (${myPts}/${effMin} pts) &bull; Ready</span>`
+                        : `<span style="color:#10b981;font-weight:700;">Ready to Dispatch</span>`);
+            }
+            if (reqBtn) {
+                reqBtn.style.display = "";
+                reqBtn.className = "btn-vault-action primary";
+                reqBtn.style.cursor = "pointer";
+                reqBtn.textContent = myReq ? "Update Email 📨" : "Request Letter 📨";
+                reqBtn.onclick = openOfferLetterModal;
+            }
         }
     };
 }
@@ -10656,6 +10754,8 @@ function openUnifiedEditPersonDrawer(memberId, group) {
     document.getElementById("iu-ep-offer-url").value = m.offerLetterUrl || "";
     document.getElementById("iu-ep-offer-lock").value = m.offerLockOverride || "inherit";
     document.getElementById("iu-ep-offer-min-pts").value = (m.offerMinPointsOverride !== null && m.offerMinPointsOverride !== undefined) ? m.offerMinPointsOverride : "";
+    const epOfferMsgEl = document.getElementById("iu-ep-offer-lock-msg");
+    if (epOfferMsgEl) epOfferMsgEl.value = m.offerLockMessageOverride || "";
     document.getElementById("iu-ep-work-timer").checked = Boolean(m.workTimerEnabled);
     document.getElementById("iu-ep-daily-checkin").checked = Boolean(m.dailyCheckinEnabled);
     const epDcPauseChk = document.getElementById("iu-ep-daily-checkin-paused");
@@ -10795,6 +10895,7 @@ async function saveUnifiedEditPersonDrawer() {
         m.offerLetterUrl = offerLetterUrl;
         m.offerLockOverride = offerLockOverride;
         m.offerMinPointsOverride = offerMinPointsOverride;
+        m.offerLockMessageOverride = String(document.getElementById("iu-ep-offer-lock-msg")?.value || "").trim().slice(0, 300);
         m.vaultOverrides = vaultOverrides;
         m.workTimerEnabled = Boolean(document.getElementById("iu-ep-work-timer")?.checked);
         const prevDcEnabled = Boolean(m.dailyCheckinEnabled);
@@ -10926,6 +11027,7 @@ function renderAdminCustomVaultCards() {
     tbody.innerHTML = cards.map(c => {
         const vis = [c.visibleCore !== false ? "Core" : "", c.visibleExternal ? "Volunteers" : ""].filter(Boolean).join(", ") || "Hidden";
         const lockTxt = c.lockMode === "unlocked" ? "🔓 Open" : (c.lockMode === "points_required" ? `🎯 ${c.minPoints || 100} pts` : "🔒 Locked");
+        const msgHint = (c.lockMode !== "unlocked" && c.lockMessage) ? `<div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;" title="${escapeHtml(c.lockMessage)}">💬 Message set</div>` : "";
         return `
             <tr>
                 <td>
@@ -10933,7 +11035,7 @@ function renderAdminCustomVaultCards() {
                     ${c.subtitle ? `<div style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(c.subtitle)}</div>` : ""}
                 </td>
                 <td>${escapeHtml(vis)}</td>
-                <td>${escapeHtml(lockTxt)}</td>
+                <td>${escapeHtml(lockTxt)}${msgHint}</td>
                 <td>
                     <div style="display:flex;gap:5px;">
                         <button type="button" class="btn-tiny btn-vc-edit" data-id="${escapeHtml(c.id)}">Edit</button>
@@ -10956,6 +11058,8 @@ function renderAdminCustomVaultCards() {
             document.getElementById("admin-vc-sub").value = c.subtitle || "";
             document.getElementById("admin-vc-lock").value = c.lockMode || "unlocked";
             document.getElementById("admin-vc-min-pts").value = Number.isFinite(Number(c.minPoints)) ? c.minPoints : 100;
+            const vcMsgEl = document.getElementById("admin-vc-lock-msg");
+            if (vcMsgEl) vcMsgEl.value = c.lockMessage || "";
             document.getElementById("admin-vc-vis-core").checked = c.visibleCore !== false;
             document.getElementById("admin-vc-vis-ext").checked = Boolean(c.visibleExternal);
             document.getElementById("btn-admin-vc-save").textContent = "💾 Update";
@@ -11009,11 +11113,13 @@ function renderMemberCustomVaultCards() {
             ? (c.lockMode === "points_required" ? `🔓 Unlocked (${myPts}/${c.minPoints} pts)` : "🔓 Available Now")
             : (c.lockMode === "points_required" ? `🔒 ${myPts}/${c.minPoints} pts` : "🔒 Locked");
         const safeUrl = c.unlocked && c.linkUrl && /^https:\/\//i.test(c.linkUrl) ? c.linkUrl : "";
+        const lockMsg = String(c.lockMessage || "").trim();
         const actionHtml = c.unlocked
             ? (safeUrl
                 ? `<a class="btn-vault-action download" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${escapeHtml(c.actionLabel || "Open")} ↗</a>`
                 : `<span class="btn-vault-action primary">✓ Available</span>`)
-            : `<button type="button" class="btn-vault-action locked-btn" disabled>🔒 Locked</button>`;
+            : `<button type="button" class="btn-vault-action locked-btn" style="cursor:${lockMsg ? "pointer" : "default"};">🔒 Locked</button>`;
+        el.style.cursor = (!c.unlocked && lockMsg) ? "pointer" : "";
         el.innerHTML = `
             <div>
                 <div class="vault-card-header">
@@ -11025,11 +11131,14 @@ function renderMemberCustomVaultCards() {
             </div>
             <div class="vault-action-row">
                 <span style="color:${c.unlocked ? "#059669" : "var(--text-muted)"};font-weight:700;">
-                    ${c.unlocked ? "Ready" : (c.lockMode === "points_required" ? `Need ${Math.max(0, c.minPoints - myPts)} more pts` : "Locked by Admin")}
+                    ${c.unlocked ? "Ready" : (c.lockMode === "points_required" ? `Need ${Math.max(0, c.minPoints - myPts)} more pts` : "Locked")}
                 </span>
                 ${actionHtml}
             </div>
         `;
+        if (!c.unlocked && lockMsg) {
+            el.addEventListener("click", () => openVaultLockMessageModal(c.title || "Locked", lockMsg));
+        }
         grid.appendChild(el);
     });
 }
@@ -11063,6 +11172,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const subtitle = (document.getElementById("admin-vc-sub")?.value || "").trim();
         const lockMode = document.getElementById("admin-vc-lock")?.value || "unlocked";
         const minPoints = Math.max(0, parseInt(document.getElementById("admin-vc-min-pts")?.value, 10) || 0);
+        const lockMessage = String(document.getElementById("admin-vc-lock-msg")?.value || "").trim().slice(0, 300);
         const visibleCore = Boolean(document.getElementById("admin-vc-vis-core")?.checked);
         const visibleExternal = Boolean(document.getElementById("admin-vc-vis-ext")?.checked);
 
@@ -11071,7 +11181,7 @@ document.addEventListener("DOMContentLoaded", () => {
             alert("Custom Career Vault link URL must start with https://");
             return;
         }
-        const payload = { id: editId || ("vcustom-" + Date.now()), icon, title, subtitle, actionLabel, linkUrl, lockMode, minPoints, visibleCore, visibleExternal };
+        const payload = { id: editId || ("vcustom-" + Date.now()), icon, title, subtitle, actionLabel, linkUrl, lockMode, minPoints, lockMessage, visibleCore, visibleExternal };
         if (editId) {
             const idx = appTeamData.vaultContent.customCards.findIndex(x => x.id === editId);
             if (idx >= 0) appTeamData.vaultContent.customCards[idx] = payload;
@@ -13552,7 +13662,7 @@ function resolveOfferRuleTextForGuide(m, g) {
         ? Number(m.offerMinPointsOverride)
         : (Number.isFinite(Number(globalPolicy.minPoints)) ? Number(globalPolicy.minPoints) : 100);
     if (mode === "unlocked") return "Always downloadable from Career Vault.";
-    if (mode === "locked_all") return "Currently closed by Admin.";
+    if (mode === "locked_all") return "Locked.";
     return `Unlocks automatically once you reach ${minPts} appreciation points.`;
 }
 

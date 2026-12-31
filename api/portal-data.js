@@ -49,16 +49,34 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // Lightweight photo-free dry-run check avoids cloning ~1 MB of embedded base64 images on every load
+    const buildAuditPreview = (src) => {
+      const stripImg = (arr) => Array.isArray(arr)
+        ? arr.map(m => m && typeof m === 'object' ? { ...m, image: '' } : m)
+        : [];
+      return {
+        dailyCheckinGlobalPaused: src.dailyCheckinGlobalPaused,
+        dailyCheckinResumedAt: src.dailyCheckinResumedAt,
+        committeeMembers: stripImg(src.committeeMembers),
+        externalMembers: stripImg(src.externalMembers),
+        dailyUpdates: Array.isArray(src.dailyUpdates) ? src.dailyUpdates.map(x => x ? { ...x } : x) : [],
+        memberLeaves: Array.isArray(src.memberLeaves) ? src.memberLeaves.map(x => x ? { ...x } : x) : [],
+        memberResponsibilities: Array.isArray(src.memberResponsibilities) ? src.memberResponsibilities.map(x => x ? { ...x } : x) : [],
+        demerits: Array.isArray(src.demerits) ? src.demerits.map(x => x ? { ...x } : x) : [],
+        externalDemerits: Array.isArray(src.externalDemerits) ? src.externalDemerits.map(x => x ? { ...x } : x) : []
+      };
+    };
+
     // Run idempotent daily check-in & overdue task audits inside a Firestore transaction when supported
     if (docResult.db && typeof docResult.db.runTransaction === 'function') {
       const docRef = docResult.db.collection(col(COLLECTION_NAME)).doc(DOC_ID);
-      const previewSnap = JSON.parse(JSON.stringify(rawData));
+      const previewSnap = buildAuditPreview(rawData);
       const needsDaily = runDailyCheckinAudit(previewSnap);
       const needsOverdue = runOverdueTaskAudit(previewSnap);
       if (needsDaily || needsOverdue) {
         await docResult.db.runTransaction(async (tx) => {
           const snap = await tx.get(docRef);
-          const latest = snap.exists ? JSON.parse(JSON.stringify(snap.data() || {})) : {};
+          const latest = snap.exists ? (snap.data() || {}) : {};
           const dChanged = runDailyCheckinAudit(latest);
           const oChanged = runOverdueTaskAudit(latest);
           if (dChanged || oChanged) {

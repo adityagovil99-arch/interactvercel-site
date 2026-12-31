@@ -617,10 +617,14 @@
                     <div class="admin-list-pane">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 8px;">
                             <h4 style="margin: 0; font-size: 1.05rem;">📋 Committee Members Roster</h4>
-                            <select id="admin-roster-filter-tenure" style="font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 1.5px solid var(--border-bold); background: var(--bg-white); color: var(--text-primary);">
-                                <!-- Populated dynamically -->
-                            </select>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-secondary btn-sm" id="btn-optimize-all-photos" title="Compress large saved photos to ~15–20 KB each for much faster Admin loading" style="font-size:0.74rem;font-weight:800;padding:4px 10px;">🗜 Optimize Photos</button>
+                                <select id="admin-roster-filter-tenure" style="font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; border: 1.5px solid var(--border-bold); background: var(--bg-white); color: var(--text-primary);">
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
                         </div>
+                        <div id="admin-optimize-photos-status" style="display:none;margin-bottom:8px;padding:7px 10px;border-radius:8px;font-size:0.78rem;font-weight:800;background:rgba(16,185,129,0.12);color:#047857;border:1px solid rgba(16,185,129,0.3);"></div>
                         <p class="admin-list-subtitle">Use the ⬆️ and ⬇️ buttons on each card to change their placement order on the website. Appreciation and negative points are shown on each card.</p>
                         <div class="admin-committee-list" id="admin-committee-roster-list">
                             <!-- Populated dynamically -->

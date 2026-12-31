@@ -917,6 +917,25 @@ function clearPrivateDataFromState() {
     } catch (e) {}
 }
 
+function safeCacheTeamDataToLocalStorage(data) {
+    try {
+        // Strip large embedded base64 photos ONLY from localStorage cache (never from live memory or Firestore)
+        // to avoid slow synchronous JSON writes and 5 MB browser quota errors.
+        const lite = {
+            ...data,
+            committeeMembers: Array.isArray(data.committeeMembers)
+                ? data.committeeMembers.map(m => (m && typeof m.image === 'string' && m.image.startsWith('data:image/') && m.image.length > 50000)
+                    ? { ...m, image: '' } : m)
+                : [],
+            externalMembers: Array.isArray(data.externalMembers)
+                ? data.externalMembers.map(m => (m && typeof m.image === 'string' && m.image.startsWith('data:image/') && m.image.length > 50000)
+                    ? { ...m, image: '' } : m)
+                : []
+        };
+        localStorage.setItem("interactup_team_portal_data", JSON.stringify(lite));
+    } catch (e) {}
+}
+
 function applyCloudData(cloud) {
     if (!cloud || typeof cloud !== 'object') return;
     if (Array.isArray(cloud.tenures) && cloud.tenures.length > 0) {
@@ -992,9 +1011,7 @@ function applyCloudData(cloud) {
         if (updatedSelf) currentLoggedInMember = updatedSelf;
         if (typeof renderMemberPortal === 'function') renderMemberPortal();
     }
-    try {
-        localStorage.setItem("interactup_team_portal_data", JSON.stringify(appTeamData));
-    } catch (e) {}
+    safeCacheTeamDataToLocalStorage(appTeamData);
     refreshAllUIViews();
 }
 
@@ -1045,13 +1062,17 @@ function fetchPortalDataFromBackend(user) {
                 hasHydratedPortalData = true;
                 hydratedAdminOk = true;
                 applyCloudData(json.data);
+                // Defer Streak Arena admin initialization off the critical paint path so Team Portal renders instantly
                 if (isStandaloneAdminPage() && window.InteractUpAdminStreak && typeof window.InteractUpAdminStreak.onSessionReady === 'function') {
-                    window.InteractUpAdminStreak.onSessionReady({
-                        user,
-                        role: 'admin',
-                        portalData: json.data,
-                        getIdToken: (forceRefresh) => user.getIdToken(Boolean(forceRefresh))
-                    });
+                    const _streakInit = () => {
+                        window.InteractUpAdminStreak.onSessionReady({
+                            user,
+                            role: 'admin',
+                            portalData: json.data,
+                            getIdToken: (forceRefresh) => user.getIdToken(Boolean(forceRefresh))
+                        });
+                    };
+                    setTimeout(_streakInit, 0);
                 }
                 return { role: 'admin', data: json.data };
             }
@@ -1599,11 +1620,11 @@ function saveTeamData() {
         alert("Still syncing latest cloud data. Please wait a moment and try again.");
         return false;
     }
+    safeCacheTeamDataToLocalStorage(appTeamData);
     try {
-        localStorage.setItem("interactup_team_portal_data", JSON.stringify(appTeamData));
         localStorage.setItem("interactup_events", JSON.stringify(appTeamData.competitions));
     } catch (e) {
-        console.warn("Failed to cache team data to localStorage (continuing cloud sync):", e);
+        console.warn("Failed to cache events to localStorage (continuing cloud sync):", e);
     }
 
     if (auth && auth.currentUser && isServerVerifiedAdmin) {
@@ -13261,6 +13282,84 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+
+/* ==========================================================================
+   1-CLICK PHOTO OPTIMIZER (SHRINKS EXISTING OVERSIZED BASE64 PHOTOS)
+   ========================================================================== */
+function compressDataUrlImage(dataUrl, maxDim = 260, quality = 0.72) {
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                let w = img.naturalWidth || img.width || maxDim;
+                let h = img.naturalHeight || img.height || maxDim;
+                if (w > maxDim || h > maxDim) {
+                    const scale = Math.min(maxDim / w, maxDim / h);
+                    w = Math.max(1, Math.round(w * scale));
+                    h = Math.max(1, Math.round(h * scale));
+                }
+                const canvas = document.createElement("canvas");
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext("2d");
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                const out = canvas.toDataURL("image/jpeg", quality);
+                resolve(out && out.length < dataUrl.length ? out : dataUrl);
+            } catch {
+                resolve(dataUrl);
+            }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+    });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-optimize-all-photos")?.addEventListener("click", async () => {
+        const btn = document.getElementById("btn-optimize-all-photos");
+        const statusEl = document.getElementById("admin-optimize-photos-status");
+        const pools = [
+            ...(Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []),
+            ...(Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers : [])
+        ];
+        const targets = pools.filter(m => m && typeof m.image === "string" && m.image.startsWith("data:image/") && m.image.length > 45000);
+        if (!targets.length) {
+            if (statusEl) {
+                statusEl.style.display = "block";
+                statusEl.textContent = "✓ All saved photos are already optimized & lightweight!";
+                setTimeout(() => { statusEl.style.display = "none"; }, 4000);
+            }
+            return;
+        }
+        if (btn) btn.disabled = true;
+        if (statusEl) { statusEl.style.display = "block"; statusEl.textContent = `⏳ Optimizing ${targets.length} large photo(s)...`; }
+        let savedChars = 0;
+        let optimized = 0;
+        try {
+            for (const m of targets) {
+                const before = m.image.length;
+                const next = await compressDataUrlImage(m.image, 260, 0.72);
+                if (next.length < before) {
+                    m.image = next;
+                    savedChars += (before - next.length);
+                    optimized++;
+                }
+            }
+            const savedKb = Math.round((savedChars * 0.75) / 1024);
+            saveTeamData();
+            renderAllAdminPanels();
+            if (statusEl) {
+                statusEl.style.display = "block";
+                statusEl.textContent = `✓ Optimized ${optimized} photo(s) — saved ~${savedKb} KB! Future loads will be much faster.`;
+                setTimeout(() => { statusEl.style.display = "none"; }, 6000);
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+});
 
 /* ==========================================================================
    ADMIN-ONLY INDIVIDUAL DEMERIT & APPRECIATION HISTORY POPUP (WITH DATES)

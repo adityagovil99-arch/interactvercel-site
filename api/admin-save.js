@@ -30,7 +30,7 @@ const ARRAY_KEYS = [
   'memberResponsibilities'
 ];
 
-const MAX_CMS_IMAGE_LEN = 400000; // ~300 KB base64 (~1 MB Firestore doc cap still enforced)
+const MAX_CMS_IMAGE_LEN = 550000; // ~403 KB raw (~1 MB Firestore doc cap still enforced)
 
 function isValidHttpsUrl(s) {
   if (!/^https:\/\//i.test(s)) return false;
@@ -67,7 +67,8 @@ function getCmsImageRejectionReason(val) {
     }
     if (s.length > MAX_CMS_IMAGE_LEN) {
       const approxKb = Math.round((s.length * 0.75) / 1024);
-      return `uploaded photo is too large (~${approxKb} KB; max ~300 KB)`;
+      const maxKb = Math.round((MAX_CMS_IMAGE_LEN * 0.75) / 1024);
+      return `uploaded photo is too large (~${approxKb} KB; max ~${maxKb} KB)`;
     }
     return null;
   }

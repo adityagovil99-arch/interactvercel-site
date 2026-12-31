@@ -10378,7 +10378,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Volunteers & External Roles Form
-    document.getElementById("admin-ext-photo-file")?.addEventListener("change", function () {
+    document.getElementById("admin-ext-photo-file")?.addEventListener("change", async function () {
         const file = this.files && this.files[0];
         if (!file) return;
         if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
@@ -10386,18 +10386,14 @@ document.addEventListener("DOMContentLoaded", () => {
             this.value = "";
             return;
         }
-        if (file.size > 300 * 1024) {
-            alert("Image must be under 300 KB.");
-            this.value = "";
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            _adminExtPhotoData = String(ev.target.result || "");
+        try {
+            _adminExtPhotoData = await compressCommitteePhotoFile(file);
             const prev = document.getElementById("admin-ext-photo-preview");
             if (prev && _adminExtPhotoData) prev.src = _adminExtPhotoData;
-        };
-        reader.readAsDataURL(file);
+        } catch (err) {
+            alert((err && err.message) || "Could not process selected photo.");
+            this.value = "";
+        }
     });
     document.getElementById("btn-admin-cancel-external-edit")?.addEventListener("click", resetExternalMemberForm);
     document.getElementById("admin-ext-search")?.addEventListener("input", renderAdminExternalMembersTab);
@@ -10842,7 +10838,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    document.getElementById("iu-ep-photo-file")?.addEventListener("change", function () {
+    document.getElementById("iu-ep-photo-file")?.addEventListener("change", async function () {
         const file = this.files && this.files[0];
         if (!file) return;
         if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
@@ -10850,18 +10846,15 @@ document.addEventListener("DOMContentLoaded", () => {
             this.value = "";
             return;
         }
-        if (file.size > 300 * 1024) {
-            setEpFeedback("Image must be under 300 KB.", true);
-            this.value = "";
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            _iuEpPhotoData = String(ev.target.result || "");
+        try {
+            _iuEpPhotoData = await compressCommitteePhotoFile(file);
             const prev = document.getElementById("iu-ep-photo-preview");
             if (prev && _iuEpPhotoData) prev.src = _iuEpPhotoData;
-        };
-        reader.readAsDataURL(file);
+            setEpFeedback("✓ Photo compressed & ready — click Save Changes.", false);
+        } catch (err) {
+            setEpFeedback((err && err.message) || "Could not process selected photo.", true);
+            this.value = "";
+        }
     });
 });
 

@@ -2236,7 +2236,7 @@ function renderAdminLeaderboardList() {
         <tr>
             <td style="font-size: 0.88rem; color: var(--text-primary); font-weight: 700;">
                 <span style="color: var(--primary); font-weight: 800; font-size: 0.78rem; margin-right: 4px;">#${idx + 1}</span>
-                <strong>${escapeHtml(m.name)}</strong>
+                <button type="button" class="iu-name-link-btn btn-open-ph" data-ph-name="${escapeHtml(m.name)}" data-ph-id="${escapeHtml(commMatch ? commMatch.id : (m.id || ""))}" data-ph-group="core" data-ph-tab="appreciation" title="View all appreciation &amp; demerit history for ${escapeHtml(m.name)}">${escapeHtml(m.name)}</button>
             </td>
             <td>
                 <span class="${negClass}">${s.negativePoints < 0 ? `⚠️ ${s.negativePoints} pts` : '0 pts'}</span>
@@ -2494,7 +2494,9 @@ function renderAdminDemeritsList() {
     
     tbody.innerHTML = demerits.map(d => `
         <tr>
-            <td style="font-weight: 700; font-size: 0.85rem;">${escapeHtml(d.memberName)}</td>
+            <td style="font-weight: 700; font-size: 0.85rem;">
+                <button type="button" class="iu-name-link-btn btn-open-ph" data-ph-name="${escapeHtml(d.memberName)}" data-ph-id="${escapeHtml(d.memberId || "")}" data-ph-group="core" data-ph-tab="demerits" title="View all past demerit points for ${escapeHtml(d.memberName)}">${escapeHtml(d.memberName)}</button>
+            </td>
             <td><span class="demerit-pill">${d.points} pts</span></td>
             <td>
                 <div style="font-size: 0.8rem; color: var(--text-primary); max-width: 240px; word-break: break-word;">${escapeHtml(d.reason)}</div>
@@ -2814,7 +2816,9 @@ function renderAdminAppreciationsList() {
     
     tbody.innerHTML = appreciations.map(a => `
         <tr>
-            <td style="font-weight: 700; font-size: 0.85rem;">${escapeHtml(a.memberName)}</td>
+            <td style="font-weight: 700; font-size: 0.85rem;">
+                <button type="button" class="iu-name-link-btn btn-open-ph" data-ph-name="${escapeHtml(a.memberName)}" data-ph-id="${escapeHtml(a.memberId || "")}" data-ph-group="core" data-ph-tab="appreciation" title="View all past appreciation points for ${escapeHtml(a.memberName)}">${escapeHtml(a.memberName)}</button>
+            </td>
             <td><span class="demerit-pill" style="background: rgba(16, 185, 129, 0.15); color: #10b981; border-color: rgba(16, 185, 129, 0.3);">+${a.points} pts</span></td>
             <td>
                 <div style="font-size: 0.8rem; color: var(--text-primary); max-width: 240px; word-break: break-word;">${escapeHtml(a.reason)}</div>
@@ -9880,7 +9884,7 @@ function renderAdminExternalPointsPanel() {
                 const pts = getMemberPtsByGroup(m.name, "external");
                 const entry = appTeamData.externalLeaderboard.find(l => l && l.name && l.name.toLowerCase() === m.name.toLowerCase());
                 const cnt = entry && Array.isArray(entry.appreciations) ? entry.appreciations.length : 0;
-                return `<tr><td><strong>${escapeHtml(m.name)}</strong></td><td>${escapeHtml(m.role || "Volunteer")}</td><td><strong style="color:#059669;">${pts} pts</strong></td><td>${cnt}</td></tr>`;
+                return `<tr><td><button type="button" class="iu-name-link-btn btn-open-ph" data-ph-name="${escapeHtml(m.name)}" data-ph-id="${escapeHtml(m.id)}" data-ph-group="external" data-ph-tab="appreciation" title="View appreciation history">${escapeHtml(m.name)}</button></td><td>${escapeHtml(m.role || "Volunteer")}</td><td><strong style="color:#059669;">${pts} pts</strong></td><td>${cnt}</td></tr>`;
             }).join("")
             : `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:16px;">No volunteers or external roles yet.</td></tr>`;
     } else if (adminPointsSubtab === "demerits") {
@@ -9895,7 +9899,7 @@ function renderAdminExternalPointsPanel() {
         tbody.innerHTML = appTeamData.externalDemerits.length
             ? appTeamData.externalDemerits.map(d => `
                 <tr>
-                    <td><strong>${escapeHtml(d.memberName)}</strong></td>
+                    <td><button type="button" class="iu-name-link-btn btn-open-ph" data-ph-name="${escapeHtml(d.memberName)}" data-ph-id="${escapeHtml(d.memberId || "")}" data-ph-group="external" data-ph-tab="demerits" title="View demerit history">${escapeHtml(d.memberName)}</button></td>
                     <td style="color:#dc2626;font-weight:800;">${d.points}</td>
                     <td>${escapeHtml(d.reason)}<div style="font-size:0.68rem;color:var(--text-muted);">${escapeHtml(d.date || "")}</div></td>
                     <td><button type="button" class="btn-tiny btn-ext-del-demerit" data-id="${escapeHtml(d.id)}">Revoke</button></td>
@@ -13256,6 +13260,183 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+
+/* ==========================================================================
+   ADMIN-ONLY INDIVIDUAL DEMERIT & APPRECIATION HISTORY POPUP (WITH DATES)
+   ========================================================================== */
+let _iuPhState = { name: "", id: "", group: "core", tab: "demerits" };
+
+function matchPointsHistoryRecord(rec, state) {
+    if (!rec) return false;
+    if (state.id && rec.memberId && rec.memberId === state.id) return true;
+    const targetNm = String(state.name || "").trim().toLowerCase();
+    const recNm = String(rec.memberName || "").trim().toLowerCase();
+    return Boolean(targetNm && recNm && recNm === targetNm);
+}
+
+function getIssuedDateLabel(rec) {
+    const raw = (rec && (rec.issuedAt || rec.date)) ? String(rec.issuedAt || rec.date).trim() : "";
+    if (!raw) return "—";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        return formatTaskDateParts(raw).dateLabel;
+    }
+    return raw;
+}
+
+function renderAdminPointsHistoryBody() {
+    const body = document.getElementById("iu-ph-body");
+    const tabDem = document.getElementById("btn-ph-tab-demerits");
+    const tabAppr = document.getElementById("btn-ph-tab-appreciation");
+    if (!body) return;
+
+    const isExt = _iuPhState.group === "external";
+    const demPool = isExt
+        ? (Array.isArray(appTeamData.externalDemerits) ? appTeamData.externalDemerits : [])
+        : (Array.isArray(appTeamData.demerits) ? appTeamData.demerits : []);
+    const demItems = demPool.filter(d => matchPointsHistoryRecord(d, _iuPhState));
+    const demTotal = demItems.reduce((sum, d) => sum + (Number(d.points) || 0), 0);
+
+    let apprItems = [];
+    if (isExt) {
+        const entry = (Array.isArray(appTeamData.externalLeaderboard) ? appTeamData.externalLeaderboard : [])
+            .find(l => l && String(l.name || "").trim().toLowerCase() === String(_iuPhState.name || "").trim().toLowerCase());
+        apprItems = entry && Array.isArray(entry.appreciations) ? entry.appreciations : [];
+    } else {
+        apprItems = (Array.isArray(appTeamData.appreciations) ? appTeamData.appreciations : [])
+            .filter(a => matchPointsHistoryRecord(a, _iuPhState));
+    }
+    const apprTotal = apprItems.reduce((sum, a) => sum + (Number(a.points) || 0), 0);
+
+    if (tabDem) {
+        tabDem.textContent = `⚠️ Demerit History (${demItems.length} • ${demTotal} pts)`;
+        tabDem.classList.toggle("active", _iuPhState.tab === "demerits");
+    }
+    if (tabAppr) {
+        tabAppr.textContent = `🌟 Appreciation History (${apprItems.length} • +${apprTotal} pts)`;
+        tabAppr.classList.toggle("active", _iuPhState.tab === "appreciation");
+    }
+
+    if (_iuPhState.tab === "demerits") {
+        if (!demItems.length) {
+            body.innerHTML = `<div class="iu-slate-empty" style="text-align:center;padding:24px;">No demerit points issued for ${escapeHtml(_iuPhState.name)}.</div>`;
+            return;
+        }
+        body.innerHTML = `
+            <div class="iu-slate-table-wrap">
+                <table class="iu-mt-daily-table">
+                    <thead><tr><th style="width:116px;">Issued Date</th><th style="width:76px;">Points</th><th>Reason</th><th style="width:74px;">Action</th></tr></thead>
+                    <tbody>
+                        ${demItems.map(d => `
+                            <tr>
+                                <td style="white-space:nowrap;font-weight:700;font-size:0.76rem;font-variant-numeric:tabular-nums;">${escapeHtml(getIssuedDateLabel(d))}</td>
+                                <td><span class="demerit-pill" style="white-space:nowrap;">${Number(d.points) || 0} pts</span></td>
+                                <td>
+                                    ${d.isAuto ? `<span class="iu-mt-badge-auto" style="margin:0 4px 0 0;">${d.isOverduePenalty ? "Auto: Overdue" : "Auto: 24h Log"}</span>` : ""}
+                                    <span>${escapeHtml(d.reason || "—")}</span>
+                                </td>
+                                <td><button type="button" class="btn-tiny btn-ph-revoke-dem" data-id="${escapeHtml(d.id)}" style="color:#dc2626;">Revoke</button></td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        body.querySelectorAll(".btn-ph-revoke-dem").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const id = btn.getAttribute("data-id");
+                if (isExt) {
+                    appTeamData.externalDemerits = appTeamData.externalDemerits.filter(x => !(x && x.id === id));
+                    saveTeamData();
+                    renderAdminExternalPointsPanel();
+                    renderAdminSummaryDashboard();
+                } else if (typeof revokeAdminDemerit === "function") {
+                    revokeAdminDemerit(id);
+                }
+                renderAdminPointsHistoryBody();
+            });
+        });
+        return;
+    }
+
+    if (!apprItems.length) {
+        body.innerHTML = `<div class="iu-slate-empty" style="text-align:center;padding:24px;">No appreciation citations recorded for ${escapeHtml(_iuPhState.name)}.</div>`;
+        return;
+    }
+    body.innerHTML = `
+        <div class="iu-slate-table-wrap">
+            <table class="iu-mt-daily-table">
+                <thead><tr><th style="width:116px;">Issued Date</th><th style="width:76px;">Points</th><th>Reason / Citation</th>${!isExt ? `<th style="width:74px;">Action</th>` : ""}</tr></thead>
+                <tbody>
+                    ${apprItems.map(a => `
+                        <tr>
+                            <td style="white-space:nowrap;font-weight:700;font-size:0.76rem;font-variant-numeric:tabular-nums;">${escapeHtml(getIssuedDateLabel(a))}</td>
+                            <td><span class="iu-mt-badge-achieved">+${Number(a.points) || 0} pts</span></td>
+                            <td>${escapeHtml(a.reason || "—")}</td>
+                            ${!isExt ? `<td><button type="button" class="btn-tiny btn-ph-revoke-appr" data-id="${escapeHtml(a.id)}" style="color:#dc2626;">Revoke</button></td>` : ""}
+                        </tr>
+                    `).join("")}
+                </tbody>
+            </table>
+        </div>
+    `;
+    body.querySelectorAll(".btn-ph-revoke-appr").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (typeof revokeAdminAppreciation === "function") {
+                revokeAdminAppreciation(btn.getAttribute("data-id"));
+            }
+            renderAdminPointsHistoryBody();
+        });
+    });
+}
+
+function openAdminPointsHistoryModal(memberName, memberId, group, tab) {
+    const modal = document.getElementById("iu-points-history-modal");
+    const titleEl = document.getElementById("iu-ph-title");
+    const badge = document.getElementById("iu-ph-role-badge");
+    if (!modal || !memberName) return;
+    _iuPhState = {
+        name: String(memberName).trim(),
+        id: String(memberId || "").trim(),
+        group: group === "external" ? "external" : "core",
+        tab: tab === "appreciation" ? "appreciation" : "demerits"
+    };
+    if (titleEl) titleEl.textContent = `${_iuPhState.name} — Points History`;
+    if (badge) {
+        badge.textContent = _iuPhState.group === "external" ? "Volunteer" : "Core Committee";
+        badge.classList.toggle("is-ext", _iuPhState.group === "external");
+    }
+    renderAdminPointsHistoryBody();
+    modal.style.display = "flex";
+    if (typeof playClickSound === "function") playClickSound();
+}
+
+function closeAdminPointsHistoryModal() {
+    const modal = document.getElementById("iu-points-history-modal");
+    if (modal) modal.style.display = "none";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".btn-open-ph") : null;
+        if (!btn) return;
+        openAdminPointsHistoryModal(
+            btn.getAttribute("data-ph-name") || "",
+            btn.getAttribute("data-ph-id") || "",
+            btn.getAttribute("data-ph-group") || "core",
+            btn.getAttribute("data-ph-tab") || "demerits"
+        );
+    });
+    document.querySelectorAll("[data-ph-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            _iuPhState.tab = btn.getAttribute("data-ph-tab") === "appreciation" ? "appreciation" : "demerits";
+            renderAdminPointsHistoryBody();
+        });
+    });
+    document.getElementById("btn-close-ph-modal")?.addEventListener("click", closeAdminPointsHistoryModal);
+    document.getElementById("iu-points-history-modal")?.addEventListener("click", (e) => {
+        if (e.target && e.target.id === "iu-points-history-modal") closeAdminPointsHistoryModal();
+    });
+});
 
 /* ==========================================================================
    ADMIN-ONLY EDITABLE PERSONALIZED PORTAL INSTRUCTION GUIDE (.doc EXPORT)

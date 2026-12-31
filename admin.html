@@ -2464,6 +2464,27 @@
         </div>
     </div>
 
+    <!-- ADMIN-ONLY INDIVIDUAL DEMERIT & APPRECIATION HISTORY POPUP (DATES VISIBLE TO ADMIN ONLY) -->
+    <div id="iu-points-history-modal" class="iu-preview-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iu-ph-title">
+        <div class="iu-preview-dialog" style="width: min(720px, 100%); height: auto; max-height: 84vh;">
+            <div class="iu-preview-toolbar">
+                <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong id="iu-ph-title" style="font-size:1rem;">Points History</strong>
+                        <span id="iu-ph-role-badge" class="iu-drawer-group-badge">Core Committee</span>
+                    </div>
+                    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">Complete history with issued dates (dates are hidden from members).</div>
+                </div>
+                <button type="button" class="iu-drawer-close" id="btn-close-ph-modal" aria-label="Close history">&times;</button>
+            </div>
+            <div style="padding:12px 16px 0 16px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border-light);">
+                <button type="button" class="iu-sheet-tab-btn" id="btn-ph-tab-demerits" data-ph-tab="demerits">⚠️ Demerit History</button>
+                <button type="button" class="iu-sheet-tab-btn" id="btn-ph-tab-appreciation" data-ph-tab="appreciation">🌟 Appreciation History</button>
+            </div>
+            <div id="iu-ph-body" style="padding:14px 16px;overflow-y:auto;flex:1;max-height:60vh;"></div>
+        </div>
+    </div>
+
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
     <script defer src="app.js"></script>

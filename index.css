@@ -11723,6 +11723,27 @@ body.admin-standalone-body {
 .iu-cr-btn.is-rework { background: #fef9c3; border-color: #ca8a04; color: #713f12; }
 .iu-cr-btn.is-reject { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
 
+.iu-name-link-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    font: inherit;
+    font-weight: 800;
+    color: var(--primary);
+    cursor: pointer;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: rgba(37, 99, 235, 0.3);
+    text-underline-offset: 2px;
+}
+
+.iu-name-link-btn:hover {
+    color: #4f46e5;
+    text-decoration-color: #4f46e5;
+}
+
 .iu-sheet-tabs {
     display: flex;
     gap: 8px;

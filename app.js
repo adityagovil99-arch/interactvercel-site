@@ -880,6 +880,8 @@ function clearPrivateDataFromState() {
     appTeamData.dailyUpdates = [];
     appTeamData.memberLeaves = [];
     appTeamData.memberResponsibilities = [];
+    delete appTeamData.dailyCheckinGlobalPaused;
+    delete appTeamData.dailyCheckinResumedAt;
     if (appTeamData.vaultContent && typeof appTeamData.vaultContent === 'object') {
         delete appTeamData.vaultContent.customCards;
     }
@@ -898,10 +900,14 @@ function clearPrivateDataFromState() {
             delete clean.workTimerEnabled;
             delete clean.dailyCheckinEnabled;
             delete clean.dailyCheckinEnabledSince;
+            delete clean.dailyCheckinPaused;
             delete clean.monthlyLeaveLimit;
             delete clean.responsibilitiesEnabled;
             delete clean.responsibilitiesSelfFill;
             delete clean.dailyTaskMandatory;
+            delete clean.kraEnabled;
+            delete clean.kraTitle;
+            delete clean.kraSummary;
             delete clean.terminationDemeritLimit;
             return clean;
         });
@@ -967,6 +973,12 @@ function applyCloudData(cloud) {
     }
     if (Array.isArray(cloud.memberResponsibilities)) {
         appTeamData.memberResponsibilities = cloud.memberResponsibilities;
+    }
+    if (cloud.dailyCheckinGlobalPaused !== undefined) {
+        appTeamData.dailyCheckinGlobalPaused = Boolean(cloud.dailyCheckinGlobalPaused);
+    }
+    if (cloud.dailyCheckinResumedAt !== undefined) {
+        appTeamData.dailyCheckinResumedAt = cloud.dailyCheckinResumedAt || null;
     }
     if (cloud.impactContent && typeof cloud.impactContent === 'object') {
         appTeamData.impactContent = cloud.impactContent;
@@ -1054,6 +1066,8 @@ function fetchPortalDataFromBackend(user) {
                     workTimerEnabled: Boolean(json.privateData && json.privateData.workTimerEnabled),
                     workLogs: (json.privateData && Array.isArray(json.privateData.workLogs)) ? json.privateData.workLogs : [],
                     dailyCheckinEnabled: Boolean(json.privateData && json.privateData.dailyCheckinEnabled),
+                    dailyCheckinPaused: Boolean(json.privateData && json.privateData.dailyCheckinPaused),
+                    dailyCheckinGlobalPaused: Boolean(json.privateData && json.privateData.dailyCheckinGlobalPaused),
                     dailyUpdates: (json.privateData && Array.isArray(json.privateData.dailyUpdates)) ? json.privateData.dailyUpdates : [],
                     memberLeaves: (json.privateData && Array.isArray(json.privateData.memberLeaves)) ? json.privateData.memberLeaves : [],
                     monthlyLeaveLimit: (json.privateData && Number.isFinite(Number(json.privateData.monthlyLeaveLimit))) ? Number(json.privateData.monthlyLeaveLimit) : 7,
@@ -1061,6 +1075,9 @@ function fetchPortalDataFromBackend(user) {
                     responsibilitiesEnabled: Boolean(json.privateData && json.privateData.responsibilitiesEnabled),
                     responsibilitiesSelfFill: Boolean(json.privateData && json.privateData.responsibilitiesSelfFill),
                     dailyTaskMandatory: Boolean(json.privateData && json.privateData.dailyTaskMandatory),
+                    kraEnabled: Boolean(json.privateData && json.privateData.kraEnabled),
+                    kraTitle: (json.privateData && json.privateData.kraTitle) || '',
+                    kraSummary: (json.privateData && json.privateData.kraSummary) || '',
                     memberResponsibilities: (json.privateData && Array.isArray(json.privateData.memberResponsibilities)) ? json.privateData.memberResponsibilities : [],
                     todayIst: (json.privateData && json.privateData.todayIst) || '',
                     offerUnlocked: Boolean(json.privateData && json.privateData.offerUnlocked),
@@ -2948,6 +2965,7 @@ function renderAdminCommitteeRosterList() {
                 <div class="admin-comm-item-info">
                     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                         <span class="admin-comm-item-name">${escapeHtml(m.name)}</span>
+                        ${m.kraEnabled && m.kraTitle ? `<span class="member-kra-chip" style="margin-top:0;">🧭 ${escapeHtml(m.kraTitle)}</span>` : ''}
                         <span style="font-size: 0.71rem; background: rgba(37, 99, 235, 0.09); color: var(--primary); padding: 2px 8px; border-radius: 999px; font-weight: 700; word-break: break-all;">
                             ✉️ ${escapeHtml(m.email || ((m.name || 'member').toLowerCase().replace(/[^a-z0-9]/g, '') + '@...'))}
                         </span>
@@ -2969,6 +2987,7 @@ function renderAdminCommitteeRosterList() {
                 <div class="admin-comm-item-actions-left">
                     <button type="button" class="btn-roster-pill is-edit btn-edit-comm-member" data-id="${escapeHtml(m.id)}" title="Edit Member, Email & Photo">✏️ Edit</button>
                     <button type="button" class="btn-roster-pill is-preview btn-preview-comm-member" data-id="${escapeHtml(m.id)}" title="Preview Member Portal">👁️ Preview</button>
+                    <button type="button" class="btn-roster-pill btn-guide-comm-member" data-id="${escapeHtml(m.id)}" title="Edit & Download Onboarding Guide">📄 Guide</button>
                     <button type="button" class="btn-roster-pill btn-toggle-timer-member${m.workTimerEnabled ? ' is-active-timer' : ''}" data-id="${escapeHtml(m.id)}" title="${m.workTimerEnabled ? 'Disable Work Timer & Log Tab' : 'Enable Work Timer & Log Tab'}">${m.workTimerEnabled ? '⏱ Timer: ON' : '⏱ Timer: OFF'}</button>
                     <button type="button" class="btn-roster-pill btn-toggle-dc-member${m.dailyCheckinEnabled ? ' is-active-dc' : ''}" data-id="${escapeHtml(m.id)}" title="${m.dailyCheckinEnabled ? 'Disable Daily 24h Check-In & Leave' : 'Enable Daily 24h Check-In & Leave'}">${m.dailyCheckinEnabled ? '📅 Check-In: ON' : '📅 Check-In: OFF'}</button>
                     <button type="button" class="btn-roster-pill btn-toggle-resp-member${m.responsibilitiesEnabled ? ' is-active-timer' : ''}" data-id="${escapeHtml(m.id)}" title="Toggle Weekly & Daily Tasks Tab">${m.responsibilitiesEnabled ? '🎯 Targets: ON' : '🎯 Targets: OFF'}</button>
@@ -2995,6 +3014,12 @@ function renderAdminCommitteeRosterList() {
     list.querySelectorAll(".btn-preview-comm-member").forEach(btn => {
         btn.addEventListener("click", function() {
             openAdminPortalPreview(this.getAttribute("data-id"), "core");
+        });
+    });
+
+    list.querySelectorAll(".btn-guide-comm-member").forEach(btn => {
+        btn.addEventListener("click", function() {
+            openAdminGuideModal(this.getAttribute("data-id"), "core");
         });
     });
 
@@ -3028,8 +3053,12 @@ function renderAdminCommitteeRosterList() {
             const m = appTeamData.committeeMembers.find(x => x.id === id);
             if (!m) return;
             m.dailyCheckinEnabled = !m.dailyCheckinEnabled;
-            if (m.dailyCheckinEnabled && !m.dailyCheckinEnabledSince) {
+            if (m.dailyCheckinEnabled) {
+                // Always start counting from tomorrow (no -1 on activation/re-activation day)
                 m.dailyCheckinEnabledSince = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+                m.dailyCheckinPaused = false;
+            } else {
+                m.dailyCheckinEnabledSince = null;
             }
             saveTeamData();
             renderAdminCommitteeRosterList();
@@ -5201,6 +5230,38 @@ function renderMemberPortal() {
     
     if (avatar) avatar.src = safeImgSrc(currentLoggedInMember.image);
     if (nameEl) nameEl.textContent = currentLoggedInMember.name;
+
+    // Render optional Key Responsibility Area (KRA) right below member name & on Home/Tracker
+    const pCtxKra = window._memberPortalContext || {};
+    const kraOn = Boolean(pCtxKra.kraEnabled || currentLoggedInMember.kraEnabled);
+    const kraTitle = String(pCtxKra.kraTitle || currentLoggedInMember.kraTitle || "").trim();
+    const kraSummary = String(pCtxKra.kraSummary || currentLoggedInMember.kraSummary || "").trim();
+    const kraChip = document.getElementById("member-portal-kra-line");
+    const kraPanel = document.getElementById("member-header-kra-panel");
+    const kraPanelTitle = document.getElementById("member-header-kra-title");
+    const kraPanelSummary = document.getElementById("member-header-kra-summary");
+    if (kraChip) {
+        const showKra = kraOn && Boolean(kraTitle || kraSummary);
+        kraChip.style.display = showKra ? "inline-flex" : "none";
+        kraChip.textContent = showKra ? `🧭 Key Responsibility Area: ${kraTitle || "View Details"} ▾` : "";
+        kraChip.setAttribute("aria-expanded", "false");
+    }
+    if (kraPanel) kraPanel.style.display = "none";
+    if (kraPanelTitle) kraPanelTitle.textContent = kraTitle || "Key Responsibility Area";
+    if (kraPanelSummary) {
+        kraPanelSummary.textContent = kraSummary || "No detailed overall or monthly targets added yet. Contact Admin to add specifics.";
+    }
+    [["home-kra-card", "home-kra-title", "home-kra-summary"], ["tracker-kra-card", "tracker-kra-title", "tracker-kra-summary"]].forEach(([cId, tId, sId]) => {
+        const card = document.getElementById(cId);
+        const tEl = document.getElementById(tId);
+        const sEl = document.getElementById(sId);
+        if (card) card.style.display = (kraOn && (kraTitle || kraSummary)) ? "block" : "none";
+        if (tEl) tEl.textContent = kraTitle || "Overall Responsibility";
+        if (sEl) {
+            sEl.style.display = kraSummary ? "block" : "none";
+            sEl.textContent = kraSummary;
+        }
+    });
     if (tenureBadge) tenureBadge.textContent = currentLoggedInMember.tenure;
     const _pCtx = window._memberPortalContext || {};
     const _isExtPortal = _pCtx.memberGroup === "external" ||
@@ -9735,12 +9796,19 @@ function renderAdminSummaryDashboard() {
                 <td>${warn > 0 ? `<strong style="color:#ea580c;">${warn}</strong>` : `<span style="color:var(--text-muted);">0</span>`}</td>
                 <td>${resolveOfferStatusLabel(m, m._group, pts)}</td>
                 <td style="white-space:nowrap;">
+                    <button type="button" class="btn-tiny btn-summary-guide-person" data-id="${escapeHtml(m.id)}" data-group="${m._group}" title="Download Instruction Guide">📄</button>
                     <button type="button" class="btn-tiny btn-summary-preview-person" data-id="${escapeHtml(m.id)}" data-group="${m._group}" title="Preview Portal">👁️</button>
                     <button type="button" class="btn-tiny btn-summary-edit-person" data-id="${escapeHtml(m.id)}" data-group="${m._group}">Edit</button>
                 </td>
             </tr>
         `;
     }).join("");
+
+    tbody.querySelectorAll(".btn-summary-guide-person").forEach(btn => {
+        btn.addEventListener("click", () => {
+            openAdminGuideModal(btn.getAttribute("data-id"), btn.getAttribute("data-group"));
+        });
+    });
 
     tbody.querySelectorAll(".btn-summary-preview-person").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -9946,6 +10014,7 @@ function renderAdminExternalMembersTab() {
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                             <span class="admin-comm-item-name">${escapeHtml(m.name)}</span>
                             <span class="admin-role-chip is-ext">${escapeHtml(m.role || "Volunteer")}</span>
+                            ${m.kraEnabled && m.kraTitle ? `<span class="member-kra-chip" style="margin-top:0;">🧭 ${escapeHtml(m.kraTitle)}</span>` : ""}
                             ${m.tenure ? `<span style="font-size:0.72rem;color:var(--text-muted);font-weight:700;">${escapeHtml(m.tenure)}</span>` : ""}
                             ${m.portalLocked ? `<span style="font-size:0.68rem;background:rgba(239,68,68,0.14);color:#dc2626;padding:2px 7px;border-radius:999px;font-weight:800;">🔒 Blocked</span>` : ""}
                         </div>
@@ -9964,6 +10033,7 @@ function renderAdminExternalMembersTab() {
                     <div class="admin-comm-item-actions-left">
                         <button type="button" class="btn-roster-pill is-edit btn-ext-edit" data-id="${escapeHtml(m.id)}">✏️ Edit</button>
                         <button type="button" class="btn-roster-pill is-preview btn-ext-preview" data-id="${escapeHtml(m.id)}" title="Preview Volunteer Portal">👁️ Preview</button>
+                        <button type="button" class="btn-roster-pill btn-ext-guide" data-id="${escapeHtml(m.id)}" title="Edit & Download Onboarding Guide">📄 Guide</button>
                         <button type="button" class="btn-roster-pill btn-ext-timer${m.workTimerEnabled ? " is-active-timer" : ""}" data-id="${escapeHtml(m.id)}">${m.workTimerEnabled ? "⏱ Timer: ON" : "⏱ Timer: OFF"}</button>
                         <button type="button" class="btn-roster-pill btn-ext-dc${m.dailyCheckinEnabled ? " is-active-dc" : ""}" data-id="${escapeHtml(m.id)}">${m.dailyCheckinEnabled ? "📅 Check-In: ON" : "📅 Check-In: OFF"}</button>
                         <button type="button" class="btn-roster-pill btn-ext-resp${m.responsibilitiesEnabled ? " is-active-timer" : ""}" data-id="${escapeHtml(m.id)}" title="Toggle Responsibilities & Weekly Targets Tab">${m.responsibilitiesEnabled ? "🎯 Targets: ON" : "🎯 Targets: OFF"}</button>
@@ -9993,6 +10063,12 @@ function renderAdminExternalMembersTab() {
         });
     });
 
+    listEl.querySelectorAll(".btn-ext-guide").forEach(btn => {
+        btn.addEventListener("click", () => {
+            openAdminGuideModal(btn.getAttribute("data-id"), "external");
+        });
+    });
+
     listEl.querySelectorAll(".btn-ext-timer").forEach(btn => {
         btn.addEventListener("click", () => {
             const m = appTeamData.externalMembers.find(x => x.id === btn.getAttribute("data-id"));
@@ -10008,8 +10084,12 @@ function renderAdminExternalMembersTab() {
             const m = appTeamData.externalMembers.find(x => x.id === btn.getAttribute("data-id"));
             if (!m) return;
             m.dailyCheckinEnabled = !m.dailyCheckinEnabled;
-            if (m.dailyCheckinEnabled && !m.dailyCheckinEnabledSince) {
+            if (m.dailyCheckinEnabled) {
+                // Always start counting from tomorrow (no -1 on activation/re-activation day)
                 m.dailyCheckinEnabledSince = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+                m.dailyCheckinPaused = false;
+            } else {
+                m.dailyCheckinEnabledSince = null;
             }
             saveTeamData();
             renderAdminExternalMembersTab();
@@ -10363,6 +10443,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const respEnabledVal = Boolean(document.getElementById("admin-ext-resp-enabled")?.checked);
             const respSelfFillVal = Boolean(document.getElementById("admin-ext-resp-selffill")?.checked);
             const dailyTaskMandatoryVal = Boolean(document.getElementById("admin-ext-daily-task-mandatory")?.checked);
+            const kraEnabledVal = Boolean(document.getElementById("admin-ext-kra-enabled")?.checked);
+            const kraTitleVal = (document.getElementById("admin-ext-kra-title")?.value || "").trim().slice(0, 120);
+            const kraSummaryVal = (document.getElementById("admin-ext-kra-summary")?.value || "").trim().slice(0, 500);
             const rawLeaveLim = document.getElementById("admin-ext-leave-limit")?.value;
             const parsedLeaveLim = rawLeaveLim === "" || rawLeaveLim === undefined ? 7 : parseInt(rawLeaveLim, 10);
             const monthlyLeaveLimit = Number.isFinite(parsedLeaveLim) ? Math.max(0, Math.min(31, parsedLeaveLim)) : 7;
@@ -10374,7 +10457,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const target = appTeamData.externalMembers.find(x => x.id === editId);
                 if (target) {
                     const nextSince = dcEnabledVal ? (target.dailyCheckinEnabledSince || todayIstNow) : target.dailyCheckinEnabledSince;
-                    Object.assign(target, { name, role, tenure, email, offerLetterUrl, offerLockOverride, offerMinPointsOverride, vaultOverrides, workTimerEnabled: Boolean(document.getElementById("admin-ext-work-timer")?.checked), dailyCheckinEnabled: dcEnabledVal, dailyCheckinEnabledSince: nextSince, monthlyLeaveLimit, terminationDemeritLimit, responsibilitiesEnabled: respEnabledVal, responsibilitiesSelfFill: respSelfFillVal, dailyTaskMandatory: dailyTaskMandatoryVal });
+                    Object.assign(target, { name, role, tenure, email, offerLetterUrl, offerLockOverride, offerMinPointsOverride, vaultOverrides, workTimerEnabled: Boolean(document.getElementById("admin-ext-work-timer")?.checked), dailyCheckinEnabled: dcEnabledVal, dailyCheckinEnabledSince: nextSince, monthlyLeaveLimit, terminationDemeritLimit, responsibilitiesEnabled: respEnabledVal, responsibilitiesSelfFill: respSelfFillVal, dailyTaskMandatory: dailyTaskMandatoryVal, kraEnabled: kraEnabledVal, kraTitle: kraTitleVal, kraSummary: kraSummaryVal });
                     if (_adminExtPhotoData) target.image = _adminExtPhotoData;
                 }
             } else {
@@ -10391,6 +10474,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     responsibilitiesEnabled: respEnabledVal,
                     responsibilitiesSelfFill: respSelfFillVal,
                     dailyTaskMandatory: dailyTaskMandatoryVal,
+                    kraEnabled: kraEnabledVal,
+                    kraTitle: kraTitleVal,
+                    kraSummary: kraSummaryVal,
                     vaultOverrides
                 });
             }
@@ -10550,12 +10636,22 @@ function openUnifiedEditPersonDrawer(memberId, group) {
     document.getElementById("iu-ep-offer-min-pts").value = (m.offerMinPointsOverride !== null && m.offerMinPointsOverride !== undefined) ? m.offerMinPointsOverride : "";
     document.getElementById("iu-ep-work-timer").checked = Boolean(m.workTimerEnabled);
     document.getElementById("iu-ep-daily-checkin").checked = Boolean(m.dailyCheckinEnabled);
+    const epDcPauseChk = document.getElementById("iu-ep-daily-checkin-paused");
+    if (epDcPauseChk) epDcPauseChk.checked = Boolean(m.dailyCheckinPaused);
     const epRespChk = document.getElementById("iu-ep-resp-enabled");
     const epSelfChk = document.getElementById("iu-ep-resp-selffill");
     const epDailyMandChk = document.getElementById("iu-ep-daily-task-mandatory");
+    const epKraChk = document.getElementById("iu-ep-kra-enabled");
+    const epKraWrap = document.getElementById("iu-ep-kra-fields");
+    const epKraTitle = document.getElementById("iu-ep-kra-title");
+    const epKraSummary = document.getElementById("iu-ep-kra-summary");
     if (epRespChk) epRespChk.checked = Boolean(m.responsibilitiesEnabled);
     if (epSelfChk) epSelfChk.checked = Boolean(m.responsibilitiesSelfFill);
     if (epDailyMandChk) epDailyMandChk.checked = Boolean(m.dailyTaskMandatory);
+    if (epKraChk) epKraChk.checked = Boolean(m.kraEnabled);
+    if (epKraWrap) epKraWrap.style.display = m.kraEnabled ? "block" : "none";
+    if (epKraTitle) epKraTitle.value = m.kraTitle || "";
+    if (epKraSummary) epKraSummary.value = m.kraSummary || "";
     document.getElementById("iu-ep-leave-limit").value = (m.monthlyLeaveLimit !== undefined && m.monthlyLeaveLimit !== null && m.monthlyLeaveLimit !== "") ? m.monthlyLeaveLimit : 7;
     const epTermInp = document.getElementById("iu-ep-term-limit");
     if (epTermInp) epTermInp.value = (m.terminationDemeritLimit !== undefined && m.terminationDemeritLimit !== null && m.terminationDemeritLimit !== "") ? m.terminationDemeritLimit : 32;
@@ -10679,11 +10775,24 @@ async function saveUnifiedEditPersonDrawer() {
         m.offerMinPointsOverride = offerMinPointsOverride;
         m.vaultOverrides = vaultOverrides;
         m.workTimerEnabled = Boolean(document.getElementById("iu-ep-work-timer")?.checked);
+        const prevDcEnabled = Boolean(m.dailyCheckinEnabled);
+        const prevDcPaused = Boolean(m.dailyCheckinPaused);
+        const nextDcPaused = Boolean(document.getElementById("iu-ep-daily-checkin-paused")?.checked);
         m.dailyCheckinEnabled = dcEnabled;
-        if (dcEnabled && !m.dailyCheckinEnabledSince) m.dailyCheckinEnabledSince = todayIstNow;
+        m.dailyCheckinPaused = nextDcPaused;
+        if (dcEnabled && (!prevDcEnabled || (prevDcPaused && !nextDcPaused) || !m.dailyCheckinEnabledSince)) {
+            // Grace day: activating or resuming today starts counting from tomorrow
+            m.dailyCheckinEnabledSince = todayIstNow;
+        }
+        if (!dcEnabled) {
+            m.dailyCheckinEnabledSince = null;
+        }
         m.responsibilitiesEnabled = Boolean(document.getElementById("iu-ep-resp-enabled")?.checked);
         m.responsibilitiesSelfFill = Boolean(document.getElementById("iu-ep-resp-selffill")?.checked);
         m.dailyTaskMandatory = Boolean(document.getElementById("iu-ep-daily-task-mandatory")?.checked);
+        m.kraEnabled = Boolean(document.getElementById("iu-ep-kra-enabled")?.checked);
+        m.kraTitle = (document.getElementById("iu-ep-kra-title")?.value || "").trim().slice(0, 120);
+        m.kraSummary = (document.getElementById("iu-ep-kra-summary")?.value || "").trim().slice(0, 500);
         m.monthlyLeaveLimit = monthlyLeaveLimit;
         m.terminationDemeritLimit = terminationDemeritLimit;
 
@@ -11096,7 +11205,274 @@ function renderMemberWorkTimerTab() {
     }).join("");
 }
 
+let _adminWlSheetGroup = "core";
+
+function buildTrackerMatrixData() {
+    ensureExternalCollections();
+    const groupFilter = _adminWlSheetGroup === "external" ? "external" : "core";
+    const days = Math.max(1, Math.min(60, parseInt(document.getElementById("admin-wl-matrix-days")?.value || "14", 10) || 14));
+    const core = (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []).map(m => ({ ...m, _group: "core", _label: m.desc || "Core" }));
+    const ext = (Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers : []).map(m => ({ ...m, _group: "external", _label: m.role || "Volunteer" }));
+    const people = (groupFilter === "external" ? ext : core).filter(p => p && p.id && p.name);
+
+    const todayIso = getTodayIstIso();
+    const dates = [];
+    const todayMs = Date.parse(todayIso + "T00:00:00Z");
+    for (let i = 0; i < days; i++) {
+        dates.push(new Date(todayMs - i * 86400000).toISOString().slice(0, 10));
+    }
+
+    const updates = Array.isArray(appTeamData.dailyUpdates) ? appTeamData.dailyUpdates : [];
+    const leaves = Array.isArray(appTeamData.memberLeaves) ? appTeamData.memberLeaves : [];
+    const logs = Array.isArray(appTeamData.workLogs) ? appTeamData.workLogs : [];
+    const coreDems = Array.isArray(appTeamData.demerits) ? appTeamData.demerits : [];
+    const extDems = Array.isArray(appTeamData.externalDemerits) ? appTeamData.externalDemerits : [];
+    const globalPaused = Boolean(appTeamData.dailyCheckinGlobalPaused);
+
+    const formatSlashDate = (iso) => {
+        const parts = String(iso || "").split("-");
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso;
+    };
+
+    const getCell = (p, dt) => {
+        const upd = updates.find(u => String(u && u.date || "").slice(0, 10) === dt && itemBelongsToAdminPerson(u, p));
+        const lv = leaves.find(l => String(l && l.date || "").slice(0, 10) === dt && itemBelongsToAdminPerson(l, p));
+        const dayLogs = logs.filter(w => String(w && w.date || "").slice(0, 10) === dt && itemBelongsToAdminPerson(w, p));
+        const mins = dayLogs.reduce((s, w) => s + (Number(w.durationMinutes) || 0), 0);
+        const demArr = p._group === "external" ? extDems : coreDems;
+        const missedDem = demArr.find(d => d && d.isAuto && !d.isOverduePenalty && String(d.date || "").slice(0, 10) === dt && itemBelongsToAdminPerson(d, p));
+
+        if (upd || dayLogs.length) {
+            const parts = [];
+            if (upd && upd.summary) parts.push(upd.summary);
+            dayLogs.forEach(w => { if (w && w.summary && (!upd || w.summary !== upd.summary)) parts.push(w.summary); });
+            const rawStatus = (upd && upd.approvalStatus) || (dayLogs[0] && dayLogs[0].approvalStatus) || "pending";
+            const approvalStatus = rawStatus === "needs_correction"
+                ? "rework"
+                : (["approved", "rework", "rejected", "pending"].includes(rawStatus) ? rawStatus : "pending");
+            const adminNote = (upd && upd.adminNote) || (dayLogs[0] && dayLogs[0].adminNote) || "";
+            return { type: "filled", text: parts.join(" • ") || "Logged work session", mins, approvalStatus, adminNote };
+        }
+        if (lv) {
+            return { type: "leave", text: lv.reason ? `Leave: ${lv.reason}` : "Leave", mins: 0 };
+        }
+        const enrolledAndDue =
+            Boolean(p.dailyCheckinEnabled) &&
+            !p.dailyCheckinPaused &&
+            !globalPaused &&
+            dt < todayIso &&
+            (!p.dailyCheckinEnabledSince || String(p.dailyCheckinEnabledSince).slice(0, 10) < dt);
+        if (missedDem || enrolledAndDue) {
+            return { type: "missed", text: "Missed (-1)", mins: 0 };
+        }
+        return { type: "empty", text: "—", mins: 0 };
+    };
+
+    return { people, dates, groupFilter, formatSlashDate, getCell };
+}
+
+function setMatrixEntryApproval(memberId, group, dt, nextStatus, note) {
+    ensureExternalCollections();
+    const pool = group === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const p = pool.find(x => x && x.id === memberId);
+    if (!p) return;
+    const ts = new Date().toISOString();
+    const keepNote = nextStatus === "rework" || nextStatus === "rejected" || nextStatus === "needs_correction";
+    if (Array.isArray(appTeamData.dailyUpdates)) {
+        appTeamData.dailyUpdates.forEach(u => {
+            if (u && String(u.date || "").slice(0, 10) === dt && itemBelongsToAdminPerson(u, p)) {
+                u.approvalStatus = nextStatus;
+                u.adminNote = keepNote ? String(note || "").trim().slice(0, 400) : "";
+                if (nextStatus === "approved") u.approvedAt = ts;
+                else delete u.approvedAt;
+            }
+        });
+    }
+    if (Array.isArray(appTeamData.workLogs)) {
+        appTeamData.workLogs.forEach(w => {
+            if (w && String(w.date || "").slice(0, 10) === dt && itemBelongsToAdminPerson(w, p)) {
+                w.approvalStatus = nextStatus;
+                w.adminNote = keepNote ? String(note || "").trim().slice(0, 400) : "";
+                if (nextStatus === "approved") w.approvedAt = ts;
+                else delete w.approvedAt;
+            }
+        });
+    }
+    saveTeamData();
+    renderAdminWorkLogsTab();
+    if (typeof playClickSound === "function") playClickSound();
+}
+
+let _iuCrState = null;
+
+function openCellReviewModal(memberId, group, dt, cellData, memberName, dateSlash) {
+    const modal = document.getElementById("iu-cell-review-modal");
+    const meta = document.getElementById("iu-cr-meta");
+    const textEl = document.getElementById("iu-cr-text");
+    const noteEl = document.getElementById("iu-cr-note");
+    if (!modal || !textEl || !noteEl) return;
+    _iuCrState = { memberId, group, dt };
+    if (meta) meta.textContent = `${memberName} • ${dateSlash}`;
+    textEl.innerHTML = `${cellData.mins > 0 ? `<div class="iu-matrix-time-pill">⏱ ${escapeHtml(fmtDurationMins(cellData.mins))}</div>` : ""}<div>${escapeHtml(cellData.text)}</div>`;
+    noteEl.value = cellData.adminNote || "";
+    modal.style.display = "flex";
+}
+
+function closeCellReviewModal() {
+    const modal = document.getElementById("iu-cell-review-modal");
+    if (modal) modal.style.display = "none";
+    _iuCrState = null;
+}
+
+function renderAdminWorkLogsMatrix() {
+    const container = document.getElementById("admin-wl-matrix-container");
+    if (!container) return;
+    const { people, dates, formatSlashDate, getCell } = buildTrackerMatrixData();
+    if (!people.length) {
+        container.innerHTML = `<div class="iu-slate-empty" style="text-align:center;padding:24px;">No ${_adminWlSheetGroup === "external" ? "volunteers" : "core committee members"} added yet.</div>`;
+        return;
+    }
+
+    const numRow = `<tr class="iu-matrix-num-row"><th class="iu-matrix-sticky-col"></th>${people.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr>`;
+    const nameRow = `<tr class="iu-matrix-name-row"><th class="iu-matrix-sticky-col">DATE</th>${people.map(p =>
+        `<th><button type="button" class="iu-matrix-member-btn" data-mt-id="${escapeHtml(p.id)}" data-mt-group="${p._group}" title="Open ${escapeHtml(p.name)}'s full sheet">${escapeHtml(p.name)}</button></th>`
+    ).join("")}</tr>`;
+
+    const cellCache = new Map();
+    const bodyRows = dates.map(dt => {
+        const dtSlash = formatSlashDate(dt);
+        const tds = people.map(p => {
+            const cell = getCell(p, dt);
+            if (cell.type === "filled") {
+                const ck = `${p.id}|${dt}`;
+                cellCache.set(ck, { cell, name: p.name, dtSlash });
+                const stCls = cell.approvalStatus === "approved"
+                    ? " is-approved"
+                    : (cell.approvalStatus === "rework" ? " is-rework" : (cell.approvalStatus === "rejected" ? " is-rejected" : ""));
+                const noteHtml = (cell.approvalStatus === "rework" || cell.approvalStatus === "rejected") && cell.adminNote
+                    ? `<div class="iu-cell-admin-note">${escapeHtml(cell.adminNote)}</div>`
+                    : "";
+                return `<td class="iu-matrix-cell is-clickable-cell${stCls}" data-cr-id="${escapeHtml(p.id)}" data-cr-group="${p._group}" data-cr-date="${escapeHtml(dt)}" title="Click to review: Approve / Rework / Not Approved">
+                    ${cell.mins > 0 ? `<div class="iu-matrix-time-pill">⏱ ${escapeHtml(fmtDurationMins(cell.mins))}</div>` : ""}
+                    <div>${escapeHtml(cell.text)}</div>
+                    ${noteHtml}
+                </td>`;
+            }
+            if (cell.type === "leave") {
+                return `<td class="iu-matrix-cell is-leave">${escapeHtml(cell.text)}</td>`;
+            }
+            if (cell.type === "missed") {
+                return `<td class="iu-matrix-cell is-missed">Missed (-1)</td>`;
+            }
+            return `<td class="iu-matrix-cell is-empty">—</td>`;
+        }).join("");
+        return `<tr><td class="iu-matrix-sticky-col">${escapeHtml(dtSlash)}</td>${tds}</tr>`;
+    }).join("");
+
+    container.innerHTML = `<table class="iu-matrix-table"><thead>${numRow}${nameRow}</thead><tbody>${bodyRows}</tbody></table>`;
+    container.querySelectorAll(".iu-matrix-member-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            if (typeof openAdminMemberTrackerModal === "function") {
+                openAdminMemberTrackerModal(btn.getAttribute("data-mt-id"), btn.getAttribute("data-mt-group"));
+            }
+        });
+    });
+    container.querySelectorAll(".iu-matrix-cell.is-clickable-cell").forEach(td => {
+        td.addEventListener("click", () => {
+            const id = td.getAttribute("data-cr-id");
+            const group = td.getAttribute("data-cr-group");
+            const dt = td.getAttribute("data-cr-date");
+            const info = cellCache.get(`${id}|${dt}`);
+            if (info) openCellReviewModal(id, group, dt, info.cell, info.name, info.dtSlash);
+        });
+    });
+}
+
+function exportWorkLogsMatrixCsv() {
+    const { people, dates, groupFilter, formatSlashDate, getCell } = buildTrackerMatrixData();
+    const qCsv = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+    const rows = [["DATE", ...people.map(p => p.name)].map(qCsv).join(",")];
+    for (const dt of dates) {
+        const line = [formatSlashDate(dt), ...people.map(p => {
+            const c = getCell(p, dt);
+            if (c.type === "filled") {
+                const st = c.approvalStatus === "approved"
+                    ? "APPROVED"
+                    : (c.approvalStatus === "rework"
+                        ? `REWORK${c.adminNote ? ": " + c.adminNote : ""}`
+                        : (c.approvalStatus === "rejected" ? `NOT APPROVED${c.adminNote ? ": " + c.adminNote : ""}` : "PENDING"));
+                return `[${st}]${c.mins > 0 ? ` [${fmtDurationMins(c.mins)}]` : ""} ${c.text}`;
+            }
+            if (c.type === "empty") return "";
+            return c.text;
+        })];
+        rows.push(line.map(qCsv).join(","));
+    }
+    const label = groupFilter === "external" ? "Volunteers" : "Core_Committee";
+    const blob = new Blob(["\ufeff" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `InteractUp_${label}_Tracker_${dates.length}d.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const btnM = document.getElementById("btn-wl-view-matrix");
+    const btnL = document.getElementById("btn-wl-view-list");
+    const wrapM = document.getElementById("admin-wl-matrix-wrap");
+    const wrapL = document.getElementById("admin-wl-list-wrap");
+    btnM?.addEventListener("click", () => {
+        btnM.classList.add("active");
+        btnL?.classList.remove("active");
+        if (wrapM) wrapM.style.display = "block";
+        if (wrapL) wrapL.style.display = "none";
+        renderAdminWorkLogsMatrix();
+    });
+    btnL?.addEventListener("click", () => {
+        btnL.classList.add("active");
+        btnM?.classList.remove("active");
+        if (wrapM) wrapM.style.display = "none";
+        if (wrapL) wrapL.style.display = "block";
+    });
+    document.querySelectorAll("[data-wl-sheet]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            _adminWlSheetGroup = btn.getAttribute("data-wl-sheet") === "external" ? "external" : "core";
+            document.querySelectorAll("[data-wl-sheet]").forEach(b => {
+                const act = b === btn;
+                b.classList.toggle("active", act);
+                b.setAttribute("aria-selected", act ? "true" : "false");
+            });
+            renderAdminWorkLogsTab();
+        });
+    });
+    document.getElementById("admin-wl-matrix-days")?.addEventListener("change", renderAdminWorkLogsTab);
+    document.getElementById("btn-wl-export-csv")?.addEventListener("click", exportWorkLogsMatrixCsv);
+
+    // Click-to-review popup actions (Approve -> Green, Rework -> Yellow, Not Approved -> Red, Reset -> White)
+    const applyCr = (status) => {
+        if (!_iuCrState) return;
+        const note = (document.getElementById("iu-cr-note")?.value || "").trim();
+        const { memberId, group, dt } = _iuCrState;
+        closeCellReviewModal();
+        setMatrixEntryApproval(memberId, group, dt, status, note);
+    };
+    document.getElementById("btn-cr-approve")?.addEventListener("click", () => applyCr("approved"));
+    document.getElementById("btn-cr-rework")?.addEventListener("click", () => applyCr("rework"));
+    document.getElementById("btn-cr-reject")?.addEventListener("click", () => applyCr("rejected"));
+    document.getElementById("btn-cr-reset")?.addEventListener("click", () => applyCr("pending"));
+    document.getElementById("btn-cr-cancel")?.addEventListener("click", closeCellReviewModal);
+    document.getElementById("btn-close-cr-modal")?.addEventListener("click", closeCellReviewModal);
+    document.getElementById("iu-cell-review-modal")?.addEventListener("click", (e) => {
+        if (e.target && e.target.id === "iu-cell-review-modal") closeCellReviewModal();
+    });
+});
+
 function renderAdminWorkLogsTab() {
+    renderAdminWorkLogsMatrix();
     const kpiEl = document.getElementById("admin-work-logs-kpis");
     const tbody = document.getElementById("admin-work-logs-tbody");
     const filterSel = document.getElementById("admin-work-logs-member-filter");
@@ -11124,11 +11500,23 @@ function renderAdminWorkLogsTab() {
     });
 
     const totalMins = filtered.reduce((sum, w) => sum + (Number(w.durationMinutes) || 0), 0);
-    const activeCount = filtered.filter(w => w.status === "active").length;
+    const { people: shPeople, dates: shDates, getCell: shGetCell } = buildTrackerMatrixData();
+    let appCnt = 0, pendCnt = 0, reworkCnt = 0, rejCnt = 0;
+    shPeople.forEach(p => shDates.forEach(dt => {
+        const c = shGetCell(p, dt);
+        if (c.type === "filled") {
+            if (c.approvalStatus === "approved") appCnt++;
+            else if (c.approvalStatus === "rework") reworkCnt++;
+            else if (c.approvalStatus === "rejected") rejCnt++;
+            else pendCnt++;
+        }
+    }));
     kpiEl.innerHTML = `
-        <div class="admin-summary-kpi"><span class="kpi-label">Logged Sessions</span><span class="kpi-val">${filtered.length}</span></div>
-        <div class="admin-summary-kpi"><span class="kpi-label">Total Time Logged</span><span class="kpi-val" style="color:#059669;">${formatDurationHuman(totalMins)}</span></div>
-        <div class="admin-summary-kpi"><span class="kpi-label">Active Timers Now</span><span class="kpi-val" style="color:#5b21b6;">${activeCount}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Approved</span><span class="kpi-val" style="color:#16a34a;">${appCnt}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Rework</span><span class="kpi-val" style="color:#ca8a04;">${reworkCnt}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Not Approved</span><span class="kpi-val" style="color:#dc2626;">${rejCnt}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Pending</span><span class="kpi-val">${pendCnt}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Time Logged</span><span class="kpi-val" style="color:#4338ca;">${formatDurationHuman(totalMins)}</span></div>
     `;
 
     if (filtered.length === 0) {
@@ -11355,6 +11743,23 @@ function updateDailyCheckinCountdownUi(todayIso, isSubmitted, isOnLeave) {
     }
 
     const remMs = Math.max(0, endOfTodayMs - nowMs);
+    const pCtxPause = window._memberPortalContext || {};
+    const isDcPaused = Boolean(pCtxPause.dailyCheckinPaused || pCtxPause.dailyCheckinGlobalPaused || (currentLoggedInMember && currentLoggedInMember.dailyCheckinPaused));
+    if (isDcPaused) {
+        banner.style.borderColor = "rgba(100, 116, 139, 0.4)";
+        banner.style.background = "rgba(100, 116, 139, 0.1)";
+        titleEl.style.color = "#475569";
+        titleEl.textContent = "⏸ Daily -1 Auto-Demerit Paused by Admin";
+        subEl.innerHTML = "Automatic daily penalties are temporarily paused. You can still submit updates if you wish.";
+        cdEl.style.color = "#475569";
+        cdEl.style.borderColor = "rgba(100, 116, 139, 0.35)";
+        cdEl.textContent = "Paused";
+        if (tabBtn) tabBtn.textContent = "📋 Daily & Weekly Tracker";
+        if (homeDcDeadline) homeDcDeadline.textContent = "Auto -1 paused by Admin";
+        if (homeDcCd) { homeDcCd.textContent = "⏸ Paused"; homeDcCd.className = "member-home-pill"; }
+        if (homeDcForm) homeDcForm.style.display = "block";
+        return;
+    }
     const totalSec = Math.floor(remMs / 1000);
     const hh = String(Math.floor(totalSec / 3600)).padStart(2, "0");
     const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
@@ -11460,7 +11865,19 @@ function renderMemberDailyCheckinTab() {
 
     const sortedUpdates = updates.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
     tbody.innerHTML = sortedUpdates.length
-        ? sortedUpdates.map(u => `<tr style="border-bottom:1px solid var(--border-light);"><td style="padding:8px;white-space:nowrap;"><strong>${escapeHtml(u.date)}</strong></td><td style="padding:8px;">${escapeHtml(u.summary)}</td></tr>`).join("")
+        ? sortedUpdates.map(u => {
+            const raw = u.approvalStatus || "pending";
+            const st = raw === "needs_correction" ? "rework" : raw;
+            const badge = st === "approved"
+                ? `<span class="iu-cell-status-tag is-approved">✓ Approved</span>`
+                : (st === "rework"
+                    ? `<span class="iu-cell-status-tag is-rework">↺ Rework Required</span>`
+                    : (st === "rejected" ? `<span class="iu-cell-status-tag is-rejected">✕ Not Approved</span>` : `<span class="iu-cell-status-tag is-pending">⏳ Pending Review</span>`));
+            const noteHtml = (st === "rework" || st === "rejected") && u.adminNote
+                ? `<div class="iu-cell-admin-note">Admin Note: ${escapeHtml(u.adminNote)}</div>`
+                : "";
+            return `<tr style="border-bottom:1px solid var(--border-light);"><td style="padding:8px;white-space:nowrap;"><strong>${escapeHtml(u.date)}</strong></td><td style="padding:8px;"><div>${badge}</div><div>${escapeHtml(u.summary)}</div>${noteHtml}</td></tr>`;
+        }).join("")
         : `<tr><td colspan="2" style="padding:14px;text-align:center;color:var(--text-muted);">No daily updates submitted yet.</td></tr>`;
 }
 
@@ -11484,6 +11901,17 @@ function renderAdminDailyCheckinsTab() {
         ...(Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers : []).map(m => ({ ...m, _group: m.role || "Volunteer", _pool: "external" }))
     ].filter(m => m && m.dailyCheckinEnabled === true);
 
+    const globalPaused = Boolean(appTeamData.dailyCheckinGlobalPaused);
+    const pauseBtn = document.getElementById("btn-admin-dc-global-pause");
+    const pausedBanner = document.getElementById("admin-dc-paused-banner");
+    if (pauseBtn) {
+        pauseBtn.textContent = globalPaused ? "▶ Resume Daily -1" : "⏸ Pause All Daily -1";
+        pauseBtn.style.background = globalPaused ? "#059669" : "";
+        pauseBtn.style.borderColor = globalPaused ? "#059669" : "";
+        pauseBtn.style.color = globalPaused ? "#fff" : "";
+    }
+    if (pausedBanner) pausedBanner.style.display = globalPaused ? "block" : "none";
+
     let subToday = 0, onLeaveToday = 0;
     const rowsHtml = tracked.map(m => {
         const hasU = updates.some(u => u && u.date === today && (u.memberId === m.id || u.memberName === m.name));
@@ -11494,9 +11922,11 @@ function renderAdminDailyCheckinsTab() {
             : 7;
         if (hasU) subToday++;
         else if (hasL) onLeaveToday++;
-        const badge = hasU
-            ? `<span style="color:#047857;font-weight:800;">✓ Submitted</span>`
-            : (hasL ? `<span style="color:#5b21b6;font-weight:800;">🏖️ Leave</span>` : `<span style="color:#b45309;font-weight:800;">⏳ Pending</span>`);
+        const badge = (m.dailyCheckinPaused || globalPaused)
+            ? `<span style="color:#64748b;font-weight:800;">⏸ Paused</span>`
+            : (hasU
+                ? `<span style="color:#047857;font-weight:800;">✓ Submitted</span>`
+                : (hasL ? `<span style="color:#5b21b6;font-weight:800;">🏖️ Leave</span>` : `<span style="color:#b45309;font-weight:800;">⏳ Pending</span>`));
         return `<tr><td><strong>${escapeHtml(m.name)}</strong><div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(m._group)}</div></td><td>${badge}</td><td style="white-space:nowrap;"><strong>${monthCnt}</strong> / <input type="number" class="admin-dc-limit-input" data-id="${escapeHtml(m.id)}" data-pool="${m._pool}" min="0" max="31" value="${limitVal}" title="Max holidays allowed per month (0–31)" style="width:52px;padding:3px 5px;border-radius:6px;border:1.5px solid var(--border-bold);font-weight:700;font-size:0.78rem;text-align:center;"></td></tr>`;
     }).join("");
 
@@ -11649,12 +12079,29 @@ function getTodayIstIso() {
     return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 }
 
+function isRespItemOverdue(item, todayIso) {
+    if (!item || item.status === "done") return false;
+    if (item.overdueFlag === true) return true;
+    const today = todayIso || getTodayIstIso();
+    const td = String(item.targetDate || "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(td) && td < today;
+}
+
 function renderSlateRowHtml(item, opts) {
     const isDone = item.status === "done";
+    const todayIso = opts.todayIst || getTodayIstIso();
+    const isOverdue = isRespItemOverdue(item, todayIso);
+    const hasTarget = /^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || "").trim());
+    const dueLabel = hasTarget ? formatTaskDateParts(String(item.targetDate).trim()).dateLabel : "";
     const canDel = !opts.readOnly && (opts.isAdmin || (opts.canSelfFill && item.createdBy === "member"));
+    const adminDueControls = (opts.isAdmin && !opts.readOnly)
+        ? `<input type="date" class="iu-admin-due-input resp-admin-due" data-id="${escapeHtml(item.id)}" value="${hasTarget ? escapeHtml(String(item.targetDate).trim()) : ""}" title="Target / Due date">
+           <button type="button" class="iu-admin-overdue-btn resp-admin-overdue-toggle${item.overdueFlag ? " is-active" : ""}" data-id="${escapeHtml(item.id)}" title="Mark or unmark Overdue manually">${item.overdueFlag ? "Overdue ✓" : "Mark Overdue"}</button>`
+        : "";
     const controls = opts.readOnly
         ? `<span class="iu-slate-status-dot">${isDone ? "✅" : item.status === "in_progress" ? "🔄" : "⏳"}</span>`
-        : `<div class="iu-slate-controls">
+        : `<div class="iu-slate-controls" style="flex-wrap:wrap;justify-content:${opts.isAdmin ? "flex-start" : "flex-end"};">
+            ${adminDueControls}
             <select class="resp-status-select ${opts.statusCls}" data-id="${escapeHtml(item.id)}" aria-label="Task status">
                 <option value="pending"${item.status === "pending" ? " selected" : ""}>Pending</option>
                 <option value="in_progress"${item.status === "in_progress" ? " selected" : ""}>In Progress</option>
@@ -11663,11 +12110,13 @@ function renderSlateRowHtml(item, opts) {
             ${canDel ? `<button type="button" class="iu-slate-del-btn ${opts.delCls}" data-id="${escapeHtml(item.id)}" title="Delete">&times;</button>` : ""}
            </div>`;
     return `
-        <div class="iu-slate-row${isDone ? " is-done" : ""}">
+        <div class="iu-slate-row${isDone ? " is-done" : ""}${isOverdue ? " is-overdue" : ""}${opts.isAdmin && !opts.readOnly ? " is-admin-row" : ""}">
             <div class="iu-slate-row-main">
                 ${opts.showOwner && item.memberName ? `<span class="iu-slate-owner">${escapeHtml(item.memberName)}</span>` : ""}
+                ${isOverdue ? `<span class="iu-overdue-pill">OVERDUE</span>` : ""}
                 <span class="iu-slate-row-text">${escapeHtml(item.title)}</span>
                 ${item.weekLabel ? `<span class="iu-slate-week">${escapeHtml(item.weekLabel)}</span>` : ""}
+                ${dueLabel && !opts.isAdmin ? `<span class="iu-due-pill${isOverdue ? " is-overdue" : ""}">Due ${escapeHtml(dueLabel)}</span>` : ""}
             </div>
             ${controls}
         </div>
@@ -11678,14 +12127,22 @@ function renderDailyTableRowsHtml(dailyItems, opts) {
     if (!dailyItems.length) {
         return `<tr><td colspan="3" class="iu-slate-empty">No daily tasks recorded yet.</td></tr>`;
     }
+    const todayIso = opts.todayIst || getTodayIstIso();
     const sorted = [...dailyItems].sort((a, b) => getTaskIsoDate(b).localeCompare(getTaskIsoDate(a)));
     return sorted.map(item => {
         const isDone = item.status === "done";
+        const isOverdue = isRespItemOverdue(item, todayIso);
+        const hasTarget = /^\d{4}-\d{2}-\d{2}$/.test(String(item.targetDate || "").trim());
         const { dateLabel, dayLabel } = formatTaskDateParts(getTaskIsoDate(item));
         const canDel = !opts.readOnly && (opts.isAdmin || (opts.canSelfFill && item.createdBy === "member"));
+        const adminDueControls = (opts.isAdmin && !opts.readOnly)
+            ? `<input type="date" class="iu-admin-due-input resp-admin-due" data-id="${escapeHtml(item.id)}" value="${hasTarget ? escapeHtml(String(item.targetDate).trim()) : ""}" title="Target / Due date">
+               <button type="button" class="iu-admin-overdue-btn resp-admin-overdue-toggle${item.overdueFlag ? " is-active" : ""}" data-id="${escapeHtml(item.id)}" title="Mark or unmark Overdue manually">${item.overdueFlag ? "Overdue ✓" : "Overdue"}</button>`
+            : "";
         const controls = opts.readOnly
             ? `<span class="iu-slate-status-dot">${isDone ? "✅" : item.status === "in_progress" ? "🔄" : "⏳"}</span>`
-            : `<div class="iu-slate-controls">
+            : `<div class="iu-slate-controls" style="flex-wrap:wrap;justify-content:${opts.isAdmin ? "flex-start" : "flex-end"};">
+                ${adminDueControls}
                 <select class="resp-status-select ${opts.statusCls}" data-id="${escapeHtml(item.id)}" aria-label="Task status">
                     <option value="pending"${item.status === "pending" ? " selected" : ""}>Pending</option>
                     <option value="in_progress"${item.status === "in_progress" ? " selected" : ""}>In Progress</option>
@@ -11694,13 +12151,14 @@ function renderDailyTableRowsHtml(dailyItems, opts) {
                 ${canDel ? `<button type="button" class="iu-slate-del-btn ${opts.delCls}" data-id="${escapeHtml(item.id)}" title="Delete">&times;</button>` : ""}
                </div>`;
         return `
-            <tr class="${isDone ? "is-done" : ""}">
+            <tr class="${isDone ? "is-done" : ""}${isOverdue ? " is-overdue" : ""}">
                 <td class="iu-slate-date">${escapeHtml(dateLabel)}</td>
                 <td class="iu-slate-day">${escapeHtml(dayLabel)}</td>
-                <td>
-                    <div class="iu-slate-task-cell">
+                <td class="iu-slate-task-td">
+                    <div class="iu-slate-task-cell${opts.isAdmin && !opts.readOnly ? " is-stacked" : ""}">
                         <div class="iu-slate-row-main">
                             ${opts.showOwner && item.memberName ? `<span class="iu-slate-owner">${escapeHtml(item.memberName)}</span>` : ""}
+                            ${isOverdue ? `<span class="iu-overdue-pill">OVERDUE</span>` : ""}
                             <span class="iu-slate-row-text">${escapeHtml(item.title)}</span>
                         </div>
                         ${controls}
@@ -11750,8 +12208,46 @@ function renderMemberResponsibilitiesTab() {
     }
 
     const items = getMemberOwnResponsibilities();
+    const todayIso = ctx.todayIst || getTodayIstIso();
     const doneCnt = items.filter(x => x && x.status === "done").length;
+    const overdueItems = items.filter(x => isRespItemOverdue(x, todayIso));
     if (badgeEl) badgeEl.textContent = `${doneCnt} / ${items.length} Done`;
+
+    // Populate Overdue Things clickable header chip & expandable panel
+    const hdrOvChip = document.getElementById("member-portal-overdue-chip");
+    const hdrOvPanel = document.getElementById("member-header-overdue-panel");
+    const hdrOvBadge = document.getElementById("member-header-overdue-badge");
+    const hdrOvList = document.getElementById("member-header-overdue-list");
+    if (hdrOvChip) {
+        hdrOvChip.style.display = overdueItems.length ? "inline-flex" : "none";
+        hdrOvChip.textContent = overdueItems.length ? `⚠️ Overdue Things (${overdueItems.length}) · -1 Daily ▾` : "";
+        hdrOvChip.setAttribute("aria-expanded", "false");
+    }
+    if (hdrOvPanel && overdueItems.length === 0) hdrOvPanel.style.display = "none";
+    if (hdrOvBadge) hdrOvBadge.textContent = `${overdueItems.length} OVERDUE`;
+    if (hdrOvList) {
+        hdrOvList.innerHTML = overdueItems.length
+            ? overdueItems.map(i => renderSlateRowHtml(i, { readOnly: true, showOwner: false, todayIst: todayIso })).join("")
+            : "";
+    }
+
+    // Populate Overdue Tasks slate on Home (read-only) & Tracker (status updatable)
+    const homeOvBox = document.getElementById("home-resp-overdue-box");
+    const homeOvCnt = document.getElementById("home-overdue-count");
+    const homeOvList = document.getElementById("home-resp-overdue-list");
+    if (homeOvBox && homeOvList) {
+        homeOvBox.style.display = overdueItems.length ? "block" : "none";
+        if (homeOvCnt) homeOvCnt.textContent = String(overdueItems.length);
+        homeOvList.innerHTML = overdueItems.map(i => renderSlateRowHtml(i, { readOnly: true, showOwner: false, todayIst: todayIso })).join("");
+    }
+    const trkOvBox = document.getElementById("resp-overdue-box");
+    const trkOvCnt = document.getElementById("resp-overdue-count");
+    const trkOvList = document.getElementById("resp-portal-overdue-list");
+    if (trkOvBox && trkOvList) {
+        trkOvBox.style.display = overdueItems.length ? "block" : "none";
+        if (trkOvCnt) trkOvCnt.textContent = String(overdueItems.length);
+        trkOvList.innerHTML = overdueItems.map(i => renderSlateRowHtml(i, { isAdmin: false, canSelfFill, readOnly: false, showOwner: false, todayIst: todayIso, statusCls: "resp-member-status", delCls: "resp-member-del" })).join("");
+    }
 
     const keys = items.filter(x => x && x.periodType === "key");
     const weeklies = items.filter(x => x && (!x.periodType || x.periodType === "weekly"));
@@ -11819,6 +12315,43 @@ function renderMemberResponsibilitiesTab() {
     });
 }
 
+let _iuMtState = { memberId: null, group: "core" };
+
+function fmtClockTimeIst(isoStr) {
+    if (!isoStr) return "—";
+    const ms = new Date(isoStr).getTime();
+    if (!Number.isFinite(ms)) return "—";
+    try {
+        return new Date(ms).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+    } catch {
+        return new Date(ms + 5.5 * 3600000).toISOString().slice(11, 16);
+    }
+}
+
+function fmtDateTimeIstShort(isoStr) {
+    if (!isoStr) return "—";
+    const ms = new Date(isoStr).getTime();
+    if (!Number.isFinite(ms)) return "—";
+    const istIso = new Date(ms + 5.5 * 3600000).toISOString();
+    const { dateLabel } = formatTaskDateParts(istIso.slice(0, 10));
+    return `${dateLabel.slice(0, 6)}, ${fmtClockTimeIst(isoStr)}`;
+}
+
+function fmtDurationMins(mins) {
+    const m = Math.max(0, Math.round(Number(mins) || 0));
+    if (!m) return "0 min";
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r} min`;
+}
+
+function itemBelongsToAdminPerson(rec, person) {
+    if (!rec || !person) return false;
+    if (rec.memberId && rec.memberId === person.id) return true;
+    const nm = String(person.name || "").trim().toLowerCase();
+    return Boolean(!rec.memberId && nm && String(rec.memberName || "").trim().toLowerCase() === nm);
+}
+
 function renderAdminResponsibilitiesTab() {
     const kpiEl = document.getElementById("admin-resp-kpis");
     const memSel = document.getElementById("admin-resp-member");
@@ -11846,89 +12379,409 @@ function renderAdminResponsibilitiesTab() {
     const q = (document.getElementById("admin-resp-search")?.value || "").trim().toLowerCase();
     const selMem = filterMem ? filterMem.value : "all";
     const selSt = document.getElementById("admin-resp-filter-status")?.value || "all";
+    const todayIso = getTodayIstIso();
 
-    const filtered = items.filter(r => {
-        if (!r) return false;
-        if (selMem !== "all" && r.memberId !== selMem) return false;
-        if (selSt !== "all" && r.status !== selSt) return false;
-        if (q && !`${r.memberName || ""} ${r.title || ""} ${r.weekLabel || ""} ${r.taskDate || ""} ${r.notes || ""}`.toLowerCase().includes(q)) return false;
+    const totalOverdueAll = items.filter(r => isRespItemOverdue(r, todayIso)).length;
+    const totalWeeklyAll = items.filter(r => r && (!r.periodType || r.periodType === "weekly")).length;
+    const weeklyDoneAll = items.filter(r => r && (!r.periodType || r.periodType === "weekly") && r.status === "done").length;
+    const kraCountAll = people.filter(p => p.kraEnabled && p.kraTitle).length;
+
+    kpiEl.innerHTML = `
+        <div class="admin-summary-kpi"><span class="kpi-label">Team Members</span><span class="kpi-val">${people.length}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">With KRA Set</span><span class="kpi-val" style="color:#4338ca;">${kraCountAll}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Weekly Achieved</span><span class="kpi-val" style="color:#0f766e;">${weeklyDoneAll} / ${totalWeeklyAll}</span></div>
+        <div class="admin-summary-kpi"><span class="kpi-label">Overdue Tasks</span><span class="kpi-val" style="color:#dc2626;">${totalOverdueAll}</span></div>
+    `;
+
+    const filteredPeople = people.filter(p => {
+        if (selMem !== "all" && p.id !== selMem) return false;
+        const pTasks = items.filter(r => itemBelongsToAdminPerson(r, p));
+        const pWeeklies = pTasks.filter(r => !r.periodType || r.periodType === "weekly");
+        const pOverdue = pTasks.filter(r => isRespItemOverdue(r, todayIso));
+        if (selSt === "overdue" && pOverdue.length === 0) return false;
+        if (selSt === "has_weekly" && pWeeklies.length === 0) return false;
+        if (selSt === "has_kra" && !(p.kraEnabled && p.kraTitle)) return false;
+        if (q) {
+            const hay = `${p.name || ""} ${p._label || ""} ${p.kraTitle || ""} ${pTasks.map(t => t.title || "").join(" ")}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
         return true;
     });
 
-    const totalDone = items.filter(r => r && r.status === "done").length;
-    const weeklyCnt = items.filter(r => r && (!r.periodType || r.periodType === "weekly")).length;
-    const dailyCnt = items.filter(r => r && r.periodType === "daily").length;
-    kpiEl.innerHTML = `
-        <div class="admin-summary-kpi"><span class="kpi-label">Total Tasks</span><span class="kpi-val">${items.length}</span></div>
-        <div class="admin-summary-kpi"><span class="kpi-label">Weekly Tasks</span><span class="kpi-val" style="color:#0f766e;">${weeklyCnt}</span></div>
-        <div class="admin-summary-kpi"><span class="kpi-label">Daily Tasks</span><span class="kpi-val" style="color:#4338ca;">${dailyCnt}</span></div>
-        <div class="admin-summary-kpi"><span class="kpi-label">Completed</span><span class="kpi-val" style="color:#059669;">${totalDone}</span></div>
-    `;
-
-    const weeklies = filtered.filter(r => r && (!r.periodType || r.periodType === "weekly"));
-    const keys = filtered.filter(r => r && r.periodType === "key");
-    const dailies = filtered.filter(r => r && r.periodType === "daily");
-    const opts = { isAdmin: true, canSelfFill: true, readOnly: false, showOwner: true, statusCls: "resp-admin-status", delCls: "resp-admin-del" };
+    const rowsHtml = filteredPeople.map(p => {
+        const pTasks = items.filter(r => itemBelongsToAdminPerson(r, p));
+        const pWeeklies = pTasks.filter(r => !r.periodType || r.periodType === "weekly");
+        const pWkDone = pWeeklies.filter(r => r.status === "done").length;
+        const pOverdue = pTasks.filter(r => isRespItemOverdue(r, todayIso));
+        const kraCell = (p.kraEnabled && p.kraTitle)
+            ? `<span class="member-kra-chip" style="margin-top:0;">🧭 ${escapeHtml(p.kraTitle)}</span>`
+            : `<span class="iu-ov-cell-muted">—</span>`;
+        const wkCell = pWeeklies.length
+            ? `<div class="iu-ov-wk-summary">
+                <span class="iu-ov-wk-pill${pWkDone === pWeeklies.length ? " is-done" : ""}">${pWkDone}/${pWeeklies.length} done</span>
+                <span class="iu-ov-wk-preview" title="${escapeHtml(pWeeklies[0].title || "")}">${escapeHtml(pWeeklies[0].title || "")}${pWeeklies.length > 1 ? ` (+${pWeeklies.length - 1})` : ""}</span>
+               </div>`
+            : `<span class="iu-ov-cell-muted">No weekly tasks</span>`;
+        const ovCell = pOverdue.length
+            ? `<span class="iu-overdue-pill">${pOverdue.length} OVERDUE</span>`
+            : `<span class="iu-ov-cell-muted">0</span>`;
+        return `
+            <tr class="iu-member-ov-row" data-mt-id="${escapeHtml(p.id)}" data-mt-group="${p._group}">
+                <td>
+                    <div class="iu-ov-name">${escapeHtml(p.name)}</div>
+                    <div class="iu-ov-sub">${escapeHtml(p._label)}${p._group === "external" ? " • Volunteer" : " • Core"}</div>
+                </td>
+                <td>${kraCell}</td>
+                <td>${wkCell}</td>
+                <td>${ovCell}</td>
+                <td style="text-align:right;white-space:nowrap;"><span style="font-size:0.74rem;font-weight:800;color:var(--primary);">Open →</span></td>
+            </tr>
+        `;
+    }).join("");
 
     listEl.innerHTML = `
         <div class="iu-slate-box">
-            <div class="iu-slate-head">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="iu-slate-title">📅 Weekly Tasks</span>
-                    <span class="iu-req-badge is-mandatory">MANDATORY</span>
-                </div>
-                <span class="iu-slate-meta">${weeklies.length} ${weeklies.length === 1 ? "task" : "tasks"}</span>
-            </div>
-            <div class="iu-slate-rows">
-                ${weeklies.length ? weeklies.map(r => renderSlateRowHtml(r, opts)).join("") : `<div class="iu-slate-empty">No weekly tasks match your filter.</div>`}
-            </div>
-            ${keys.length ? `<div style="border-top:1px dashed var(--border-light);"><div class="iu-slate-subhead">⭐ Key Responsibilities</div><div class="iu-slate-rows">${keys.map(r => renderSlateRowHtml(r, opts)).join("")}</div></div>` : ""}
-        </div>
-        <div class="iu-slate-box">
-            <div class="iu-slate-head">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <span class="iu-slate-title">📆 Daily Tasks Log</span>
-                    <span class="iu-req-badge is-optional">OPTIONAL / PER-PERSON</span>
-                </div>
-                <span class="iu-slate-meta">${dailies.length} ${dailies.length === 1 ? "row" : "rows"}</span>
-            </div>
             <div class="iu-slate-table-wrap">
-                <table class="iu-slate-table">
+                <table class="iu-member-ov-table">
                     <thead>
                         <tr>
-                            <th style="width:118px;">Date</th>
-                            <th style="width:76px;">Day</th>
-                            <th>Task</th>
+                            <th>Member</th>
+                            <th>Key Responsibility Area</th>
+                            <th>Weekly Tasks</th>
+                            <th>Overdue Tasks</th>
+                            <th style="text-align:right;">Sheet</th>
                         </tr>
                     </thead>
-                    <tbody>${renderDailyTableRowsHtml(dailies, opts)}</tbody>
+                    <tbody>
+                        ${filteredPeople.length ? rowsHtml : `<tr><td colspan="5" class="iu-slate-empty" style="text-align:center;padding:22px;">No members match your filter.</td></tr>`}
+                    </tbody>
                 </table>
             </div>
         </div>
     `;
 
-    listEl.querySelectorAll(".resp-admin-status").forEach(sel => {
+    listEl.querySelectorAll(".iu-member-ov-row").forEach(tr => {
+        tr.addEventListener("click", () => {
+            openAdminMemberTrackerModal(tr.getAttribute("data-mt-id"), tr.getAttribute("data-mt-group"));
+        });
+    });
+
+    // If drill-down modal is open for a member, keep it live-synced
+    const mtModal = document.getElementById("iu-member-tracker-modal");
+    if (mtModal && mtModal.style.display === "flex" && _iuMtState.memberId) {
+        renderAdminMemberTrackerBody();
+    }
+}
+
+function openAdminMemberTrackerModal(memberId, group) {
+    ensureExternalCollections();
+    const g = group === "external" ? "external" : "core";
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const m = pool.find(x => x && x.id === memberId);
+    const modal = document.getElementById("iu-member-tracker-modal");
+    if (!m || !modal) return;
+
+    _iuMtState = { memberId: m.id, group: g };
+    renderAdminMemberTrackerBody();
+    modal.style.display = "flex";
+    if (typeof playClickSound === "function") playClickSound();
+}
+
+function closeAdminMemberTrackerModal() {
+    const modal = document.getElementById("iu-member-tracker-modal");
+    if (modal) modal.style.display = "none";
+}
+
+function renderAdminMemberTrackerBody() {
+    const bodyEl = document.getElementById("iu-mt-body");
+    const g = _iuMtState.group;
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const m = pool.find(x => x && x.id === _iuMtState.memberId);
+    if (!bodyEl || !m) return;
+
+    const av = document.getElementById("iu-mt-avatar");
+    if (av) {
+        av.innerHTML = m.image ? `<img src="${escapeHtml(safeImgSrc(m.image))}" alt="${escapeHtml(m.name || "")}">` : (String(m.name || "?").trim().charAt(0).toUpperCase() || "?");
+    }
+    const titleEl = document.getElementById("iu-mt-title");
+    if (titleEl) titleEl.textContent = m.name || "Member";
+    const roleBadge = document.getElementById("iu-mt-role-badge");
+    if (roleBadge) {
+        roleBadge.textContent = g === "external" ? (m.role || "Volunteer") : "Core Committee";
+        roleBadge.classList.toggle("is-ext", g === "external");
+    }
+    const kraChip = document.getElementById("iu-mt-kra-chip");
+    if (kraChip) {
+        const showKra = Boolean(m.kraEnabled && m.kraTitle);
+        kraChip.style.display = showKra ? "inline-flex" : "none";
+        kraChip.textContent = showKra ? `🧭 ${m.kraTitle}` : "";
+    }
+
+    const todayIso = getTodayIstIso();
+    const allTasks = (Array.isArray(appTeamData.memberResponsibilities) ? appTeamData.memberResponsibilities : []).filter(r => itemBelongsToAdminPerson(r, m));
+    const weeklies = allTasks.filter(r => !r.periodType || r.periodType === "weekly");
+    const keys = allTasks.filter(r => r.periodType === "key");
+    const dailies = allTasks.filter(r => r.periodType === "daily");
+    const overdues = allTasks.filter(r => isRespItemOverdue(r, todayIso));
+    const wkDone = weeklies.filter(r => r.status === "done").length;
+
+    const wLogs = (Array.isArray(appTeamData.workLogs) ? appTeamData.workLogs : []).filter(w => itemBelongsToAdminPerson(w, m));
+    const dUpdates = (Array.isArray(appTeamData.dailyUpdates) ? appTeamData.dailyUpdates : []).filter(u => itemBelongsToAdminPerson(u, m));
+    const leaves = (Array.isArray(appTeamData.memberLeaves) ? appTeamData.memberLeaves : []).filter(l => itemBelongsToAdminPerson(l, m));
+    const demPool = g === "external" ? appTeamData.externalDemerits : appTeamData.demerits;
+    const autoDems = (Array.isArray(demPool) ? demPool : []).filter(d => d && d.isAuto && itemBelongsToAdminPerson(d, m));
+
+    const dateSet = new Set();
+    wLogs.forEach(w => { if (w && w.date) dateSet.add(String(w.date).slice(0, 10)); });
+    dUpdates.forEach(u => { if (u && u.date) dateSet.add(String(u.date).slice(0, 10)); });
+    leaves.forEach(l => { if (l && l.date) dateSet.add(String(l.date).slice(0, 10)); });
+    dailies.forEach(d => dateSet.add(getTaskIsoDate(d)));
+    autoDems.forEach(d => { if (d && d.date) dateSet.add(String(d.date).slice(0, 10)); });
+    const dates = [...dateSet].filter(Boolean).sort((a, b) => b.localeCompare(a));
+
+    const dayRowsHtml = dates.length ? dates.map(dt => {
+        const { dateLabel, dayLabel } = formatTaskDateParts(dt);
+        const dayTargets = dailies.filter(d => getTaskIsoDate(d) === dt);
+        const dayLogs = wLogs.filter(w => String(w.date || "").slice(0, 10) === dt);
+        const dayUpd = dUpdates.find(u => String(u.date || "").slice(0, 10) === dt) || null;
+        const dayLeave = leaves.find(l => String(l.date || "").slice(0, 10) === dt) || null;
+        const dayAutos = autoDems.filter(d => String(d.date || "").slice(0, 10) === dt);
+
+        const targetCell = dayTargets.length
+            ? dayTargets.map(t => `<div style="margin-bottom:3px;"><strong>${escapeHtml(t.title)}</strong> <span class="${t.status === "done" ? "iu-mt-badge-achieved" : (isRespItemOverdue(t, todayIso) ? "iu-overdue-pill" : "iu-mt-badge-pending")}">${t.status === "done" ? "Done" : (isRespItemOverdue(t, todayIso) ? "OVERDUE" : "Pending")}</span></div>`).join("")
+            : `<span class="iu-ov-cell-muted">—</span>`;
+
+        const clockCell = dayLogs.length
+            ? dayLogs.map(w => `<div style="white-space:nowrap;">${escapeHtml(fmtClockTimeIst(w.startedAt))} → ${w.endedAt ? escapeHtml(fmtClockTimeIst(w.endedAt)) : "<em>Active</em>"}</div>`).join("")
+            : `<span class="iu-ov-cell-muted">—</span>`;
+
+        const totalMins = dayLogs.reduce((acc, w) => acc + (Number(w.durationMinutes) || 0), 0);
+        const timeCell = dayLogs.length ? `<strong>${escapeHtml(fmtDurationMins(totalMins))}</strong>` : `<span class="iu-ov-cell-muted">—</span>`;
+
+        const workParts = [];
+        if (dayLeave) workParts.push(`<span class="iu-mt-badge-leave">🏖️ Leave${dayLeave.reason ? `: ${escapeHtml(dayLeave.reason)}` : ""}</span>`);
+        if (dayUpd && dayUpd.summary) workParts.push(`<div><strong>Daily Update:</strong> ${escapeHtml(dayUpd.summary)}</div>`);
+        dayLogs.forEach(w => { if (w.summary) workParts.push(`<div style="color:var(--text-secondary);"><strong>Timer Note:</strong> ${escapeHtml(w.summary)}</div>`); });
+        dayAutos.forEach(d => workParts.push(`<div class="iu-mt-badge-auto">-1 Auto: ${escapeHtml(d.isOverduePenalty ? "Overdue task" : "Missed 24h update")}</div>`));
+        const workCell = workParts.length ? workParts.join("") : `<span class="iu-ov-cell-muted">—</span>`;
+
+        const subAt = dayUpd && dayUpd.submittedAt
+            ? escapeHtml(fmtDateTimeIstShort(dayUpd.submittedAt))
+            : (dayLogs[0] && dayLogs[0].endedAt ? escapeHtml(fmtDateTimeIstShort(dayLogs[0].endedAt)) : "—");
+
+        return `
+            <tr>
+                <td style="white-space:nowrap;"><strong>${escapeHtml(dateLabel)}</strong><div style="font-size:0.7rem;color:var(--text-muted);">${escapeHtml(dayLabel)}</div></td>
+                <td>${targetCell}</td>
+                <td>${clockCell}</td>
+                <td style="white-space:nowrap;">${timeCell}</td>
+                <td style="min-width:210px;">${workCell}</td>
+                <td style="white-space:nowrap;font-size:0.74rem;color:var(--text-muted);">${subAt}</td>
+            </tr>
+        `;
+    }).join("") : `<tr><td colspan="6" class="iu-slate-empty" style="text-align:center;padding:18px;">No daily logs, updates, leaves, or daily tasks recorded yet.</td></tr>`;
+
+    const weeklyRowsHtml = weeklies.concat(keys).length ? weeklies.concat(keys).map(r => {
+        const isOv = isRespItemOverdue(r, todayIso);
+        const hasTd = /^\d{4}-\d{2}-\d{2}$/.test(String(r.targetDate || "").trim());
+        const typeLbl = r.periodType === "key" ? "Key" : (r.weekLabel || "Weekly");
+        return `
+            <tr>
+                <td style="white-space:nowrap;font-size:0.74rem;font-weight:700;color:#0f766e;">${escapeHtml(typeLbl)}</td>
+                <td>
+                    ${isOv ? `<span class="iu-overdue-pill" style="margin-right:4px;">OVERDUE</span>` : ""}
+                    <strong style="${r.status === "done" ? "text-decoration:line-through;opacity:0.65;" : ""}">${escapeHtml(r.title)}</strong>
+                </td>
+                <td style="white-space:nowrap;"><input type="date" class="iu-admin-due-input mt-due-inp" data-id="${escapeHtml(r.id)}" value="${hasTd ? escapeHtml(String(r.targetDate).trim()) : ""}"></td>
+                <td style="white-space:nowrap;">
+                    <div style="display:flex;align-items:center;gap:5px;">
+                        <select class="resp-status-select mt-status-sel" data-id="${escapeHtml(r.id)}">
+                            <option value="pending"${r.status === "pending" ? " selected" : ""}>Pending</option>
+                            <option value="in_progress"${r.status === "in_progress" ? " selected" : ""}>In Progress</option>
+                            <option value="done"${r.status === "done" ? " selected" : ""}>Achieved ✓</option>
+                        </select>
+                        <button type="button" class="iu-admin-overdue-btn mt-overdue-btn${r.overdueFlag ? " is-active" : ""}" data-id="${escapeHtml(r.id)}">${r.overdueFlag ? "Overdue ✓" : "Overdue"}</button>
+                        <button type="button" class="iu-slate-del-btn mt-del-btn" data-id="${escapeHtml(r.id)}" title="Delete">&times;</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join("") : `<tr><td colspan="4" class="iu-slate-empty">No weekly goals assigned yet.</td></tr>`;
+
+    bodyEl.innerHTML = `
+        ${m.kraEnabled && (m.kraTitle || m.kraSummary) ? `
+            <div class="iu-kra-card">
+                <div class="iu-kra-head"><span class="iu-kra-badge">KEY RESPONSIBILITY AREA</span><strong class="iu-kra-title">${escapeHtml(m.kraTitle || "Overall Responsibility")}</strong></div>
+                ${m.kraSummary ? `<p class="iu-kra-summary">${escapeHtml(m.kraSummary)}</p>` : ""}
+            </div>` : ""}
+
+        ${overdues.length ? `
+            <div class="iu-slate-box iu-overdue-box">
+                <div class="iu-slate-head iu-overdue-head">
+                    <div style="display:flex;align-items:center;gap:7px;">
+                        <span class="iu-slate-title" style="color:#dc2626;">⚠️ Overdue Tasks (${overdues.length})</span>
+                        <button type="button" class="iu-info-i-btn" id="btn-mt-ov-info" title="Overdue penalty policy">i</button>
+                    </div>
+                    <span class="iu-slate-meta" style="color:#dc2626;">-1 Daily per task</span>
+                </div>
+                <div id="mt-ov-info-pop" class="home-inline-help iu-overdue-info-pop" style="display:none;margin:8px 10px;">
+                    Each additional day overdue adds <strong>-1 negative point</strong> (separate from the daily 24-hour update). Mark <strong>Achieved</strong> or extend the <strong>Due Date</strong> below to stop it.
+                </div>
+                <div class="iu-slate-rows">${overdues.map(o => `<div class="iu-slate-row"><div class="iu-slate-row-main"><span class="iu-overdue-pill">OVERDUE</span><span class="iu-slate-row-text">${escapeHtml(o.title)}</span></div><span class="iu-slate-meta">${o.targetDate ? `Due ${escapeHtml(formatTaskDateParts(o.targetDate).dateLabel)}` : "Flagged manually"}</span></div>`).join("")}</div>
+            </div>` : ""}
+
+        <!-- Week-Wise Goals -->
+        <div class="iu-slate-box">
+            <div class="iu-slate-head">
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="iu-slate-title">📅 Week-Wise Goals</span>
+                    <span class="iu-ov-wk-pill${weeklies.length && wkDone === weeklies.length ? " is-done" : ""}">${wkDone} / ${weeklies.length} Achieved</span>
+                </div>
+            </div>
+            <div class="iu-slate-table-wrap">
+                <table class="iu-mt-daily-table">
+                    <thead><tr><th>Week / Type</th><th>Goal / Target</th><th>Due Date</th><th>Achieved?</th></tr></thead>
+                    <tbody>${weeklyRowsHtml}</tbody>
+                </table>
+            </div>
+            <form id="mt-quick-add-form" onsubmit="return false;" class="iu-slate-quickadd">
+                <select id="mt-qa-type" class="iu-slate-inp is-sel"><option value="weekly">Weekly</option><option value="daily">Daily</option><option value="key">Key</option></select>
+                <input type="text" id="mt-qa-week" class="iu-slate-inp is-sm" placeholder="Week (opt.)">
+                <input type="date" id="mt-qa-date" class="iu-slate-inp is-date" style="display:none;" value="${todayIso}">
+                <input type="text" id="mt-qa-title" class="iu-slate-inp is-grow" placeholder="Add task for ${escapeHtml(m.name)}..." required>
+                <input type="date" id="mt-qa-due" class="iu-slate-inp is-date" title="Optional due date">
+                <button type="submit" class="btn btn-primary btn-sm" style="background:#0f766e;border-color:#0f766e;font-weight:800;">+ Add</button>
+            </form>
+        </div>
+
+        <!-- Day-to-Day Sheet -->
+        <div class="iu-slate-box">
+            <div class="iu-slate-head">
+                <span class="iu-slate-title">📆 Day-to-Day Sheet (Clock-In/Out, Time, Work Done &amp; Target)</span>
+                <span class="iu-slate-meta">${dates.length} ${dates.length === 1 ? "day" : "days"}</span>
+            </div>
+            <div class="iu-slate-table-wrap">
+                <table class="iu-mt-daily-table">
+                    <thead>
+                        <tr>
+                            <th>Date &amp; Day</th>
+                            <th>Assigned Target</th>
+                            <th>Clock-In / Out</th>
+                            <th>Total Time</th>
+                            <th>Work Done / Daily Update</th>
+                            <th>Submitted At</th>
+                        </tr>
+                    </thead>
+                    <tbody>${dayRowsHtml}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+
+    bodyEl.querySelector("#btn-mt-ov-info")?.addEventListener("click", () => {
+        const p = bodyEl.querySelector("#mt-ov-info-pop");
+        if (p) p.style.display = p.style.display === "none" ? "block" : "none";
+    });
+    const qaType = bodyEl.querySelector("#mt-qa-type");
+    qaType?.addEventListener("change", () => {
+        const isD = qaType.value === "daily";
+        bodyEl.querySelector("#mt-qa-date").style.display = isD ? "" : "none";
+        bodyEl.querySelector("#mt-qa-week").style.display = isD ? "none" : "";
+    });
+    bodyEl.querySelector("#mt-quick-add-form")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = (bodyEl.querySelector("#mt-qa-title")?.value || "").trim();
+        if (!title) return;
+        const pType = qaType?.value || "weekly";
+        const ts = new Date().toISOString();
+        if (!Array.isArray(appTeamData.memberResponsibilities)) appTeamData.memberResponsibilities = [];
+        appTeamData.memberResponsibilities.unshift({
+            id: "resp-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+            memberId: m.id,
+            memberName: m.name,
+            memberGroup: g,
+            title,
+            periodType: pType,
+            weekLabel: pType === "daily" ? "" : (bodyEl.querySelector("#mt-qa-week")?.value || "").trim(),
+            ...(pType === "daily" ? { taskDate: (bodyEl.querySelector("#mt-qa-date")?.value || todayIso) } : {}),
+            ...((bodyEl.querySelector("#mt-qa-due")?.value || "").trim() ? { targetDate: bodyEl.querySelector("#mt-qa-due").value.trim() } : {}),
+            status: "pending",
+            createdBy: "admin",
+            createdAt: ts,
+            updatedAt: ts
+        });
+        m.responsibilitiesEnabled = true;
+        saveTeamData();
+        renderAdminResponsibilitiesTab();
+    });
+    bodyEl.querySelectorAll(".mt-status-sel").forEach(sel => {
         sel.addEventListener("change", () => {
-            const id = sel.getAttribute("data-id");
-            const target = appTeamData.memberResponsibilities.find(x => x && x.id === id);
-            if (!target) return;
-            target.status = sel.value;
-            target.updatedAt = new Date().toISOString();
+            const t = appTeamData.memberResponsibilities.find(x => x && x.id === sel.getAttribute("data-id"));
+            if (!t) return;
+            t.status = sel.value;
+            t.updatedAt = new Date().toISOString();
             saveTeamData();
             renderAdminResponsibilitiesTab();
         });
     });
-
-    listEl.querySelectorAll(".resp-admin-del").forEach(btn => {
+    bodyEl.querySelectorAll(".mt-due-inp").forEach(inp => {
+        inp.addEventListener("change", () => {
+            const t = appTeamData.memberResponsibilities.find(x => x && x.id === inp.getAttribute("data-id"));
+            if (!t) return;
+            t.targetDate = (inp.value || "").trim();
+            if (t.targetDate && t.targetDate >= todayIso) { t.overdueFlag = false; t.overdueSince = ""; }
+            t.updatedAt = new Date().toISOString();
+            saveTeamData();
+            renderAdminResponsibilitiesTab();
+        });
+    });
+    bodyEl.querySelectorAll(".mt-overdue-btn").forEach(btn => {
         btn.addEventListener("click", () => {
-            const id = btn.getAttribute("data-id");
+            const t = appTeamData.memberResponsibilities.find(x => x && x.id === btn.getAttribute("data-id"));
+            if (!t) return;
+            t.overdueFlag = !t.overdueFlag;
+            t.overdueSince = t.overdueFlag ? todayIso : "";
+            t.updatedAt = new Date().toISOString();
+            saveTeamData();
+            renderAdminResponsibilitiesTab();
+        });
+    });
+    bodyEl.querySelectorAll(".mt-del-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
             if (!confirm("Delete this task?")) return;
+            const id = btn.getAttribute("data-id");
             appTeamData.memberResponsibilities = appTeamData.memberResponsibilities.filter(x => !(x && x.id === id));
             saveTeamData();
             renderAdminResponsibilitiesTab();
         });
     });
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-toggle-resp-assign")?.addEventListener("click", () => {
+        const p = document.getElementById("admin-resp-assign-panel");
+        if (p) p.style.display = p.style.display === "none" ? "block" : "none";
+    });
+    document.getElementById("btn-close-resp-assign")?.addEventListener("click", () => {
+        const p = document.getElementById("admin-resp-assign-panel");
+        if (p) p.style.display = "none";
+    });
+    document.getElementById("btn-close-mt-modal")?.addEventListener("click", closeAdminMemberTrackerModal);
+    document.getElementById("iu-member-tracker-modal")?.addEventListener("click", (e) => {
+        if (e.target && e.target.id === "iu-member-tracker-modal") closeAdminMemberTrackerModal();
+    });
+    document.getElementById("btn-mt-edit-person")?.addEventListener("click", () => {
+        if (_iuMtState.memberId && typeof openUnifiedEditPersonDrawer === "function") {
+            openUnifiedEditPersonDrawer(_iuMtState.memberId, _iuMtState.group);
+        }
+    });
+    document.getElementById("btn-mt-preview-portal")?.addEventListener("click", () => {
+        if (_iuMtState.memberId) openAdminPortalPreview(_iuMtState.memberId, _iuMtState.group);
+    });
+    document.getElementById("btn-mt-guide-doc")?.addEventListener("click", () => {
+        if (_iuMtState.memberId) openAdminGuideModal(_iuMtState.memberId, _iuMtState.group);
+    });
+});
 
 if (typeof renderMemberPortal === "function") {
     const _prevRenderMemberPortalResp = renderMemberPortal;
@@ -11939,6 +12792,18 @@ if (typeof renderMemberPortal === "function") {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-admin-dc-global-pause")?.addEventListener("click", () => {
+        const nextPaused = !Boolean(appTeamData.dailyCheckinGlobalPaused);
+        appTeamData.dailyCheckinGlobalPaused = nextPaused;
+        if (!nextPaused) {
+            // Grace day: resuming today starts counting from tomorrow
+            appTeamData.dailyCheckinResumedAt = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+        }
+        saveTeamData();
+        renderAdminDailyCheckinsTab();
+        if (typeof playClickSound === "function") playClickSound();
+    });
+
     document.getElementById("admin-resp-search")?.addEventListener("input", renderAdminResponsibilitiesTab);
     document.getElementById("admin-resp-filter-member")?.addEventListener("change", renderAdminResponsibilitiesTab);
     document.getElementById("admin-resp-filter-status")?.addEventListener("change", renderAdminResponsibilitiesTab);
@@ -11965,6 +12830,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const periodType = ["weekly", "daily", "key"].includes(rawType) ? rawType : "weekly";
         const weekLabel = periodType === "daily" ? "" : (document.getElementById("admin-resp-week")?.value || "").trim();
         const taskDate = periodType === "daily" ? ((document.getElementById("admin-resp-date")?.value || "").trim() || getTodayIstIso()) : "";
+        const targetDate = (document.getElementById("admin-resp-target-date")?.value || "").trim();
         const notes = (document.getElementById("admin-resp-notes")?.value || "").trim();
         const autoEnable = Boolean(document.getElementById("admin-resp-auto-enable")?.checked);
         const ts = new Date().toISOString();
@@ -11979,6 +12845,7 @@ document.addEventListener("DOMContentLoaded", () => {
             periodType,
             weekLabel,
             ...(taskDate ? { taskDate } : {}),
+            ...(targetDate ? { targetDate } : {}),
             notes,
             status: "pending",
             createdBy: "admin",
@@ -11993,7 +12860,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         document.getElementById("admin-resp-title").value = "";
-        document.getElementById("admin-resp-notes").value = "";
+        const notesInp = document.getElementById("admin-resp-notes");
+        if (notesInp) notesInp.value = "";
+        const tdInp = document.getElementById("admin-resp-target-date");
+        if (tdInp) tdInp.value = "";
         saveTeamData();
         renderAdminResponsibilitiesTab();
         if (fb) {
@@ -12094,6 +12964,9 @@ function buildPreviewMemberDraftFromDrawer() {
         responsibilitiesEnabled: Boolean(document.getElementById("iu-ep-resp-enabled")?.checked),
         responsibilitiesSelfFill: Boolean(document.getElementById("iu-ep-resp-selffill")?.checked),
         dailyTaskMandatory: Boolean(document.getElementById("iu-ep-daily-task-mandatory")?.checked),
+        kraEnabled: Boolean(document.getElementById("iu-ep-kra-enabled")?.checked),
+        kraTitle: (document.getElementById("iu-ep-kra-title")?.value || "").trim().slice(0, 120),
+        kraSummary: (document.getElementById("iu-ep-kra-summary")?.value || "").trim().slice(0, 500),
         monthlyLeaveLimit: Number.isFinite(parseInt(rawLeave, 10)) ? Math.max(0, Math.min(31, parseInt(rawLeave, 10))) : 7,
         terminationDemeritLimit: Number.isFinite(parseInt(rawTerm, 10)) ? Math.max(1, Math.min(999, parseInt(rawTerm, 10))) : 32
     };
@@ -12127,7 +13000,25 @@ function renderAdminPortalPreviewContent() {
     const weeklies = items.filter(x => !x.periodType || x.periodType === "weekly");
     const keys = items.filter(x => x.periodType === "key");
     const dailies = items.filter(x => x.periodType === "daily");
+    const overdues = items.filter(x => isRespItemOverdue(x));
     const doneCnt = items.filter(x => x.status === "done").length;
+    const kraHtml = (m.kraEnabled && (m.kraTitle || m.kraSummary))
+        ? `<div class="iu-kra-card"><div class="iu-kra-head"><span class="iu-kra-badge">KEY RESPONSIBILITY AREA</span><strong class="iu-kra-title">${escapeHtml(m.kraTitle || "Overall Responsibility")}</strong></div>${m.kraSummary ? `<p class="iu-kra-summary">${escapeHtml(m.kraSummary)}</p>` : ""}</div>`
+        : "";
+    const pvHeaderChips = (m.kraEnabled && (m.kraTitle || m.kraSummary)) || overdues.length
+        ? `<div class="member-header-chips-row" style="margin-bottom:2px;">
+            ${(m.kraEnabled && (m.kraTitle || m.kraSummary)) ? `<button type="button" class="member-kra-chip is-clickable" id="iu-pv-kra-chip" aria-expanded="false">🧭 Key Responsibility Area: ${escapeHtml(m.kraTitle || "View Details")} ▾</button>` : ""}
+            ${overdues.length ? `<button type="button" class="member-overdue-chip is-clickable" id="iu-pv-ov-chip" aria-expanded="false">⚠️ Overdue Things (${overdues.length}) · -1 Daily ▾</button>` : ""}
+           </div>
+           <div id="iu-pv-kra-panel" class="member-header-expand-panel is-kra" style="display:none;margin-top:4px;">${kraHtml}</div>
+           <div id="iu-pv-ov-panel" class="member-header-expand-panel is-overdue" style="display:none;margin-top:4px;">
+             <div style="font-size:0.76rem;color:#7f1d1d;margin-bottom:6px;"><strong>-1 Daily:</strong> Separate from the daily 24-hour activity log. Complete the task and/or contact Admin to set a new target date.</div>
+             <div class="iu-slate-rows" style="background:var(--bg-white);border-radius:8px;overflow:hidden;border:1px solid rgba(220,38,38,0.22);">${overdues.map(i => renderSlateRowHtml(i, { readOnly: true })).join("")}</div>
+           </div>`
+        : "";
+    const overdueHtml = overdues.length
+        ? `<div class="iu-slate-box iu-overdue-box"><div class="iu-slate-head iu-overdue-head"><div style="display:flex;align-items:center;gap:7px;"><span class="iu-slate-title" style="color:#dc2626;">⚠️ Overdue Tasks</span><span class="iu-req-badge is-mandatory">${overdues.length}</span><span class="iu-info-i-btn" title="Each extra day overdue adds -1 (separate from daily activity log). Complete or ask Admin to update target date.">i</span></div></div><div class="iu-slate-rows">${overdues.map(i => renderSlateRowHtml(i, { readOnly: true })).join("")}</div></div>`
+        : "";
 
     const btnCls = (t) => `iu-pv-sb-btn${_iuPvState.activeTab === t ? " active" : ""}`;
     sb.innerHTML = `
@@ -12148,7 +13039,9 @@ function renderAdminPortalPreviewContent() {
 
     if (_iuPvState.activeTab === "home") {
         main.innerHTML = `
+            ${pvHeaderChips}
             ${(wtOn || dcOn) ? `<div class="iu-pv-comp-bar"><strong>COMPULSORY:</strong> Complete enabled tracking actions daily. Missing costs <strong>-1</strong> negative point. Full guidelines are under <strong>Accountability</strong>.</div>` : ""}
+            ${overdueHtml}
             ${(wtOn || dcOn) ? `
                 <div class="iu-slate-grid" style="margin-top:0;">
                     ${wtOn ? `<div class="iu-pv-card"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>⏱ Clock-In / Clock-Out</strong><span class="iu-req-badge is-mandatory">COMPULSORY</span></div><div style="font-size:1.35rem;font-weight:900;font-variant-numeric:tabular-nums;margin:8px 0;">00:00:00</div><span style="font-size:0.74rem;color:var(--text-muted);">Live session timer button visible here.</span></div>` : ""}
@@ -12181,6 +13074,28 @@ function renderAdminPortalPreviewContent() {
                 </div>
             </div>
         `;
+        main.querySelector("#iu-pv-kra-chip")?.addEventListener("click", (e) => {
+            const p = main.querySelector("#iu-pv-kra-panel");
+            const o = main.querySelector("#iu-pv-ov-panel");
+            if (o) o.style.display = "none";
+            main.querySelector("#iu-pv-ov-chip")?.setAttribute("aria-expanded", "false");
+            if (p) {
+                const open = p.style.display === "none" || !p.style.display;
+                p.style.display = open ? "block" : "none";
+                e.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
+            }
+        });
+        main.querySelector("#iu-pv-ov-chip")?.addEventListener("click", (e) => {
+            const p = main.querySelector("#iu-pv-ov-panel");
+            const k = main.querySelector("#iu-pv-kra-panel");
+            if (k) k.style.display = "none";
+            main.querySelector("#iu-pv-kra-chip")?.setAttribute("aria-expanded", "false");
+            if (p) {
+                const open = p.style.display === "none" || !p.style.display;
+                p.style.display = open ? "block" : "none";
+                e.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
+            }
+        });
         return;
     }
 
@@ -12305,8 +13220,246 @@ document.addEventListener("DOMContentLoaded", () => {
         const g = document.getElementById("iu-ep-group")?.value === "external" ? "external" : "core";
         if (draft) openAdminPortalPreview(draft.id, g, draft);
     });
+    document.getElementById("btn-ep-guide-doc")?.addEventListener("click", () => {
+        const draft = buildPreviewMemberDraftFromDrawer();
+        const g = document.getElementById("iu-ep-group")?.value === "external" ? "external" : "core";
+        if (draft) openAdminGuideModal(draft.id, g, draft);
+    });
+    document.getElementById("iu-ep-kra-enabled")?.addEventListener("change", (e) => {
+        const wrap = document.getElementById("iu-ep-kra-fields");
+        if (wrap) wrap.style.display = e.target.checked ? "block" : "none";
+    });
+
+    // Clickable expandable header chips for Key Responsibility Area & Overdue Things (-1 Daily)
+    const toggleHeaderChipPanel = (chipId, panelId, otherChipId, otherPanelId) => {
+        const chip = document.getElementById(chipId);
+        const panel = document.getElementById(panelId);
+        const otherChip = document.getElementById(otherChipId);
+        const otherPanel = document.getElementById(otherPanelId);
+        if (!chip || !panel) return;
+        const willOpen = panel.style.display === "none" || !panel.style.display;
+        if (otherPanel) otherPanel.style.display = "none";
+        if (otherChip) otherChip.setAttribute("aria-expanded", "false");
+        panel.style.display = willOpen ? "block" : "none";
+        chip.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    };
+    document.getElementById("member-portal-kra-line")?.addEventListener("click", () => {
+        toggleHeaderChipPanel("member-portal-kra-line", "member-header-kra-panel", "member-portal-overdue-chip", "member-header-overdue-panel");
+    });
+    document.getElementById("member-portal-overdue-chip")?.addEventListener("click", () => {
+        toggleHeaderChipPanel("member-portal-overdue-chip", "member-header-overdue-panel", "member-portal-kra-line", "member-header-kra-panel");
+    });
+    document.querySelectorAll("[data-close-header-panel]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const targetId = btn.getAttribute("data-close-header-panel");
+            const panel = targetId ? document.getElementById(targetId) : null;
+            if (panel) panel.style.display = "none";
+            if (targetId === "member-header-kra-panel") {
+                document.getElementById("member-portal-kra-line")?.setAttribute("aria-expanded", "false");
+            } else if (targetId === "member-header-overdue-panel") {
+                document.getElementById("member-portal-overdue-chip")?.setAttribute("aria-expanded", "false");
+            }
+        });
+    });
 });
 
+
+/* ==========================================================================
+   ADMIN-ONLY EDITABLE PERSONALIZED PORTAL INSTRUCTION GUIDE (.doc EXPORT)
+   ========================================================================== */
+let _iuGuideState = { member: null, group: "core" };
+
+function resolveOfferRuleTextForGuide(m, g) {
+    const ov = m.offerLockOverride || "inherit";
+    const vc = (appTeamData.vaultContent && typeof appTeamData.vaultContent === "object") ? appTeamData.vaultContent : {};
+    const globalPolicy = (vc.cardPolicies && vc.cardPolicies.offer) || {};
+    const mode = ov === "inherit" ? (globalPolicy.lockMode || vc.offerLockMode || "points_required") : ov;
+    const minPts = (m.offerMinPointsOverride !== null && m.offerMinPointsOverride !== undefined)
+        ? Number(m.offerMinPointsOverride)
+        : (Number.isFinite(Number(globalPolicy.minPoints)) ? Number(globalPolicy.minPoints) : 100);
+    if (mode === "unlocked") return "Always downloadable from Career Vault.";
+    if (mode === "locked_all") return "Currently closed by Admin.";
+    return `Unlocks automatically once you reach ${minPts} appreciation points.`;
+}
+
+function buildTailoredGuideText(m, group) {
+    const isExt = group === "external";
+    const roleLabel = isExt ? (m.role || "Volunteer") : (m.desc || "Core Committee");
+    const wtOn = Boolean(m.workTimerEnabled);
+    const dcOn = Boolean(m.dailyCheckinEnabled);
+    const dcPaused = Boolean(m.dailyCheckinPaused || appTeamData.dailyCheckinGlobalPaused);
+    const respOn = Boolean(m.responsibilitiesEnabled);
+    const selfFill = Boolean(m.responsibilitiesSelfFill);
+    const dailyMand = Boolean(m.dailyTaskMandatory);
+    const kraOn = Boolean(m.kraEnabled && (m.kraTitle || m.kraSummary));
+    const leaveMax = Number.isFinite(Number(m.monthlyLeaveLimit)) ? Math.max(0, Math.min(31, Number(m.monthlyLeaveLimit))) : 7;
+    const termLim = Number.isFinite(Number(m.terminationDemeritLimit)) && Number(m.terminationDemeritLimit) >= 1 ? Number(m.terminationDemeritLimit) : 32;
+
+    const lines = [
+        `INTERACTUP PORTAL GUIDE — ${m.name || "Team Member"}`,
+        `Role: ${roleLabel} (${isExt ? "Volunteer / External Role" : "Core Committee"})`,
+        ``,
+        `1. LOGIN DETAILS`,
+        `• Portal Link: https://interactup.in/committee`,
+        `• Email: ${m.email || "[add email]"}`,
+        `• Password: [shared separately by Admin]`,
+        ``
+    ];
+
+    let sec = 2;
+    if (kraOn) {
+        lines.push(`${sec++}. KEY RESPONSIBILITY AREA (KRA)`);
+        lines.push(`• Your Area: ${m.kraTitle || "Overall Responsibility"}`);
+        if (m.kraSummary) lines.push(`• Key Focus: ${m.kraSummary}`);
+        lines.push(`• Click the KRA pill below your name in the portal header anytime to expand full details.`);
+        lines.push(``);
+    }
+
+    if (wtOn) {
+        lines.push(`${sec++}. CLOCK-IN / CLOCK-OUT (WORK TIMER)`);
+        lines.push(`• Whenever you start working on any InteractUp task, click "Clock In (Start)" inside Today & Home or Daily & Weekly Tracker.`);
+        lines.push(`• When you finish, click "Clock Out (End)" and write a short note on what you completed.`);
+        lines.push(`• This tracks daily time dedicated and helps measure work efficiency fairly across the team.`);
+        lines.push(`• Note: Missing a timer session does not trigger a separate automatic -1.`);
+        lines.push(``);
+    }
+
+    if (dcOn) {
+        lines.push(`${sec++}. DAILY 24-HOUR WORK UPDATE (MANDATORY)`);
+        lines.push(`• Submit your daily update directly in the portal before 12:00 AM IST every day (no need to message your lead separately).`);
+        lines.push(`• Even if you did nothing that day, simply write "No work today" and submit — leaving it blank automatically records -1 negative point.`);
+        lines.push(`• Need a day off? Mark Leave inside Daily & Weekly Tracker (your limit: ${leaveMax} days/month). Approved leave skips the penalty.`);
+        if (dcPaused) {
+            lines.push(`• Current Status: Daily -1 auto-demerits are currently PAUSED by Admin and will start once resumed.`);
+        } else {
+            lines.push(`• Activation Grace Day: Today is ignored — daily tracking counts starting from tomorrow.`);
+        }
+        lines.push(``);
+    }
+
+    if (respOn) {
+        lines.push(`${sec++}. WEEKLY & DAILY TASKS`);
+        lines.push(`• Open "Daily & Weekly Tracker" in the left menu to see your Weekly Tasks (MANDATORY) and Daily Tasks table (Date | Day | Task — ${dailyMand ? "MANDATORY" : "OPTIONAL"}).`);
+        lines.push(selfFill
+            ? `• Self-Fill is ON: You can add your own weekly/daily tasks and update status (Pending / In Progress / Done).`
+            : `• Admin assigns your tasks: Just update progress status as you complete each item.`);
+        lines.push(`• Overdue Tasks (-1 Daily): If a task passes its target date without being completed, click "Overdue Things" below your name. Each extra day overdue adds a separate -1 (independent of the daily 24-hour update). To stop it, complete the task or ask Admin to set a new target date.`);
+        lines.push(``);
+    }
+
+    lines.push(`${sec++}. CAREER VAULT & OFFER LETTER`);
+    lines.push(`• Open "Career Vault" in the left menu to view your perks and Offer Letter.`);
+    lines.push(`• Offer Letter rule: ${resolveOfferRuleTextForGuide(m, group)}`);
+    lines.push(``);
+
+    lines.push(`${sec++}. ACCOUNTABILITY & SUPPORT`);
+    lines.push(`• Check "Accountability" anytime for your appreciation points, negative points, and policy details.`);
+    lines.push(`• Review Threshold: Accumulating ${termLim}+ negative points triggers a formal review.`);
+    if (!isExt) {
+        lines.push(`• Community tabs (Team Leaderboard, Appreciation Tasks, Peer Ratings) are available in your left menu.`);
+    }
+    lines.push(`• If you ever spot a technical error or unfair auto-demerit, message the Admin directly.`);
+
+    return lines.join("\n");
+}
+
+function guideTextToWordHtml(text, memberName) {
+    const lines = String(text || "").split(/\r?\n/);
+    const out = [];
+    for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) {
+            out.push(`<div style="height:6px;"></div>`);
+            continue;
+        }
+        if (/^INTERACTUP PORTAL GUIDE/i.test(line)) {
+            out.push(`<h1 style="font-size:18pt;color:#0f172a;margin:0 0 4px 0;border-bottom:2.5pt solid #4f46e5;padding-bottom:6px;">${escapeHtml(line)}</h1>`);
+        } else if (/^Role:/i.test(line)) {
+            out.push(`<p style="font-size:10.5pt;color:#475569;margin:4px 0 10px 0;"><strong>${escapeHtml(line)}</strong></p>`);
+        } else if (/^\d+\.\s+[A-Z]/.test(line)) {
+            out.push(`<h2 style="font-size:11.5pt;color:#0f766e;margin:14px 0 4px 0;">${escapeHtml(line)}</h2>`);
+        } else if (line.startsWith("•")) {
+            out.push(`<p style="font-size:10pt;color:#1e293b;margin:2px 0 2px 16px;text-indent:-10px;">${escapeHtml(line)}</p>`);
+        } else {
+            out.push(`<p style="font-size:10pt;color:#1e293b;margin:3px 0;">${escapeHtml(line)}</p>`);
+        }
+    }
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(memberName || "InteractUp Guide")}</title></head>` +
+        `<body style="font-family:Calibri,Arial,sans-serif;line-height:1.45;color:#1e293b;padding:24px;">${out.join("\n")}` +
+        `<p style="margin-top:20px;font-size:8.5pt;color:#64748b;border-top:1px solid #cbd5e1;padding-top:8px;">InteractUp Official Portal Onboarding Guide • Keep this file confidential.</p></body></html>`;
+}
+
+function openAdminGuideModal(memberId, group, draftOverride) {
+    ensureExternalCollections();
+    const g = group === "external" ? "external" : "core";
+    const pool = g === "external" ? appTeamData.externalMembers : (Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : []);
+    const m = draftOverride || pool.find(x => x && x.id === memberId);
+    const modal = document.getElementById("iu-guide-modal");
+    const editor = document.getElementById("iu-guide-editor");
+    if (!m || !modal || !editor) return;
+
+    _iuGuideState = { member: m, group: g };
+    const titleEl = document.getElementById("iu-guide-title");
+    if (titleEl) titleEl.textContent = `📄 ${m.name || "Member"} — Instruction Guide`;
+    const badge = document.getElementById("iu-guide-role-badge");
+    if (badge) {
+        badge.textContent = g === "external" ? (m.role || "Volunteer") : "Core Committee";
+        badge.classList.toggle("is-ext", g === "external");
+    }
+    editor.value = buildTailoredGuideText(m, g);
+    const fb = document.getElementById("iu-guide-feedback");
+    if (fb) fb.style.display = "none";
+    modal.style.display = "flex";
+}
+
+function closeAdminGuideModal() {
+    const modal = document.getElementById("iu-guide-modal");
+    if (modal) modal.style.display = "none";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-close-guide-modal")?.addEventListener("click", closeAdminGuideModal);
+    document.getElementById("iu-guide-modal")?.addEventListener("click", (e) => {
+        if (e.target && e.target.id === "iu-guide-modal") closeAdminGuideModal();
+    });
+    document.getElementById("btn-guide-regenerate")?.addEventListener("click", () => {
+        const editor = document.getElementById("iu-guide-editor");
+        const fb = document.getElementById("iu-guide-feedback");
+        if (!editor || !_iuGuideState.member) return;
+        editor.value = buildTailoredGuideText(_iuGuideState.member, _iuGuideState.group);
+        if (fb) { fb.style.display = "block"; fb.style.color = "#0f766e"; fb.textContent = "↺ Regenerated from current enabled toggles."; setTimeout(() => { fb.style.display = "none"; }, 2500); }
+    });
+    document.getElementById("btn-guide-copy")?.addEventListener("click", async () => {
+        const editor = document.getElementById("iu-guide-editor");
+        const fb = document.getElementById("iu-guide-feedback");
+        if (!editor) return;
+        try {
+            await navigator.clipboard.writeText(editor.value);
+            if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = "✓ Copied! Ready to paste into WhatsApp or Email."; setTimeout(() => { fb.style.display = "none"; }, 3000); }
+        } catch {
+            editor.select();
+            document.execCommand("copy");
+            if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = "✓ Copied!"; setTimeout(() => { fb.style.display = "none"; }, 2500); }
+        }
+    });
+    document.getElementById("btn-guide-download-doc")?.addEventListener("click", () => {
+        const editor = document.getElementById("iu-guide-editor");
+        const fb = document.getElementById("iu-guide-feedback");
+        if (!editor || !_iuGuideState.member) return;
+        const safeName = String(_iuGuideState.member.name || "Member").trim().replace(/[^a-zA-Z0-9_-]+/g, "_") || "Member";
+        const htmlDoc = guideTextToWordHtml(editor.value, _iuGuideState.member.name);
+        const blob = new Blob(["\ufeff" + htmlDoc], { type: "application/msword;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `InteractUp_Guide_${safeName}.doc`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = `✓ Downloaded InteractUp_Guide_${safeName}.doc`; setTimeout(() => { fb.style.display = "none"; }, 3000); }
+    });
+});
 
 /* ==========================================================================
    ADMIN WORKFLOW GUIDE & OFFLINE SMART QUERY / Q&A PORTAL

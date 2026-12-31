@@ -283,10 +283,14 @@ function sanitizePublicData(data) {
         delete pub.workTimerEnabled;
         delete pub.dailyCheckinEnabled;
         delete pub.dailyCheckinEnabledSince;
+        delete pub.dailyCheckinPaused;
         delete pub.monthlyLeaveLimit;
         delete pub.responsibilitiesEnabled;
         delete pub.responsibilitiesSelfFill;
         delete pub.dailyTaskMandatory;
+        delete pub.kraEnabled;
+        delete pub.kraTitle;
+        delete pub.kraSummary;
         delete pub.terminationDemeritLimit;
         return pub;
       });
@@ -306,6 +310,8 @@ function sanitizePublicData(data) {
   clean.dailyUpdates = [];
   clean.memberLeaves = [];
   clean.memberResponsibilities = [];
+  delete clean.dailyCheckinGlobalPaused;
+  delete clean.dailyCheckinResumedAt;
   delete clean.lastSavedByUid;
   delete clean.lastSavedAt;
   if (clean.vaultContent && typeof clean.vaultContent === 'object') {
@@ -452,7 +458,13 @@ function getYesterdayIstDateString(dateObj) {
  */
 function runDailyCheckinAudit(data, nowDate) {
   if (!data || typeof data !== 'object') return false;
+  // Global master pause switch for daily -1 auto-demerits
+  if (data.dailyCheckinGlobalPaused === true) return false;
   const yesterday = getYesterdayIstDateString(nowDate);
+  // Grace period when globally resumed: activation/resume day itself never receives -1
+  if (data.dailyCheckinResumedAt && String(data.dailyCheckinResumedAt).slice(0, 10) >= yesterday) {
+    return false;
+  }
   const updates = Array.isArray(data.dailyUpdates) ? data.dailyUpdates : [];
   const leaves = Array.isArray(data.memberLeaves) ? data.memberLeaves : [];
   if (!Array.isArray(data.demerits)) data.demerits = [];
@@ -463,9 +475,9 @@ function runDailyCheckinAudit(data, nowDate) {
     if (!Array.isArray(members)) return;
     for (const m of members) {
       if (!m || !m.id || !m.name || m.dailyCheckinEnabled !== true) continue;
-      if (m.portalLocked) continue;
-      // Never retroactively penalize for days before dailyCheckin was enabled
-      if (m.dailyCheckinEnabledSince && String(m.dailyCheckinEnabledSince).slice(0, 10) > yesterday) {
+      if (m.portalLocked || m.dailyCheckinPaused === true) continue;
+      // Activation/resume day itself is ALWAYS a grace day (e.g., activated Dec 31 -> starts counting Jan 1)
+      if (m.dailyCheckinEnabledSince && String(m.dailyCheckinEnabledSince).slice(0, 10) >= yesterday) {
         continue;
       }
       const autoKey = `missed-checkin:${m.id}:${yesterday}`;
@@ -486,6 +498,64 @@ function runDailyCheckinAudit(data, nowDate) {
         isAuto: true
       });
       changed = true;
+    }
+  };
+
+  checkGroup(data.committeeMembers, data.demerits);
+  checkGroup(data.externalMembers, data.externalDemerits);
+  return changed;
+}
+
+function isValidIsoDateStr(val) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(val || ''))) return false;
+  const [y, m, d] = String(val).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function runOverdueTaskAudit(data, nowDate) {
+  if (!data || typeof data !== 'object') return false;
+  const yesterday = getYesterdayIstDateString(nowDate);
+  const tasks = Array.isArray(data.memberResponsibilities) ? data.memberResponsibilities : [];
+  if (!tasks.length) return false;
+  if (!Array.isArray(data.demerits)) data.demerits = [];
+  if (!Array.isArray(data.externalDemerits)) data.externalDemerits = [];
+
+  let changed = false;
+  const checkGroup = (members, demeritArr) => {
+    if (!Array.isArray(members)) return;
+    for (const m of members) {
+      if (!m || !m.id || !m.name || m.portalLocked) continue;
+      if (m.responsibilitiesEnabled !== true) continue;
+      for (const task of tasks) {
+        if (!task || !task.id || !belongsToMember(task, m)) continue;
+        if (task.status === 'done') continue;
+        const tDate = String(task.targetDate || '').trim();
+        const dueExpiredYesterday = isValidIsoDateStr(tDate) && tDate < yesterday;
+        const manuallyOverdueYesterday =
+          task.overdueFlag === true &&
+          isValidIsoDateStr(String(task.overdueSince || '').slice(0, 10)) &&
+          String(task.overdueSince).slice(0, 10) < yesterday;
+        if (!dueExpiredYesterday && !manuallyOverdueYesterday) continue;
+
+        const autoKey = `overdue-task:${m.id}:${task.id}:${yesterday}`;
+        if (demeritArr.some(d => d && d.autoKey === autoKey)) continue;
+
+        const title = String(task.title || 'Task').slice(0, 120);
+        const dueInfo = isValidIsoDateStr(tDate) ? ` (target: ${tDate})` : '';
+        demeritArr.unshift({
+          id: 'dem-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          autoKey,
+          memberId: m.id,
+          memberName: m.name,
+          points: -1,
+          reason: `Auto-demerit (Overdue task): "${title}" remained incomplete on ${yesterday}${dueInfo}.`,
+          date: yesterday,
+          isAuto: true,
+          isOverduePenalty: true
+        });
+        changed = true;
+      }
     }
   };
 
@@ -532,6 +602,7 @@ module.exports = {
   getMemberMonthlyLeaveLimit,
   getMemberTerminationLimit,
   runDailyCheckinAudit,
+  runOverdueTaskAudit,
   belongsToMember,
   readTeamDataDoc
 };

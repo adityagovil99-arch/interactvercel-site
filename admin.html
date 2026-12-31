@@ -727,6 +727,18 @@
                                 <input type="checkbox" id="admin-ext-daily-task-mandatory" style="width:16px;height:16px;accent-color:#dc2626;">
                                 <label for="admin-ext-daily-task-mandatory" style="margin:0;cursor:pointer;">Make Daily Task Mandatory (default: Optional)</label>
                             </div>
+                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+                                <input type="checkbox" id="admin-ext-kra-enabled" style="width:16px;height:16px;accent-color:#4f46e5;">
+                                <label for="admin-ext-kra-enabled" style="margin:0;cursor:pointer;">Show Key Responsibility Area (KRA) below name</label>
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-kra-title">KRA / Ownership Area (Optional)</label>
+                                <input type="text" id="admin-ext-kra-title" maxlength="120" placeholder="e.g. College Expansion, Central Events">
+                            </div>
+                            <div class="form-field">
+                                <label for="admin-ext-kra-summary">Overall / Monthly KRA Targets (Optional)</label>
+                                <textarea id="admin-ext-kra-summary" rows="2" maxlength="500" placeholder="Key ongoing or monthly responsibilities (separate from weekly tasks)..."></textarea>
+                            </div>
                             <div style="display: flex; gap: 8px;">
                                 <button type="submit" class="btn btn-primary" id="btn-admin-save-external" style="flex: 1;">+ Save Volunteer / Role</button>
                                 <button type="button" class="btn btn-secondary" id="btn-admin-cancel-external-edit" style="display: none;">Cancel</button>
@@ -745,35 +757,71 @@
                 </div>
             </div>
 
-            <!-- TAB: WORK LOGS SHEET (OPT-IN TIMER TRACKING) -->
+            <!-- TAB: WORK LOGS SHEET (GOOGLE-SHEET BIRD'S-EYE MATRIX + SESSION LIST) -->
             <div class="admin-tab-content" id="tab-work-logs">
                 <div class="admin-summary-header">
                     <div>
-                        <h4 style="margin: 0; font-size: 1.12rem;">⏱️ Team Work Timer Log Sheet</h4>
-                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Automatic server-recorded login/logout timestamps &amp; work summaries for members who have Work Timer enabled.</p>
+                        <h4 style="margin: 0; font-size: 1.12rem;">📊 Team Tracker Matrix &amp; Work Logs</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Bird's-eye sheet view of everyone's daily updates, leaves, work timer sessions, and missed days. Click any member's name to open their full sheet.</p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <div class="iu-pv-devices" role="group" aria-label="Work logs view mode">
+                            <button type="button" class="iu-pv-dev-btn active" id="btn-wl-view-matrix">📊 Matrix View</button>
+                            <button type="button" class="iu-pv-dev-btn" id="btn-wl-view-list">📋 Session List</button>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-wl-export-csv" style="font-weight:800;">⬇️ Export CSV</button>
                     </div>
                 </div>
                 <div class="admin-summary-kpi-grid" id="admin-work-logs-kpis"></div>
-                <div class="admin-summary-toolbar">
-                    <input type="search" id="admin-work-logs-search" class="demerit-search-input" placeholder="🔍 Search member name, role, date, or work done..." style="margin: 0; flex: 1; min-width: 220px;">
-                    <select id="admin-work-logs-member-filter" style="padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.8rem; font-weight: 700;">
-                        <option value="all">All Tracked Members</option>
-                    </select>
+
+                <!-- MATRIX VIEW (DEFAULT — TWO SEPARATE SPREADSHEETS: CORE & VOLUNTEERS) -->
+                <div id="admin-wl-matrix-wrap">
+                    <div class="iu-sheet-tabs" role="tablist" aria-label="Tracker spreadsheets">
+                        <button type="button" class="iu-sheet-tab-btn active" id="btn-wl-sheet-core" data-wl-sheet="core" role="tab" aria-selected="true">🏛️ Core Committee Sheet</button>
+                        <button type="button" class="iu-sheet-tab-btn" id="btn-wl-sheet-ext" data-wl-sheet="external" role="tab" aria-selected="false">🤝 Volunteers Sheet</button>
+                    </div>
+                    <div class="admin-summary-toolbar" style="align-items:center;">
+                        <select id="admin-wl-matrix-days" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-surface);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                            <option value="7">Last 7 Days</option>
+                            <option value="14" selected>Last 14 Days</option>
+                            <option value="30">Last 30 Days</option>
+                        </select>
+                        <span style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">Click any filled box to review &amp; approve.</span>
+                        <div class="iu-matrix-legend">
+                            <span><i class="iu-leg-dot is-pending-white"></i>Pending</span>
+                            <span><i class="iu-leg-dot is-approved"></i>Approved</span>
+                            <span><i class="iu-leg-dot is-rework"></i>Rework</span>
+                            <span><i class="iu-leg-dot is-rejected"></i>Not Approved</span>
+                            <span><i class="iu-leg-dot is-leave"></i>Leave</span>
+                            <span><i class="iu-leg-dot is-missed"></i>Missed (-1)</span>
+                        </div>
+                    </div>
+                    <div class="iu-matrix-scroll" id="admin-wl-matrix-container"></div>
                 </div>
-                <div class="admin-table-scroll" style="max-height: 500px;">
-                    <table class="admin-mini-table">
-                        <thead>
-                            <tr>
-                                <th>Member</th>
-                                <th>Date</th>
-                                <th>Session Time</th>
-                                <th>Duration</th>
-                                <th>Work Completed</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="admin-work-logs-tbody"></tbody>
-                    </table>
+
+                <!-- DETAILED SESSION LIST VIEW (TOGGLEABLE) -->
+                <div id="admin-wl-list-wrap" style="display: none;">
+                    <div class="admin-summary-toolbar">
+                        <input type="search" id="admin-work-logs-search" class="demerit-search-input" placeholder="🔍 Search member name, role, date, or work done..." style="margin: 0; flex: 1; min-width: 220px;">
+                        <select id="admin-work-logs-member-filter" style="padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--border-bold); background: var(--bg-surface); color: var(--text-primary); font-size: 0.8rem; font-weight: 700;">
+                            <option value="all">All Tracked Members</option>
+                        </select>
+                    </div>
+                    <div class="admin-table-scroll" style="max-height: 500px;">
+                        <table class="admin-mini-table">
+                            <thead>
+                                <tr>
+                                    <th>Member</th>
+                                    <th>Date</th>
+                                    <th>Session Time</th>
+                                    <th>Duration</th>
+                                    <th>Work Completed</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-work-logs-tbody"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -782,8 +830,14 @@
                 <div class="admin-summary-header">
                     <div>
                         <h4 style="margin: 0; font-size: 1.12rem;">📅 Daily 24-Hour Check-Ins &amp; Leaves</h4>
-                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Opt-in members submit daily updates before midnight IST or mark leave (customizable days/month per person, default 7). Missed days automatically record -1 demerit.</p>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Opt-in members submit daily updates before midnight IST or mark leave (customizable days/month per person, default 7). Activating today starts counting from <strong>tomorrow</strong> (no -1 on activation day).</p>
                     </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-dc-global-pause" style="font-weight:800;">⏸ Pause All Daily -1</button>
+                    </div>
+                </div>
+                <div id="admin-dc-paused-banner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;border:1.5px solid rgba(245,158,11,0.5);background:rgba(245,158,11,0.12);color:#92400e;font-size:0.82rem;font-weight:700;">
+                    ⏸ Daily <strong>-1 auto-demerits are PAUSED</strong> for all members. Resuming starts counting from <strong>tomorrow</strong> (no penalty for today or paused days).
                 </div>
                 <div class="admin-summary-kpi-grid" id="admin-dc-kpis"></div>
                 <div class="admin-grid-layout">
@@ -820,70 +874,80 @@
                 </div>
             </div>
 
-            <!-- TAB: KEY & WEEKLY RESPONSIBILITIES -->
+            <!-- TAB: KEY & WEEKLY RESPONSIBILITIES (CLEAN MEMBER-ROW TABLE + PROFILE DRILL-DOWN) -->
             <div class="admin-tab-content" id="tab-responsibilities">
                 <div class="admin-summary-header">
                     <div>
-                        <h4 style="margin: 0; font-size: 1.12rem;">🎯 Key Responsibilities &amp; Weekly Objectives</h4>
-                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">Assign ongoing responsibilities or weekly targets per person. Enable <strong>Self-Fill</strong> in a member's Edit panel if you want them to fill their own targets too.</p>
+                        <h4 style="margin: 0; font-size: 1.12rem;">🎯 Team Tasks, KRA &amp; Overdue Overview</h4>
+                        <p class="admin-list-subtitle" style="margin: 4px 0 0 0;">One clean row per member. Click any row to open their full <strong>Weekly Goals</strong> &amp; <strong>Day-to-Day</strong> sheet (Clock-In/Out, time spent, updates &amp; targets).</p>
                     </div>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-toggle-resp-assign" style="background:#0f766e;border-color:#0f766e;font-weight:800;">➕ Assign Task</button>
                 </div>
                 <div class="admin-summary-kpi-grid" id="admin-resp-kpis"></div>
-                <div class="admin-grid-layout">
-                    <div class="admin-form-pane">
-                        <h4>➕ Assign Objective / Responsibility</h4>
-                        <form id="admin-resp-form" onsubmit="return false;">
-                            <div class="form-field">
-                                <label for="admin-resp-member">Select Member or Volunteer *</label>
-                                <select id="admin-resp-member" required></select>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-resp-type">Type *</label>
-                                <select id="admin-resp-type">
-                                    <option value="weekly">📅 Weekly Task (Mandatory)</option>
-                                    <option value="daily">📆 Daily Task (Date | Day | Task)</option>
-                                    <option value="key">⭐ Key Responsibility (Ongoing)</option>
-                                </select>
-                            </div>
-                            <div class="form-field" id="admin-resp-date-wrap" style="display: none;">
-                                <label for="admin-resp-date">Task Date *</label>
-                                <input type="date" id="admin-resp-date">
-                            </div>
-                            <div class="form-field" id="admin-resp-week-wrap">
-                                <label for="admin-resp-week">Week / Cycle Label (Optional)</label>
-                                <input type="text" id="admin-resp-week" maxlength="60" placeholder="e.g. Week of Dec 29 – Jan 4">
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-resp-title">Responsibility / Target *</label>
-                                <input type="text" id="admin-resp-title" maxlength="260" placeholder="e.g. Finalize 3 speaker confirmations" required>
-                            </div>
-                            <div class="form-field">
-                                <label for="admin-resp-notes">Notes / Success Metric (Optional)</label>
-                                <textarea id="admin-resp-notes" rows="2" maxlength="600" placeholder="Optional details, links, or target number..."></textarea>
-                            </div>
-                            <div class="form-field" style="display:flex;align-items:center;gap:8px;">
-                                <input type="checkbox" id="admin-resp-auto-enable" checked style="width:16px;height:16px;accent-color:#0f766e;">
-                                <label for="admin-resp-auto-enable" style="margin:0;cursor:pointer;">Automatically enable Responsibilities tab for this person</label>
-                            </div>
-                            <button type="submit" class="btn btn-primary" id="btn-admin-resp-save" style="width: 100%; background: #0f766e; border-color: #0f766e;">+ Assign Objective</button>
-                            <div id="admin-resp-feedback" style="display:none;margin-top:8px;font-size:0.82rem;font-weight:800;"></div>
-                        </form>
+
+                <!-- Collapsible Compact Assign Bar (hidden by default to keep screen calm) -->
+                <div class="admin-form-pane iu-resp-assign-card" id="admin-resp-assign-panel" style="display: none; margin-bottom: 14px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <h4 style="margin: 0; font-size: 0.94rem;">➕ Assign New Task</h4>
+                        <button type="button" class="iu-panel-close-btn" id="btn-close-resp-assign" aria-label="Close assign panel">&times;</button>
                     </div>
-                    <div class="admin-list-pane">
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                            <input type="search" id="admin-resp-search" class="demerit-search-input" placeholder="🔍 Search member or objective..." style="margin:0;flex:1;min-width:160px;">
-                            <select id="admin-resp-filter-member" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
-                                <option value="all">All People</option>
-                            </select>
-                            <select id="admin-resp-filter-status" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
-                                <option value="all">All Statuses</option>
-                                <option value="pending">Pending</option>
-                                <option value="in_progress">In Progress</option>
-                                <option value="done">Done</option>
+                    <form id="admin-resp-form" onsubmit="return false;" class="iu-resp-assign-grid">
+                        <div class="form-field">
+                            <label for="admin-resp-member">Person *</label>
+                            <select id="admin-resp-member" required></select>
+                        </div>
+                        <div class="form-field">
+                            <label for="admin-resp-type">Type *</label>
+                            <select id="admin-resp-type">
+                                <option value="weekly">📅 Weekly Task</option>
+                                <option value="daily">📆 Daily Task</option>
+                                <option value="key">⭐ Key Responsibility</option>
                             </select>
                         </div>
-                        <div id="admin-resp-list" style="display: flex; flex-direction: column; gap: 14px; max-height: 600px; overflow-y: auto;"></div>
+                        <div class="form-field" id="admin-resp-date-wrap" style="display: none;">
+                            <label for="admin-resp-date">Task Date *</label>
+                            <input type="date" id="admin-resp-date">
+                        </div>
+                        <div class="form-field" id="admin-resp-week-wrap">
+                            <label for="admin-resp-week">Week Label (Optional)</label>
+                            <input type="text" id="admin-resp-week" maxlength="60" placeholder="e.g. Jan 1 – Jan 7">
+                        </div>
+                        <div class="form-field" id="admin-resp-target-date-wrap">
+                            <label for="admin-resp-target-date">Due Date (Optional)</label>
+                            <input type="date" id="admin-resp-target-date">
+                        </div>
+                        <div class="form-field iu-resp-span-title">
+                            <label for="admin-resp-title">Task Title *</label>
+                            <input type="text" id="admin-resp-title" maxlength="260" placeholder="e.g. Finalize 3 speaker confirmations" required>
+                        </div>
+                        <div class="form-field iu-resp-assign-action">
+                            <button type="submit" class="btn btn-primary" id="btn-admin-resp-save" style="width: 100%; background: #0f766e; border-color: #0f766e; font-weight: 800;">+ Assign</button>
+                        </div>
+                    </form>
+                    <div class="iu-resp-assign-meta">
+                        <label class="iu-inline-chk" for="admin-resp-auto-enable">
+                            <input type="checkbox" id="admin-resp-auto-enable" checked>
+                            <span>Auto-enable Tasks tab for this person</span>
+                        </label>
+                        <div id="admin-resp-feedback" style="display:none;font-size:0.8rem;font-weight:800;"></div>
                     </div>
+                </div>
+
+                <!-- Clean One-Row-Per-Member Overview Table -->
+                <div class="admin-list-pane">
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                        <input type="search" id="admin-resp-search" class="demerit-search-input" placeholder="🔍 Search member, KRA, or task..." style="margin:0;flex:1;min-width:180px;">
+                        <select id="admin-resp-filter-member" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                            <option value="all">All People</option>
+                        </select>
+                        <select id="admin-resp-filter-status" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                            <option value="all">All Members</option>
+                            <option value="overdue">With Overdue Only</option>
+                            <option value="has_weekly">With Weekly Tasks</option>
+                            <option value="has_kra">With KRA Set</option>
+                        </select>
+                    </div>
+                    <div id="admin-resp-list"></div>
                 </div>
             </div>
 
@@ -2230,7 +2294,11 @@
                     </label>
                     <label class="iu-drawer-check">
                         <input type="checkbox" id="iu-ep-daily-checkin">
-                        <span><strong>📅 Daily 24h Check-In &amp; Leave</strong><small>Auto -1 demerit if missed without update or leave.</small></span>
+                        <span><strong>📅 Daily 24h Check-In &amp; Leave</strong><small>Starts counting from tomorrow (no -1 on activation day). Auto -1 if missed without update or leave.</small></span>
+                    </label>
+                    <label class="iu-drawer-check" id="iu-ep-dc-pause-wrap" style="margin-left: 20px;">
+                        <input type="checkbox" id="iu-ep-daily-checkin-paused">
+                        <span><strong>⏸ Pause Daily -1 Auto-Demerit</strong><small>Pauses automatic -1 penalties for this person. Resuming starts counting from tomorrow.</small></span>
                     </label>
                     <label class="iu-drawer-check">
                         <input type="checkbox" id="iu-ep-resp-enabled">
@@ -2244,6 +2312,20 @@
                         <input type="checkbox" id="iu-ep-daily-task-mandatory">
                         <span><strong>Make Daily Task Mandatory</strong><small>Changes the Daily Tasks badge from OPTIONAL to MANDATORY for this person.</small></span>
                     </label>
+                    <label class="iu-drawer-check" style="margin-top: 4px;">
+                        <input type="checkbox" id="iu-ep-kra-enabled">
+                        <span><strong>🧭 Key Responsibility Area (KRA)</strong><small>Displays an overall ownership area &amp; monthly targets right below their name (separate from weekly targets).</small></span>
+                    </label>
+                </div>
+                <div id="iu-ep-kra-fields" style="display: none; margin-top: 8px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--border-light); background: rgba(79,70,229,0.03);">
+                    <div class="form-field" style="margin-bottom: 8px;">
+                        <label for="iu-ep-kra-title">Area / Portfolio Name</label>
+                        <input type="text" id="iu-ep-kra-title" maxlength="120" placeholder="e.g. College Expansion, Central Events">
+                    </div>
+                    <div class="form-field" style="margin-bottom: 0;">
+                        <label for="iu-ep-kra-summary">Overall / Monthly Key Targets (Optional)</label>
+                        <textarea id="iu-ep-kra-summary" rows="2" maxlength="500" placeholder="Key things they own overall (e.g. Onboard 10 colleges this month, host 2 flagship events)..."></textarea>
+                    </div>
                 </div>
                 <div class="iu-drawer-grid-2" style="margin-top: 10px;">
                     <div class="form-field" style="margin-bottom: 0;">
@@ -2259,6 +2341,7 @@
         </form>
         <div class="iu-drawer-footer">
             <div id="iu-ep-feedback" style="font-size: 0.8rem; font-weight: 800; display: none; margin-right: auto;"></div>
+            <button type="button" class="btn btn-secondary" id="btn-ep-guide-doc" title="Edit &amp; download personalized instruction guide for this person">📄 Guide</button>
             <button type="button" class="btn btn-secondary" id="btn-ep-preview-portal" title="Preview how this person's portal looks">👁️ Preview Portal</button>
             <button type="button" class="btn btn-secondary" id="btn-cancel-ep-drawer">Cancel</button>
             <button type="button" class="btn btn-primary" id="btn-save-ep-drawer">💾 Save Changes</button>
@@ -2293,6 +2376,89 @@
                 <div class="iu-preview-frame" id="iu-pv-frame">
                     <aside class="iu-pv-sidebar" id="iu-pv-sidebar"></aside>
                     <main class="iu-pv-main" id="iu-pv-main"></main>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN-ONLY EDITABLE ONBOARDING GUIDE MODAL (NEVER SHOWN ON MEMBER/PLAYER PORTAL) -->
+    <div id="iu-guide-modal" class="iu-preview-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iu-guide-title">
+        <div class="iu-preview-dialog" style="width: min(760px, 100%); height: min(86vh, 720px);">
+            <div class="iu-preview-toolbar">
+                <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong id="iu-guide-title" style="font-size:0.96rem;">📄 Portal Instruction Guide</strong>
+                        <span id="iu-guide-role-badge" class="iu-drawer-group-badge">Core Committee</span>
+                        <span class="iu-pv-readonly-tag">Admin Only</span>
+                    </div>
+                    <div id="iu-guide-subtitle" style="font-size:0.73rem;color:var(--text-muted);margin-top:2px;">Auto-built from this person's enabled features. Edit anything below before copying or downloading.</div>
+                </div>
+                <button type="button" class="iu-drawer-close" id="btn-close-guide-modal" aria-label="Close guide">&times;</button>
+            </div>
+            <div style="padding:14px 16px;flex:1;display:flex;flex-direction:column;gap:10px;overflow:hidden;">
+                <textarea id="iu-guide-editor" style="flex:1;width:100%;box-sizing:border-box;padding:14px;border-radius:10px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-family:inherit;font-size:0.86rem;line-height:1.58;resize:none;" placeholder="Generated instructions will appear here..."></textarea>
+                <div id="iu-guide-feedback" style="font-size:0.78rem;font-weight:800;display:none;"></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-guide-regenerate">↺ Regenerate from Toggles</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-guide-copy">📋 Copy Text</button>
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-guide-download-doc" style="font-weight:800;">⬇️ Download Word (.doc)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MEMBER DRILL-DOWN PROFILE MODAL (DAY-TO-DAY + WEEKLY GOALS + OVERDUE + CLOCK-IN/OUT) -->
+    <div id="iu-member-tracker-modal" class="iu-preview-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iu-mt-title">
+        <div class="iu-preview-dialog" style="width: min(1140px, 100%); height: min(88vh, 840px);">
+            <div class="iu-preview-toolbar">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
+                    <span id="iu-mt-avatar" class="iu-pv-avatar">M</span>
+                    <div style="min-width:0;">
+                        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                            <strong id="iu-mt-title" style="font-size:1rem;">Member Sheet</strong>
+                            <span id="iu-mt-role-badge" class="iu-drawer-group-badge">Core Committee</span>
+                            <span id="iu-mt-kra-chip" class="member-kra-chip" style="display:none;margin-top:0;"></span>
+                        </div>
+                        <div id="iu-mt-subtitle" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Weekly goals &amp; day-to-day performance sheet</div>
+                    </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-mt-edit-person">✏️ Edit</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-mt-preview-portal">👁️ Preview</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-mt-guide-doc">📄 Guide</button>
+                    <button type="button" class="iu-drawer-close" id="btn-close-mt-modal" aria-label="Close member sheet">&times;</button>
+                </div>
+            </div>
+            <div id="iu-mt-body" style="flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;"></div>
+        </div>
+    </div>
+
+    <!-- CLEAN CLICK-TO-REVIEW POPUP MODAL FOR TRACKER MATRIX CELLS -->
+    <div id="iu-cell-review-modal" class="iu-preview-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iu-cr-title">
+        <div class="iu-preview-dialog" style="width: min(460px, 100%); height: auto; max-height: 85vh;">
+            <div class="iu-preview-toolbar">
+                <div>
+                    <strong id="iu-cr-title" style="font-size:0.96rem;">Do you want to approve it?</strong>
+                    <div id="iu-cr-meta" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">Member • Date</div>
+                </div>
+                <button type="button" class="iu-drawer-close" id="btn-close-cr-modal" aria-label="Close review">&times;</button>
+            </div>
+            <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+                <div id="iu-cr-text" style="font-size:0.84rem;line-height:1.45;padding:10px 12px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-white);max-height:160px;overflow-y:auto;"></div>
+                <div class="form-field" style="margin-bottom:0;">
+                    <label for="iu-cr-note" style="font-size:0.72rem;">Note for member (optional — shown for Rework / Not Approved)</label>
+                    <input type="text" id="iu-cr-note" maxlength="400" placeholder="e.g. Please share link or add specific task details...">
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px;">
+                    <button type="button" class="iu-cr-btn is-approve" id="btn-cr-approve">✓ Approve</button>
+                    <button type="button" class="iu-cr-btn is-rework" id="btn-cr-rework">↺ Rework</button>
+                    <button type="button" class="iu-cr-btn is-reject" id="btn-cr-reject">✕ Not Approved</button>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
+                    <button type="button" id="btn-cr-reset" style="appearance:none;border:none;background:transparent;color:var(--text-muted);font-size:0.74rem;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Reset to White (Pending)</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-cr-cancel">Cancel</button>
                 </div>
             </div>
         </div>

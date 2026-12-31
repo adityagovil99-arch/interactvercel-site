@@ -210,6 +210,9 @@ module.exports = async function handler(req, res) {
         if (!targetMember.dailyCheckinEnabled && !isAdmin) {
           throw new HttpError(403, 'daily_checkin_disabled', 'Daily check-in is not enabled for your account.');
         }
+        if (body.approvalStatus !== undefined && !isAdmin) {
+          throw new HttpError(403, 'forbidden', 'Only Master Admin can approve or flag tracker entries.');
+        }
         const summary = sanitizeText(body.summary, 1500);
         if (!summary) {
           throw new HttpError(400, 'missing_summary', 'Please enter what you worked on today.');
@@ -223,6 +226,12 @@ module.exports = async function handler(req, res) {
         if (existing) {
           existing.summary = summary;
           existing.submittedAt = ts;
+          // Member edit/resubmission ALWAYS resets to pending Admin review
+          existing.approvalStatus = isAdmin && body.approvalStatus ? String(body.approvalStatus) : 'pending';
+          existing.adminNote = isAdmin && body.adminNote !== undefined ? sanitizeText(body.adminNote, 400) : '';
+          if (existing.approvalStatus !== 'approved') {
+            delete existing.approvedAt;
+          }
           entry = existing;
         } else {
           entry = {
@@ -232,6 +241,8 @@ module.exports = async function handler(req, res) {
             memberGroup: targetGroup,
             date: today,
             summary,
+            approvalStatus: 'pending',
+            adminNote: '',
             submittedAt: ts
           };
           data.dailyUpdates.unshift(entry);
@@ -323,6 +334,21 @@ module.exports = async function handler(req, res) {
             }
             existing.status = requestedStatus;
           }
+          if ((body.targetDate !== undefined || body.overdueFlag !== undefined) && !isAdmin) {
+            throw new HttpError(403, 'forbidden', 'Only Master Admin can change target dates or overdue status.');
+          }
+          if (isAdmin && body.targetDate !== undefined) {
+            const targetDt = String(body.targetDate || '').trim();
+            if (targetDt && !isValidIsoCalendarDate(targetDt)) {
+              throw new HttpError(400, 'invalid_target_date', 'Please provide a valid target date (YYYY-MM-DD).');
+            }
+            existing.targetDate = targetDt;
+          }
+          if (isAdmin && body.overdueFlag !== undefined) {
+            const flag = Boolean(body.overdueFlag);
+            existing.overdueFlag = flag;
+            existing.overdueSince = flag ? (existing.overdueSince || getIstDateString()) : '';
+          }
           if (body.title !== undefined || body.periodType !== undefined || body.weekLabel !== undefined || body.taskDate !== undefined || body.notes !== undefined) {
             if (!canSelfFill) {
               throw new HttpError(403, 'self_fill_disabled', 'Only Master Admin can edit objective details for your account.');
@@ -375,6 +401,18 @@ module.exports = async function handler(req, res) {
           }
           taskDate = rawTd;
         }
+        if ((body.targetDate !== undefined || body.overdueFlag !== undefined) && !isAdmin) {
+          throw new HttpError(403, 'forbidden', 'Only Master Admin can set target dates or overdue flags.');
+        }
+        let targetDate = '';
+        if (isAdmin && body.targetDate) {
+          const rawTarget = String(body.targetDate || '').trim();
+          if (rawTarget && !isValidIsoCalendarDate(rawTarget)) {
+            throw new HttpError(400, 'invalid_target_date', 'Please provide a valid target date (YYYY-MM-DD).');
+          }
+          targetDate = rawTarget;
+        }
+        const overdueFlag = isAdmin ? Boolean(body.overdueFlag) : false;
         const notes = sanitizeText(body.notes || '', 600);
         const status = allowedStatuses.includes(requestedStatus) ? requestedStatus : 'pending';
         const item = {
@@ -386,6 +424,8 @@ module.exports = async function handler(req, res) {
           periodType,
           weekLabel,
           ...(taskDate ? { taskDate } : {}),
+          ...(targetDate ? { targetDate } : {}),
+          ...(overdueFlag ? { overdueFlag: true, overdueSince: getIstDateString() } : {}),
           notes,
           status,
           createdBy: isAdmin ? 'admin' : 'member',

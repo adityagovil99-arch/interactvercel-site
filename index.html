@@ -2010,6 +2010,10 @@
                             <span id="member-portal-tenure-badge" class="member-tenure-badge">Tenure</span>
                         </div>
                         <div id="member-portal-role" style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 2px;">Role</div>
+                        <div class="member-header-chips-row" id="member-header-chips-row">
+                            <button type="button" id="member-portal-kra-line" class="member-kra-chip is-clickable" aria-expanded="false" style="display: none;"></button>
+                            <button type="button" id="member-portal-overdue-chip" class="member-overdue-chip is-clickable" aria-expanded="false" style="display: none;"></button>
+                        </div>
                     </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 12px; margin-left: auto;">
@@ -2028,6 +2032,35 @@
                     <button type="button" class="btn-portal-logout" id="btn-member-logout" title="Log out from member portal">🚪 Log Out</button>
                     <button class="btn-close-modal" id="btn-close-member-portal" aria-label="Close Member Portal">&times;</button>
                 </div>
+            </div>
+
+            <!-- Expandable Header Panels (Key Responsibility Area & Overdue Things) -->
+            <div id="member-header-kra-panel" class="member-header-expand-panel is-kra" style="display: none;">
+                <div class="member-header-expand-head">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span class="iu-kra-badge">KEY RESPONSIBILITY AREA</span>
+                        <strong id="member-header-kra-title" class="iu-kra-title"></strong>
+                    </div>
+                    <button type="button" class="iu-panel-close-btn" data-close-header-panel="member-header-kra-panel" aria-label="Close Key Responsibility Area details">&times;</button>
+                </div>
+                <p id="member-header-kra-summary" class="iu-kra-summary" style="margin-top: 6px;"></p>
+            </div>
+            <div id="member-header-overdue-panel" class="member-header-expand-panel is-overdue" style="display: none;">
+                <div class="member-header-expand-head">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span class="iu-overdue-pill" id="member-header-overdue-badge">0 OVERDUE</span>
+                        <strong style="font-size:0.88rem;color:#991b1b;">Overdue Things (-1 Daily)</strong>
+                        <button type="button" class="iu-info-i-btn" data-home-help-target="member-header-overdue-info" aria-expanded="false" title="Overdue task penalty policy">i</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-jump-portal-tab="portal-tab-tracker" style="font-size:0.72rem;padding:4px 9px;">Open Tracker →</button>
+                        <button type="button" class="iu-panel-close-btn" data-close-header-panel="member-header-overdue-panel" aria-label="Close Overdue Things details">&times;</button>
+                    </div>
+                </div>
+                <div id="member-header-overdue-info" class="home-inline-help iu-overdue-info-pop" style="display: none; margin-top: 8px;">
+                    Each additional day an overdue task remains incomplete automatically records <strong>-1 negative point</strong>. This is <strong>separate</strong> from the <strong>-1</strong> for missing the daily 24-hour activity log. To stop further deductions, <strong>complete the task</strong> and/or <strong>reach out to Admin to set a new target date</strong>.
+                </div>
+                <div id="member-header-overdue-list" class="iu-slate-rows" style="margin-top: 8px; border: 1px solid rgba(220,38,38,0.22); border-radius: 9px; overflow: hidden; background: var(--bg-white);"></div>
             </div>
 
             <!-- Collaboration Request Banners Container -->
@@ -2133,6 +2166,15 @@
                     </div>
                 </div>
 
+                <!-- KEY RESPONSIBILITY AREA / CORE MANDATE (opt-in per person, separate from Weekly Targets) -->
+                <div id="home-kra-card" class="iu-kra-card" style="display: none; margin-bottom: 14px;">
+                    <div class="iu-kra-head">
+                        <span class="iu-kra-badge">KEY RESPONSIBILITY AREA</span>
+                        <strong id="home-kra-title" class="iu-kra-title"></strong>
+                    </div>
+                    <p id="home-kra-summary" class="iu-kra-summary" style="display: none;"></p>
+                </div>
+
                 <!-- CLEAN READ-ONLY RESPONSIBILITIES SUMMARY ON HOME (shown only when enabled by Admin) -->
                 <div class="member-home-card" id="home-resp-summary-card" style="display: none; margin-bottom: 14px;">
                     <div class="member-home-card-head">
@@ -2147,6 +2189,19 @@
                     </div>
                     <div id="home-resp-help-pop" class="home-inline-help" style="display: none;">
                         This is a read-only summary of your <strong>Weekly Tasks</strong> (mandatory) and <strong>Daily Tasks</strong> (optional unless marked mandatory by Admin). Open <strong>Daily &amp; Weekly Tracker</strong> in the sidebar to add tasks or mark progress.
+                    </div>
+                    <div id="home-resp-overdue-box" class="iu-slate-box iu-overdue-box" style="display: none; margin-top: 10px;">
+                        <div class="iu-slate-head iu-overdue-head">
+                            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                <span class="iu-slate-title" style="color:#dc2626;">⚠️ Overdue Tasks</span>
+                                <span id="home-overdue-count" class="iu-req-badge is-mandatory">0</span>
+                                <button type="button" class="iu-info-i-btn" data-home-help-target="home-overdue-info-pop" aria-expanded="false" title="Overdue task penalty policy">i</button>
+                            </div>
+                        </div>
+                        <div id="home-overdue-info-pop" class="home-inline-help iu-overdue-info-pop" style="display: none; margin: 8px 10px;">
+                            Each additional day an overdue task remains incomplete automatically records <strong>-1 negative point</strong>. This is <strong>separate</strong> from the <strong>-1</strong> for missing the daily 24-hour activity log. To stop further deductions, <strong>complete the task</strong> and/or <strong>reach out to Admin to set a new target date</strong>.
+                        </div>
+                        <div id="home-resp-overdue-list" class="iu-slate-rows"></div>
                     </div>
                     <div class="iu-slate-grid is-home" id="home-resp-summary-slates">
                         <div class="iu-slate-box">
@@ -2687,6 +2742,31 @@
                     </div>
 
                     <div id="resp-self-feedback" style="display: none; margin: 0 0 10px 0; font-size: 0.8rem; font-weight: 800;"></div>
+
+                    <!-- KRA STRIP INSIDE TRACKER (shown when enabled, separate from Weekly Targets) -->
+                    <div id="tracker-kra-card" class="iu-kra-card" style="display: none; margin-bottom: 14px;">
+                        <div class="iu-kra-head">
+                            <span class="iu-kra-badge">KEY RESPONSIBILITY AREA</span>
+                            <strong id="tracker-kra-title" class="iu-kra-title"></strong>
+                        </div>
+                        <p id="tracker-kra-summary" class="iu-kra-summary" style="display: none;"></p>
+                    </div>
+
+                    <!-- OVERDUE TASKS SLATE (shown automatically when any task is overdue) -->
+                    <div id="resp-overdue-box" class="iu-slate-box iu-overdue-box" style="display: none; margin-bottom: 14px;">
+                        <div class="iu-slate-head iu-overdue-head">
+                            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                                <span class="iu-slate-title" style="color:#dc2626;">⚠️ Overdue Tasks</span>
+                                <span id="resp-overdue-count" class="iu-req-badge is-mandatory">0</span>
+                                <button type="button" class="iu-info-i-btn" data-home-help-target="tracker-overdue-info-pop" aria-expanded="false" title="Overdue task penalty policy">i</button>
+                            </div>
+                            <span class="iu-slate-meta" style="color:#dc2626;">Action required</span>
+                        </div>
+                        <div id="tracker-overdue-info-pop" class="home-inline-help iu-overdue-info-pop" style="display: none; margin: 8px 10px;">
+                            Each additional day an overdue task remains incomplete automatically records <strong>-1 negative point</strong>. This is <strong>separate</strong> from the <strong>-1</strong> for missing the daily 24-hour activity log. To stop further deductions, <strong>complete the task</strong> and/or <strong>reach out to Admin to set a new target date</strong>.
+                        </div>
+                        <div id="resp-portal-overdue-list" class="iu-slate-rows"></div>
+                    </div>
 
                     <!-- PLAIN SLATE 1: WEEKLY TASKS (+ compact key responsibilities strip if any) -->
                     <div class="iu-slate-box" style="margin-bottom: 14px;">

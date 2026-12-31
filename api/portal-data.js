@@ -13,6 +13,7 @@ const {
   getMemberMonthlyLeaveLimit,
   getMemberTerminationLimit,
   runDailyCheckinAudit,
+  runOverdueTaskAudit,
   belongsToMember
 } = require('./_firebaseAdmin');
 
@@ -48,14 +49,19 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // Run idempotent daily 24-hour check-in audit inside a Firestore transaction when supported
+    // Run idempotent daily check-in & overdue task audits inside a Firestore transaction when supported
     if (docResult.db && typeof docResult.db.runTransaction === 'function') {
       const docRef = docResult.db.collection(col(COLLECTION_NAME)).doc(DOC_ID);
-      if (runDailyCheckinAudit(JSON.parse(JSON.stringify(rawData)))) {
+      const previewSnap = JSON.parse(JSON.stringify(rawData));
+      const needsDaily = runDailyCheckinAudit(previewSnap);
+      const needsOverdue = runOverdueTaskAudit(previewSnap);
+      if (needsDaily || needsOverdue) {
         await docResult.db.runTransaction(async (tx) => {
           const snap = await tx.get(docRef);
           const latest = snap.exists ? JSON.parse(JSON.stringify(snap.data() || {})) : {};
-          if (runDailyCheckinAudit(latest)) {
+          const dChanged = runDailyCheckinAudit(latest);
+          const oChanged = runOverdueTaskAudit(latest);
+          if (dChanged || oChanged) {
             tx.set(docRef, latest);
           }
           rawData = latest;
@@ -63,6 +69,7 @@ module.exports = async function handler(req, res) {
       }
     } else {
       runDailyCheckinAudit(rawData);
+      runOverdueTaskAudit(rawData);
     }
 
     const cleanData = stripPasscodes(rawData);
@@ -153,6 +160,8 @@ module.exports = async function handler(req, res) {
       : [];
 
     const dailyCheckinEnabled = Boolean(matchedMember.dailyCheckinEnabled);
+    const dailyCheckinPaused = Boolean(matchedMember.dailyCheckinPaused || cleanData.dailyCheckinGlobalPaused);
+    const dailyCheckinGlobalPaused = Boolean(cleanData.dailyCheckinGlobalPaused);
     const memberDailyUpdates = dailyCheckinEnabled && Array.isArray(cleanData.dailyUpdates)
       ? cleanData.dailyUpdates.filter(u => belongsToMember(u, matchedMember))
       : [];
@@ -165,6 +174,9 @@ module.exports = async function handler(req, res) {
     const responsibilitiesEnabled = Boolean(matchedMember.responsibilitiesEnabled);
     const responsibilitiesSelfFill = Boolean(matchedMember.responsibilitiesSelfFill);
     const dailyTaskMandatory = Boolean(matchedMember.dailyTaskMandatory);
+    const kraEnabled = Boolean(matchedMember.kraEnabled);
+    const kraTitle = kraEnabled ? String(matchedMember.kraTitle || '').trim() : '';
+    const kraSummary = kraEnabled ? String(matchedMember.kraSummary || '').trim() : '';
     const memberResponsibilities = responsibilitiesEnabled && Array.isArray(cleanData.memberResponsibilities)
       ? cleanData.memberResponsibilities.filter(r => belongsToMember(r, matchedMember))
       : [];
@@ -188,6 +200,8 @@ module.exports = async function handler(req, res) {
         workTimerEnabled,
         workLogs: memberWorkLogs,
         dailyCheckinEnabled,
+        dailyCheckinPaused,
+        dailyCheckinGlobalPaused,
         dailyUpdates: memberDailyUpdates,
         memberLeaves,
         monthlyLeaveLimit,
@@ -195,6 +209,9 @@ module.exports = async function handler(req, res) {
         responsibilitiesEnabled,
         responsibilitiesSelfFill,
         dailyTaskMandatory,
+        kraEnabled,
+        kraTitle,
+        kraSummary,
         memberResponsibilities,
         todayIst,
         offerUnlocked,

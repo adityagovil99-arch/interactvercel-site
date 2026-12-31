@@ -13747,30 +13747,180 @@ function buildTailoredGuideText(m, group) {
     return lines.join("\n");
 }
 
-function guideTextToWordHtml(text, memberName) {
+function xmlEscDocx(str) {
+    return String(str || "")
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+}
+
+function iuCrc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+        crc ^= bytes[i];
+        for (let j = 0; j < 8; j++) {
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+        }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+function iuBuildStoredZip(files) {
+    const enc = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for (const file of files) {
+        const nameBytes = enc.encode(file.name);
+        const dataBytes = enc.encode(file.content);
+        const crc = iuCrc32(dataBytes);
+
+        // Local file header (30 + nameBytes.length)
+        const lh = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(lh.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);      // version needed
+        lv.setUint16(6, 0x0800, true);  // UTF-8 flag
+        lv.setUint16(8, 0, true);       // STORE (no compression)
+        lv.setUint16(10, 0, true);      // mod time
+        lv.setUint16(12, 0x599f, true); // mod date
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, dataBytes.length, true);
+        lv.setUint32(22, dataBytes.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        lv.setUint16(28, 0, true);
+        lh.set(nameBytes, 30);
+
+        localParts.push(lh, dataBytes);
+
+        // Central directory header (46 + nameBytes.length)
+        const ch = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(ch.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint16(12, 0, true);
+        cv.setUint16(14, 0x599f, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, dataBytes.length, true);
+        cv.setUint32(24, dataBytes.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint16(30, 0, true);
+        cv.setUint16(32, 0, true);
+        cv.setUint16(34, 0, true);
+        cv.setUint16(36, 0, true);
+        cv.setUint32(38, 0, true);
+        cv.setUint32(42, offset, true);
+        ch.set(nameBytes, 46);
+
+        centralParts.push(ch);
+        offset += lh.length + dataBytes.length;
+    }
+
+    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    return new Blob([...localParts, ...centralParts, eocd], {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    });
+}
+
+function buildGuideDocxBlob(text, memberName) {
     const lines = String(text || "").split(/\r?\n/);
-    const out = [];
+    const paras = [];
+    const makePara = (txt, opts = {}) => {
+        const sizeHalfPt = opts.size ? Math.round(opts.size * 2) : 20;
+        const color = opts.color || "1E293B";
+        const bold = opts.bold ? "<w:b/>" : "";
+        const before = opts.before || 0;
+        const after = opts.after !== undefined ? opts.after : 60;
+        const indent = opts.bullet ? `<w:ind w:left="360" w:hanging="180"/>` : "";
+        const borderBottom = opts.bottomBorder
+            ? `<w:pBdr><w:bottom w:val="single" w:sz="${opts.borderSz || 12}" w:space="4" w:color="${opts.bottomBorder}"/></w:pBdr>`
+            : "";
+        const borderTop = opts.topBorder
+            ? `<w:pBdr><w:top w:val="single" w:sz="6" w:space="6" w:color="${opts.topBorder}"/></w:pBdr>`
+            : "";
+        return `<w:p><w:pPr><w:spacing w:before="${before}" w:after="${after}" w:line="276" w:lineRule="auto"/>${indent}${borderBottom}${borderTop}</w:pPr>` +
+            `<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>${bold}<w:color w:val="${color}"/><w:sz w:val="${sizeHalfPt}"/><w:szCs w:val="${sizeHalfPt}"/></w:rPr>` +
+            `<w:t xml:space="preserve">${xmlEscDocx(txt)}</w:t></w:r></w:p>`;
+    };
+
     for (const raw of lines) {
         const line = raw.trim();
         if (!line) {
-            out.push(`<div style="height:6px;"></div>`);
+            paras.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>`);
             continue;
         }
         if (/^INTERACTUP PORTAL GUIDE/i.test(line)) {
-            out.push(`<h1 style="font-size:18pt;color:#0f172a;margin:0 0 4px 0;border-bottom:2.5pt solid #4f46e5;padding-bottom:6px;">${escapeHtml(line)}</h1>`);
+            paras.push(makePara(line, { size: 17, bold: true, color: "0F172A", before: 0, after: 100, bottomBorder: "4F46E5", borderSz: 18 }));
         } else if (/^Role:/i.test(line)) {
-            out.push(`<p style="font-size:10.5pt;color:#475569;margin:4px 0 10px 0;"><strong>${escapeHtml(line)}</strong></p>`);
+            paras.push(makePara(line, { size: 10.5, bold: true, color: "475569", before: 60, after: 160 }));
         } else if (/^\d+\.\s+[A-Z]/.test(line)) {
-            out.push(`<h2 style="font-size:11.5pt;color:#0f766e;margin:14px 0 4px 0;">${escapeHtml(line)}</h2>`);
-        } else if (line.startsWith("•")) {
-            out.push(`<p style="font-size:10pt;color:#1e293b;margin:2px 0 2px 16px;text-indent:-10px;">${escapeHtml(line)}</p>`);
+            paras.push(makePara(line, { size: 11.5, bold: true, color: "0F766E", before: 200, after: 70 }));
+        } else if (line.startsWith("•") || line.startsWith("- ")) {
+            paras.push(makePara(line, { size: 10, color: "1E293B", before: 20, after: 40, bullet: true }));
         } else {
-            out.push(`<p style="font-size:10pt;color:#1e293b;margin:3px 0;">${escapeHtml(line)}</p>`);
+            paras.push(makePara(line, { size: 10, color: "1E293B", before: 20, after: 50 }));
         }
     }
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(memberName || "InteractUp Guide")}</title></head>` +
-        `<body style="font-family:Calibri,Arial,sans-serif;line-height:1.45;color:#1e293b;padding:24px;">${out.join("\n")}` +
-        `<p style="margin-top:20px;font-size:8.5pt;color:#64748b;border-top:1px solid #cbd5e1;padding-top:8px;">InteractUp Official Portal Onboarding Guide • Keep this file confidential.</p></body></html>`;
+    paras.push(makePara(
+        `InteractUp Official Portal Onboarding Guide — ${memberName || "Team Member"} • Keep this file confidential.`,
+        { size: 8.5, color: "64748B", before: 260, after: 0, topBorder: "CBD5E1" }
+    ));
+
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+        `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+        `<Default Extension="xml" ContentType="application/xml"/>` +
+        `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
+        `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
+        `</Types>`;
+
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>` +
+        `</Relationships>`;
+
+    const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+        `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+        `</Relationships>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+        `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults>` +
+        `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>` +
+        `</w:styles>`;
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+        `<w:body>${paras.join("")}` +
+        `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>` +
+        `</w:body></w:document>`;
+
+    return iuBuildStoredZip([
+        { name: "[Content_Types].xml", content: contentTypes },
+        { name: "_rels/.rels", content: rootRels },
+        { name: "word/_rels/document.xml.rels", content: docRels },
+        { name: "word/styles.xml", content: stylesXml },
+        { name: "word/document.xml", content: documentXml }
+    ]);
 }
 
 function openAdminGuideModal(memberId, group, draftOverride) {
@@ -13831,17 +13981,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const fb = document.getElementById("iu-guide-feedback");
         if (!editor || !_iuGuideState.member) return;
         const safeName = String(_iuGuideState.member.name || "Member").trim().replace(/[^a-zA-Z0-9_-]+/g, "_") || "Member";
-        const htmlDoc = guideTextToWordHtml(editor.value, _iuGuideState.member.name);
-        const blob = new Blob(["\ufeff" + htmlDoc], { type: "application/msword;charset=utf-8" });
+        const blob = buildGuideDocxBlob(editor.value, _iuGuideState.member.name);
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `InteractUp_Guide_${safeName}.doc`;
+        a.download = `InteractUp_Guide_${safeName}.docx`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
-        if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = `✓ Downloaded InteractUp_Guide_${safeName}.doc`; setTimeout(() => { fb.style.display = "none"; }, 3000); }
+        if (fb) { fb.style.display = "block"; fb.style.color = "#059669"; fb.textContent = `✓ Downloaded InteractUp_Guide_${safeName}.docx`; setTimeout(() => { fb.style.display = "none"; }, 3000); }
     });
 });
 

@@ -12054,3 +12054,201 @@ body.admin-standalone-body {
     background: rgba(16, 185, 129, 0.2);
     color: #6ee7b7;
 }
+
+
+/* ==========================================================================
+   PWA & MOBILE-NATIVE POLISH (Core Committee & Volunteers Team App)
+   ========================================================================== */
+html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+}
+
+button,
+[role="button"],
+.portal-tab-btn,
+.member-kra-chip,
+.member-overdue-chip {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+        font-size: 16px;
+    }
+}
+
+html.iu-pwa-standalone,
+html.iu-pwa-standalone body {
+    overscroll-behavior: none;
+}
+
+#member-portal-modal.active {
+    height: 100vh;
+    height: 100dvh;
+    overscroll-behavior: contain;
+}
+
+#member-portal-modal .member-portal-header {
+    padding-top: max(12px, env(safe-area-inset-top, 0px));
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+
+#member-portal-modal .member-portal-body {
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+}
+
+#btn-member-install-app {
+    background: linear-gradient(135deg, #4f46e5, #0f766e);
+    color: #ffffff;
+    border-color: transparent;
+    font-weight: 800;
+}
+
+#btn-member-install-app:active {
+    transform: scale(0.97);
+}
+
+#iu-pwa-update-toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(18px, env(safe-area-inset-bottom, 18px));
+    transform: translateX(-50%);
+    z-index: 10070;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px 10px 16px;
+    border-radius: 999px;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 0.84rem;
+    font-weight: 700;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.38);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    white-space: nowrap;
+}
+
+#iu-pwa-update-toast button {
+    border: 0;
+    border-radius: 999px;
+    padding: 6px 12px;
+    background: #10b981;
+    color: #052e16;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+#iu-pwa-update-toast button:active {
+    transform: scale(0.96);
+}
+
+/* ==========================================================================
+   TEAM-APP-ONLY MODE (No public website, login + Team Portal only)
+   Activated immediately in <head> when launched via /committee?app=1 or installed PWA.
+   ========================================================================== */
+.iu-app-only-brand {
+    display: none;
+}
+
+html.iu-team-app-only,
+html.iu-team-app-only body {
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 55%, #0f172a 100%) !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+html.iu-team-app-only #particles-canvas,
+html.iu-team-app-only #startup-loader,
+html.iu-team-app-only #page-swipe-loader,
+html.iu-team-app-only .dashboard-container,
+html.iu-team-app-only #btn-close-team-login,
+html.iu-team-app-only #btn-close-member-portal {
+    display: none !important;
+}
+
+html.iu-team-app-only #team-login-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: transparent;
+    backdrop-filter: none;
+    padding: max(20px, env(safe-area-inset-top, 20px)) max(18px, env(safe-area-inset-right, 18px)) max(20px, env(safe-area-inset-bottom, 20px)) max(18px, env(safe-area-inset-left, 18px));
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    pointer-events: auto;
+    display: flex;
+}
+
+html.iu-team-app-only #team-login-modal .passcode-card {
+    width: 100%;
+    max-width: 410px;
+    border-radius: 22px;
+    padding: 28px 24px 24px 24px;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    box-shadow: 0 28px 70px rgba(2, 6, 23, 0.55);
+}
+
+html.iu-team-app-only .iu-app-only-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+html.iu-team-app-only .iu-app-only-brand img {
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+html.iu-team-app-only .iu-app-only-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+html.iu-team-app-only .iu-app-only-brand-text strong {
+    font-size: 1.25rem;
+    font-weight: 900;
+    color: #0f172a;
+    letter-spacing: -0.02em;
+}
+
+html.iu-team-app-only .iu-app-only-brand-text span {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #0f766e;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+html.iu-team-app-only #team-login-modal .modal-header {
+    display: none;
+}
+
+html.iu-team-app-only #team-login-modal .passcode-subtitle {
+    text-align: center;
+    margin: 0 0 18px 0;
+    font-size: 0.88rem;
+    color: #475569;
+}
+
+html.iu-team-app-only #member-portal-modal.active ~ #team-login-modal,
+html.iu-team-app-only body.iu-portal-is-open #team-login-modal {
+    display: none !important;
+}

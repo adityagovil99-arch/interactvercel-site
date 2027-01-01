@@ -1173,7 +1173,7 @@ try {
                 sessionStorage.removeItem("interactup_is_admin");
                 sessionStorage.removeItem("interactup_member_id");
                 if (user) {
-                    if (!isStandaloneAdminPage()) {
+                    if (!isStandaloneAdminPage() && !document.documentElement.classList.contains("iu-team-app-only")) {
                         isServerVerifiedAdmin = false;
                         if (typeof isAdminModeActive !== 'undefined' && isAdminModeActive && typeof deactivateAdminMode === 'function') {
                             isAdminModeActive = false;
@@ -1240,6 +1240,9 @@ try {
                             btnTeam.style.borderColor = "#10b981";
                         }
                         if (typeof renderMemberPortal === 'function') renderMemberPortal();
+                        if (document.documentElement.classList.contains("iu-team-app-only") && typeof openMemberPortal === 'function') {
+                            openMemberPortal(matched);
+                        }
                     } else if (matched && matched.portalLocked) {
                         auth.signOut().catch(() => {});
                     }
@@ -1273,6 +1276,13 @@ try {
                         const label = btnTeam.querySelector(".nav-label");
                         if (label) label.textContent = "Team Login";
                         btnTeam.style.borderColor = "";
+                    }
+                    if (document.documentElement.classList.contains("iu-team-app-only")) {
+                        const portalEl = document.getElementById("member-portal-modal");
+                        if (portalEl) portalEl.classList.remove("active");
+                        document.body.classList.remove("iu-portal-is-open");
+                        const loginEl = document.getElementById("team-login-modal");
+                        if (loginEl) loginEl.classList.add("active");
                     }
                 }
             });
@@ -3723,6 +3733,7 @@ function setupModalsController() {
     const btnCloseTeamLogin = document.getElementById("btn-close-team-login");
     if (btnCloseTeamLogin) {
         btnCloseTeamLogin.addEventListener("click", () => {
+            if (document.documentElement.classList.contains("iu-team-app-only")) return;
             if (teamLoginModal) teamLoginModal.classList.remove("active");
         });
     }
@@ -5193,6 +5204,9 @@ function openMemberPortal(member) {
     if (memberFullscreenIcon) memberFullscreenIcon.textContent = "🗗";
     document.body.style.overflow = "hidden";
     portal.classList.add("active");
+    document.body.classList.add("iu-portal-is-open");
+    const loginOverlay = document.getElementById("team-login-modal");
+    if (loginOverlay) loginOverlay.classList.remove("active");
     playClickSound();
 
     // Auto-launch guided walkthrough on first visit for this member/volunteer
@@ -5200,6 +5214,8 @@ function openMemberPortal(member) {
         const tourKey = "iu_portal_tour_done_" + (member.id || member.email || "user");
         if (!localStorage.getItem(tourKey) && typeof startPortalWalkthrough === "function") {
             setTimeout(() => startPortalWalkthrough(false), 300);
+        } else if (typeof window.maybePromptInteractUpNotifications === "function") {
+            setTimeout(() => window.maybePromptInteractUpNotifications(false), 450);
         }
     } catch (_) {}
 }
@@ -5207,6 +5223,7 @@ function openMemberPortal(member) {
 function closeMemberPortal() {
     const portal = document.getElementById("member-portal-modal");
     if (portal) portal.classList.remove("active");
+    document.body.classList.remove("iu-portal-is-open");
     const memberCardContainer = document.getElementById("member-portal-card-container");
     if (memberCardContainer) memberCardContainer.classList.remove("is-fullscreen");
     const memberFullscreenIcon = document.getElementById("member-fullscreen-icon");
@@ -5241,6 +5258,10 @@ function closeMemberPortal() {
         const label = btnTeam.querySelector(".nav-label");
         if (label) label.textContent = "Team Login";
         btnTeam.style.borderColor = "";
+    }
+    if (document.documentElement.classList.contains("iu-team-app-only")) {
+        const loginModal = document.getElementById("team-login-modal");
+        if (loginModal) loginModal.classList.add("active");
     }
     playClickSound();
 }
@@ -8786,6 +8807,7 @@ function initDashboardNavigation() {
     }
 
     function updateBrowserRouteUrl(routeKey, options = {}) {
+        if (document.documentElement.classList.contains("iu-team-app-only")) return;
         const targetPath = SPA_ROUTE_MAP[routeKey] || "/";
         applySeoForRoute(routeKey);
         if (isHttpOrigin() && window.history && typeof window.history.pushState === "function") {
@@ -14494,3 +14516,317 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 });
+
+
+/* ==========================================================================
+   INTERACTUP TEAM PORTAL — INSTALLABLE PWA (ZERO STALE DATA, AUTO-UPDATE)
+   ========================================================================== */
+(function initInteractUpPwa() {
+    if (typeof window === "undefined") return;
+
+    const isStandalone =
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true;
+    if (isStandalone) {
+        document.documentElement.classList.add("iu-pwa-standalone");
+    }
+
+    const ua = String(navigator.userAgent || "");
+    const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    let deferredPrompt = null;
+    let refreshing = false;
+
+    function getInstallBtn() {
+        return document.getElementById("btn-member-install-app");
+    }
+
+    function syncInstallBtnVisibility() {
+        const btn = getInstallBtn();
+        if (!btn) return;
+        const isAppLink = document.documentElement.classList.contains("iu-team-app-only");
+        if (isStandalone || !isAppLink) {
+            btn.style.display = "none";
+            return;
+        }
+        if (deferredPrompt || isIos) {
+            btn.style.display = "inline-flex";
+        } else {
+            btn.style.display = "none";
+        }
+    }
+
+    function showIosInstallModal() {
+        const modal = document.getElementById("iu-pwa-ios-modal");
+        if (!modal) return;
+        modal.style.display = "flex";
+        const close = () => { modal.style.display = "none"; };
+        document.getElementById("iu-pwa-ios-close")?.addEventListener("click", close, { once: true });
+        document.getElementById("iu-pwa-ios-ok")?.addEventListener("click", close, { once: true });
+        modal.onclick = (e) => { if (e.target === modal) close(); };
+    }
+
+    function showUpdateToast(worker) {
+        const toast = document.getElementById("iu-pwa-update-toast");
+        const btn = document.getElementById("iu-pwa-update-btn");
+        if (!toast || !btn || !worker) return;
+        toast.style.display = "flex";
+        btn.onclick = () => {
+            btn.disabled = true;
+            btn.textContent = "Updating...";
+            worker.postMessage({ type: "SKIP_WAITING" });
+        };
+    }
+
+    function getNotifPermissionState() {
+        if (typeof Notification === "undefined" || typeof Notification.requestPermission !== "function") {
+            return "unsupported";
+        }
+        return Notification.permission || "default";
+    }
+
+    function syncNotifBellBtn() {
+        const bell = document.getElementById("btn-member-notif-bell");
+        if (!bell) return;
+        const st = getNotifPermissionState();
+        if (st === "unsupported" && !isIos) {
+            bell.style.display = "none";
+            return;
+        }
+        bell.style.display = "inline-flex";
+        if (st === "granted") {
+            bell.textContent = "🔔 On";
+            bell.title = "InteractUp reminders enabled";
+            bell.style.background = "rgba(16, 185, 129, 0.14)";
+            bell.style.borderColor = "rgba(16, 185, 129, 0.45)";
+            bell.style.color = "#047857";
+        } else if (st === "denied") {
+            bell.textContent = "🔕 Blocked";
+            bell.title = "Notifications blocked — tap for instructions";
+            bell.style.background = "rgba(239, 68, 68, 0.1)";
+            bell.style.borderColor = "rgba(239, 68, 68, 0.35)";
+            bell.style.color = "#b91c1c";
+        } else {
+            bell.textContent = "🔔 Remind";
+            bell.title = "Turn on InteractUp reminders";
+            bell.style.background = "";
+            bell.style.borderColor = "";
+            bell.style.color = "";
+        }
+    }
+
+    function openNotifPromptModal(forceOpen) {
+        const modal = document.getElementById("iu-pwa-notif-modal");
+        const statusEl = document.getElementById("iu-pwa-notif-status");
+        const enableBtn = document.getElementById("iu-pwa-notif-enable");
+        const recheckBtn = document.getElementById("iu-pwa-notif-recheck");
+        const skipBtn = document.getElementById("iu-pwa-notif-skip");
+        const logoutBtn = document.getElementById("iu-pwa-notif-logout");
+        if (!modal || !enableBtn || !skipBtn) return;
+
+        const st = getNotifPermissionState();
+        if (st === "granted" && !forceOpen) {
+            modal.style.display = "none";
+            return;
+        }
+
+        if (statusEl) {
+            statusEl.style.display = "none";
+            statusEl.textContent = "";
+            statusEl.style.background = "";
+            statusEl.style.color = "";
+        }
+
+        const setStatus = (msg, isOk) => {
+            if (!statusEl) return;
+            statusEl.style.display = "block";
+            statusEl.textContent = msg;
+            statusEl.style.background = isOk ? "rgba(16,185,129,0.14)" : "rgba(245,158,11,0.14)";
+            statusEl.style.color = isOk ? "#047857" : "#92400e";
+        };
+
+        // Mandatory mode: cannot close modal by clicking backdrop or skipping when permission is default/denied
+        const isLockedGate = st !== "granted" && st !== "unsupported";
+
+        if (recheckBtn) recheckBtn.style.display = "none";
+        if (logoutBtn) logoutBtn.style.display = isLockedGate ? "inline-flex" : "none";
+
+        if (st === "granted") {
+            setStatus("✓ InteractUp reminders are enabled on this device.", true);
+            enableBtn.style.display = "none";
+            skipBtn.style.display = "inline-flex";
+            skipBtn.textContent = "Close";
+        } else if (st === "denied") {
+            setStatus("Required: Notifications are blocked. Open your Browser or Phone Settings → Site Settings → Notifications → Allow for interactup.in, then tap Check Again below.", false);
+            enableBtn.style.display = "none";
+            skipBtn.style.display = "none";
+            if (recheckBtn) recheckBtn.style.display = "inline-flex";
+        } else if (st === "unsupported") {
+            if (isIos && !isStandalone) {
+                setStatus("On iPhone/iPad, notifications only work inside the installed app. Tap Share (↑) → Add to Home Screen, then open InteractUp from your Home Screen and allow notifications.", false);
+                enableBtn.style.display = "none";
+                skipBtn.style.display = "inline-flex";
+                skipBtn.textContent = "Got it";
+            } else {
+                setStatus("This browser does not support notifications. Please switch to Chrome, Edge, or Safari (installed) to receive daily reminders.", false);
+                enableBtn.style.display = "none";
+                skipBtn.style.display = "inline-flex";
+                skipBtn.textContent = "Continue (Unsupported)";
+            }
+        } else {
+            enableBtn.style.display = "inline-flex";
+            enableBtn.disabled = false;
+            enableBtn.textContent = "🔔 Enable Reminders";
+            skipBtn.style.display = "none";
+        }
+
+        modal.style.display = "flex";
+
+        skipBtn.onclick = () => {
+            if (isLockedGate) return;
+            modal.style.display = "none";
+        };
+        modal.onclick = (e) => {
+            if (!isLockedGate && e.target === modal) {
+                modal.style.display = "none";
+            }
+        };
+        if (logoutBtn) {
+            logoutBtn.onclick = () => {
+                modal.style.display = "none";
+                if (typeof closeMemberPortal === "function") closeMemberPortal();
+            };
+        }
+        if (recheckBtn) {
+            recheckBtn.onclick = () => {
+                syncNotifBellBtn();
+                if (getNotifPermissionState() === "granted") {
+                    modal.style.display = "none";
+                } else {
+                    setStatus("Still blocked. Please change Notifications to Allow in your Browser or Phone Settings for interactup.in, then tap Check Again.", false);
+                }
+            };
+        }
+        enableBtn.onclick = async () => {
+            enableBtn.disabled = true;
+            enableBtn.textContent = "Waiting...";
+            try {
+                const res = await Notification.requestPermission();
+                syncNotifBellBtn();
+                if (res === "granted") {
+                    setStatus("✓ Reminders enabled! Opening your portal...", true);
+                    enableBtn.style.display = "none";
+                    if (logoutBtn) logoutBtn.style.display = "none";
+                    setTimeout(() => { modal.style.display = "none"; }, 650);
+                } else if (res === "denied") {
+                    setStatus("Required: Permission was blocked. Open Browser/Phone Settings → Site Settings → Notifications → Allow for interactup.in, then tap Check Again.", false);
+                    enableBtn.style.display = "none";
+                    if (recheckBtn) recheckBtn.style.display = "inline-flex";
+                    if (logoutBtn) logoutBtn.style.display = "inline-flex";
+                } else {
+                    enableBtn.disabled = false;
+                    enableBtn.textContent = "🔔 Enable Reminders";
+                    setStatus("Notification permission is required to continue. Please tap Enable Reminders and choose Allow.", false);
+                }
+            } catch (_) {
+                enableBtn.disabled = false;
+                enableBtn.textContent = "🔔 Enable Reminders";
+                setStatus("Could not request notification permission right now. Please tap Enable Reminders again.", false);
+            }
+        };
+    }
+
+    window.maybePromptInteractUpNotifications = function (forceOpen) {
+        syncNotifBellBtn();
+        if (forceOpen) {
+            openNotifPromptModal(true);
+            return;
+        }
+        const st = getNotifPermissionState();
+        // Mandatory whenever notification permission is not yet granted
+        if (st !== "granted") {
+            openNotifPromptModal(false);
+        }
+    };
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        syncInstallBtnVisibility();
+    });
+
+    window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        document.documentElement.classList.add("iu-pwa-standalone");
+        const btn = getInstallBtn();
+        if (btn) btn.style.display = "none";
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const btn = getInstallBtn();
+        if (btn) {
+            btn.addEventListener("click", async () => {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    try { await deferredPrompt.userChoice; } catch {}
+                    deferredPrompt = null;
+                    syncInstallBtnVisibility();
+                    return;
+                }
+                if (isIos) {
+                    showIosInstallModal();
+                }
+            });
+        }
+        syncInstallBtnVisibility();
+        syncNotifBellBtn();
+        const bell = document.getElementById("btn-member-notif-bell");
+        if (bell) {
+            bell.addEventListener("click", () => openNotifPromptModal(true));
+        }
+
+        // Launched in Team-App-Only mode (/committee?app=1 or installed standalone PWA)
+        const isTeamAppOnly = document.documentElement.classList.contains("iu-team-app-only");
+        if (isTeamAppOnly && !document.body.classList.contains("admin-standalone-body")) {
+            const loginModal = document.getElementById("team-login-modal");
+            const portal = document.getElementById("member-portal-modal");
+            if (typeof currentLoggedInMember !== "undefined" && currentLoggedInMember) {
+                if (portal && !portal.classList.contains("active") && typeof openMemberPortal === "function") {
+                    openMemberPortal(currentLoggedInMember);
+                }
+            } else if (loginModal && !portal?.classList.contains("active")) {
+                loginModal.classList.add("active");
+            }
+        }
+    });
+
+    // Register update-safe Service Worker ONLY on the private app link (?app=1) or installed standalone app
+    const isAppOnly = document.documentElement.classList.contains("iu-team-app-only");
+    const isHttp = window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    if (isHttp && "serviceWorker" in navigator && (isAppOnly || isStandalone)) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((reg) => {
+                if (reg.waiting && navigator.serviceWorker.controller) {
+                    showUpdateToast(reg.waiting);
+                }
+                reg.addEventListener("updatefound", () => {
+                    const installing = reg.installing;
+                    if (!installing) return;
+                    installing.addEventListener("statechange", () => {
+                        if (installing.state === "installed" && navigator.serviceWorker.controller) {
+                            showUpdateToast(installing);
+                        }
+                    });
+                });
+                // Check for new deployed updates every 30 minutes while app stays open
+                setInterval(() => { reg.update().catch(() => {}); }, 30 * 60 * 1000);
+            }).catch(() => {});
+
+            navigator.serviceWorker.addEventListener("controllerchange", () => {
+                if (refreshing) return;
+                refreshing = true;
+                window.location.reload();
+            });
+        });
+    }
+})();

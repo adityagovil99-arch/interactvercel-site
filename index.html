@@ -2,13 +2,19 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <title>InteractUp — Free Global Public Speaking, Debate &amp; Leadership Community</title>
     <link rel="canonical" href="https://interactup.in/">
     <link rel="icon" type="image/png" sizes="32x32" href="assets/images/logo.png">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/images/logo.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/images/pwa-icon-192.png">
     <link rel="shortcut icon" href="favicon.ico">
-    <link rel="apple-touch-icon" href="assets/images/logo.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/images/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="InteractUp Team Portal">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a">
     <meta name="theme-color" content="#0f172a">
     <meta name="google-site-verification" content="google6b52c361bd32037b">
     <meta name="description" content="Free global public speaking &amp; leadership community. Overcome stage fear, practice impromptu speaking and live debates online, and grow with 6,000+ speakers worldwide.">
@@ -117,6 +123,21 @@
     <!-- Stylesheet -->
     <link rel="stylesheet" href="index.css">
     <link rel="stylesheet" href="streak-arena.css">
+    <script>
+      (function () {
+        try {
+          var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+          var isAppParam = /[?&]app=1(?:&|$)/.test(window.location.search || '');
+          if (isStandalone || isAppParam) {
+            document.documentElement.classList.add('iu-team-app-only');
+            var ml = document.createElement('link');
+            ml.rel = 'manifest';
+            ml.href = 'manifest.json';
+            document.head.appendChild(ml);
+          }
+        } catch (e) {}
+      })();
+    </script>
 </head>
 <body class="theme-yellow">
     <!-- Canvas for Mouse-Interactive Particle Network (Hero Background) -->
@@ -1915,6 +1936,13 @@
     <!-- 4. TEAM ACCESS AUTHENTICATION MODAL -->
     <div class="modal-backdrop" id="team-login-modal">
         <div class="modal-card passcode-card">
+            <div class="iu-app-only-brand">
+                <img src="assets/images/pwa-icon-192.png" alt="InteractUp" width="60" height="60">
+                <div class="iu-app-only-brand-text">
+                    <strong>InteractUp Team Portal</strong>
+                    <span>Team Login</span>
+                </div>
+            </div>
             <div class="modal-header">
                 <h3>🔐 InteractUp Community Access</h3>
                 <button class="btn-close-modal" id="btn-close-team-login" aria-label="Close Modal">&times;</button>
@@ -2025,6 +2053,8 @@
                         <span style="font-size: 0.7rem; text-transform: uppercase; font-weight: 800; color: #ef4444;">⚠️ Demerits</span>
                         <strong id="member-portal-demerits-display" style="font-size: 1.1rem; color: #ef4444;">0 pts</strong>
                     </div>
+                    <button type="button" class="btn-portal-fullscreen" id="btn-member-install-app" title="Install InteractUp Team App" style="display: none;">📲 Install App</button>
+                    <button type="button" class="btn-portal-fullscreen" id="btn-member-notif-bell" title="InteractUp Notification Reminders" style="display: none;">🔔</button>
                     <button type="button" class="btn-portal-fullscreen" id="btn-member-tour" title="Take Portal Walkthrough">❓ Tour</button>
                     <button type="button" class="btn-portal-fullscreen" id="btn-member-fullscreen" title="Toggle Fullscreen View">
                         <span id="member-fullscreen-icon">⛶</span> Fullscreen
@@ -4175,13 +4205,73 @@
         </div>
     </div>
 
+    <!-- PWA: iPhone / iPad Add to Home Screen Instructions Modal -->
+    <div id="iu-pwa-ios-modal" role="dialog" aria-modal="true" aria-labelledby="iu-pwa-ios-title" style="position:fixed;inset:0;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px;z-index:10060;">
+        <div style="width:100%;max-width:380px;background:var(--bg-surface,#ffffff);color:var(--text-primary,#0f172a);border:1.5px solid var(--border-light,#e2e8f0);border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(15,23,42,0.3);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <h3 id="iu-pwa-ios-title" style="margin:0;font-size:1.05rem;font-weight:800;">📲 Install InteractUp App</h3>
+                <button type="button" id="iu-pwa-ios-close" class="iu-panel-close-btn" aria-label="Close">&times;</button>
+            </div>
+            <p style="margin:10px 0 12px 0;font-size:0.86rem;color:var(--text-secondary,#475569);line-height:1.5;">
+                Add the <strong>InteractUp Team Portal</strong> to your iPhone/iPad home screen for full-screen, one-tap access:
+            </p>
+            <ol style="margin:0 0 16px 0;padding-left:20px;font-size:0.88rem;color:var(--text-primary,#0f172a);line-height:1.7;">
+                <li>Tap the <strong>Share</strong> button <span style="font-weight:700;">(↑)</span> in Safari.</li>
+                <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+                <li>Tap <strong>Add</strong> in the top right corner.</li>
+            </ol>
+            <div style="display:flex;justify-content:flex-end;">
+                <button type="button" id="iu-pwa-ios-ok" class="btn btn-primary btn-sm">Got it</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PWA: InteractUp Notification Reminders Permission Modal (own reminders only) -->
+    <div id="iu-pwa-notif-modal" role="dialog" aria-modal="true" aria-labelledby="iu-pwa-notif-title" style="position:fixed;inset:0;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px;z-index:10065;">
+        <div style="width:100%;max-width:400px;background:var(--bg-surface,#ffffff);color:var(--text-primary,#0f172a);border:1.5px solid var(--border-light,#e2e8f0);border-radius:18px;padding:22px 20px;box-shadow:0 24px 60px rgba(15,23,42,0.34);">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <span style="font-size:1.5rem;line-height:1;">🔔</span>
+                <h3 id="iu-pwa-notif-title" style="margin:0;font-size:1.05rem;font-weight:800;">Enable InteractUp Reminders (Required)</h3>
+            </div>
+            <p id="iu-pwa-notif-desc" style="margin:0 0 12px 0;font-size:0.88rem;color:var(--text-secondary,#475569);line-height:1.55;">
+                Please turn on notifications to continue. This is required so you receive <strong>InteractUp's daily reminders</strong> for 24-hour updates, overdue tasks, and tracker reviews.
+            </p>
+            <p style="margin:0 0 16px 0;font-size:0.78rem;color:var(--text-muted,#64748b);line-height:1.45;background:rgba(15,23,42,0.04);padding:8px 10px;border-radius:10px;">
+                Privacy: InteractUp can <strong>only</strong> send its own reminders. It cannot read notifications, messages, or calls from any other app on your phone.
+            </p>
+            <div id="iu-pwa-notif-status" style="display:none;margin:0 0 14px 0;font-size:0.82rem;font-weight:700;padding:8px 10px;border-radius:10px;"></div>
+            <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="iu-pwa-notif-logout" class="btn btn-secondary btn-sm" style="font-size:0.78rem;">🚪 Log Out</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="iu-pwa-notif-recheck" class="btn btn-secondary btn-sm" style="display:none;font-weight:700;">↻ I Enabled It — Check Again</button>
+                    <button type="button" id="iu-pwa-notif-skip" class="btn btn-secondary btn-sm" style="display:none;">Continue</button>
+                    <button type="button" id="iu-pwa-notif-enable" class="btn btn-primary btn-sm" style="background:#0f766e;border-color:#0f766e;font-weight:800;">🔔 Enable Reminders</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PWA: New Update Available Toast -->
+    <div id="iu-pwa-update-toast" role="status" aria-live="polite" style="display:none;">
+        <span>🔄 New app update available</span>
+        <button type="button" id="iu-pwa-update-btn">Tap to refresh</button>
+    </div>
+
     <!-- Scripts -->
     <!-- Firebase Auth SDK (Backend-only Firestore boundary: no client Firestore SDK) -->
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-    <script defer src="vendor/three-arena.bundle.js"></script>
-    <script defer src="streak-arena-map.js"></script>
-    <script defer src="streak-player-portal.js"></script>
+    <script>
+      // In Team App mode (?app=1 / installed standalone PWA), skip downloading ~908 KB of public Streak Arena / Three.js scripts
+      if (!document.documentElement.classList.contains('iu-team-app-only')) {
+        ['vendor/three-arena.bundle.js', 'streak-arena-map.js', 'streak-player-portal.js'].forEach(function (src) {
+          var s = document.createElement('script');
+          s.src = src;
+          s.defer = true;
+          document.body.appendChild(s);
+        });
+      }
+    </script>
     <script defer src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,23 @@
+name: Daily InteractUp Team Reminders
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 21:00 IST every day (15:30 UTC)
+    - cron: '30 15 * * *'
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger daily reminder push for members missing today's 24h update
+        run: |
+          if [ -z "${{ secrets.CRON_SECRET }}" ]; then
+            echo "CRON_SECRET GitHub secret not configured yet — skipping."
+            exit 0
+          fi
+          curl -sfS -X POST "https://interactup.in/api/push-and-usage" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -d '{"action":"run_daily_reminders"}'
+          echo ""

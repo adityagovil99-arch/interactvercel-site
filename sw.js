@@ -39,6 +39,44 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// Handle real Web Push notifications for InteractUp reminders
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (_) {
+    data = { body: event.data ? event.data.text() : 'Please check your InteractUp Team Portal.' };
+  }
+  const title = data.title || 'InteractUp Team Portal';
+  const options = {
+    body: data.body || 'Reminder: please submit your daily 24-hour update before 12:00 AM IST.',
+    icon: '/assets/images/pwa-icon-192.png',
+    badge: '/assets/images/pwa-icon-192.png',
+    tag: data.tag || 'interactup-reminder',
+    renotify: true,
+    vibrate: [150, 80, 150],
+    data: { url: data.url || '/committee?app=1' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/committee?app=1';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url && client.url.includes(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
 function shouldBypassCache(url, req) {
   if (req.method !== 'GET') return true;
   if (url.origin !== self.location.origin) return true;

@@ -761,6 +761,8 @@ function renderAdminPanelForTab(tabId) {
         if (typeof renderAdminDailyCheckinsTab === 'function') renderAdminDailyCheckinsTab();
     } else if (tabId === "tab-responsibilities") {
         if (typeof renderAdminResponsibilitiesTab === 'function') renderAdminResponsibilitiesTab();
+    } else if (tabId === "tab-app-alerts") {
+        if (typeof loadAdminAppAlertsTab === 'function') loadAdminAppAlertsTab();
     } else if (tabId === "tab-admin-help") {
         if (typeof renderAdminHelpPortal === 'function') renderAdminHelpPortal();
     } else if (tabId === "tab-points") {
@@ -5218,6 +5220,12 @@ function openMemberPortal(member) {
             setTimeout(() => window.maybePromptInteractUpNotifications(false), 450);
         }
     } catch (_) {}
+    if (typeof window.startIuUsageTracking === "function") {
+        window.startIuUsageTracking(member);
+    }
+    if (typeof window.syncInteractUpPushSubscription === "function") {
+        setTimeout(() => window.syncInteractUpPushSubscription(), 900);
+    }
 }
 
 function closeMemberPortal() {
@@ -5232,6 +5240,9 @@ function closeMemberPortal() {
     if (typeof _wtTickInterval !== "undefined" && _wtTickInterval) {
         clearInterval(_wtTickInterval);
         _wtTickInterval = null;
+    }
+    if (typeof window.stopIuUsageTracking === "function") {
+        window.stopIuUsageTracking();
     }
     if (typeof _dcTickInterval !== "undefined" && _dcTickInterval) {
         clearInterval(_dcTickInterval);
@@ -14718,6 +14729,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     setStatus("✓ Reminders enabled! Opening your portal...", true);
                     enableBtn.style.display = "none";
                     if (logoutBtn) logoutBtn.style.display = "none";
+                    if (typeof window.syncInteractUpPushSubscription === "function") {
+                        window.syncInteractUpPushSubscription();
+                    }
                     setTimeout(() => { modal.style.display = "none"; }, 650);
                 } else if (res === "denied") {
                     setStatus("Required: Permission was blocked. Open Browser/Phone Settings → Site Settings → Notifications → Allow for interactup.in, then tap Check Again.", false);
@@ -14830,4 +14844,415 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
     }
+})();
+
+
+/* ==========================================================================
+   APP LOGIN & TIME TRACKER + WEB PUSH NOTIFICATIONS (ADMIN + MEMBER)
+   ========================================================================== */
+(function initPushAndUsageSystem() {
+    let _usageSessionId = null;
+    let _usageInterval = null;
+    let _usageBound = false;
+    let _aaState = { sessions: [], subscribers: [], logs: [], settings: {}, missingToday: [], status: {}, todayIst: "" };
+
+    function detectIuChannel() {
+        if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+            return "android_apk";
+        }
+        const isSa = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+        if (isSa || document.documentElement.classList.contains("iu-team-app-only")) {
+            return "pwa_app";
+        }
+        return "web";
+    }
+
+    async function getAuthBearer() {
+        if (!auth || !auth.currentUser) return null;
+        try {
+            const tok = await auth.currentUser.getIdToken();
+            return tok ? `Bearer ${tok}` : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async function sendUsagePing(keepalive) {
+        if (!_usageSessionId || !isHttpOrigin()) return;
+        const bearer = await getAuthBearer();
+        if (!bearer) return;
+        try {
+            await fetch("/api/push-and-usage", {
+                method: "POST",
+                keepalive: Boolean(keepalive),
+                headers: { "Content-Type": "application/json", Authorization: bearer },
+                body: JSON.stringify({
+                    action: "usage_ping",
+                    sessionId: _usageSessionId,
+                    channel: detectIuChannel()
+                })
+            });
+        } catch (_) {}
+    }
+
+    window.startIuUsageTracking = function (member) {
+        if (!member || !isHttpOrigin() || document.body.classList.contains("admin-standalone-body")) return;
+        if (!_usageSessionId) {
+            _usageSessionId = `sess-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        }
+        sendUsagePing(false);
+        if (_usageInterval) clearInterval(_usageInterval);
+        _usageInterval = setInterval(() => {
+            if (document.visibilityState === "visible") sendUsagePing(false);
+        }, 60 * 1000);
+        if (!_usageBound) {
+            _usageBound = true;
+            document.addEventListener("visibilitychange", () => {
+                if (_usageSessionId) sendUsagePing(document.visibilityState !== "visible");
+            });
+            window.addEventListener("pagehide", () => {
+                if (_usageSessionId) sendUsagePing(true);
+            });
+        }
+    };
+
+    window.stopIuUsageTracking = function () {
+        if (_usageSessionId) sendUsagePing(true);
+        if (_usageInterval) { clearInterval(_usageInterval); _usageInterval = null; }
+        _usageSessionId = null;
+    };
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+        return outputArray;
+    }
+
+    window.syncInteractUpPushSubscription = async function () {
+        if (!isHttpOrigin() || document.body.classList.contains("admin-standalone-body")) return;
+        if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+        const bearer = await getAuthBearer();
+        if (!bearer) return;
+        try {
+            const keyRes = await fetch("/api/push-and-usage?action=vapid_public_key");
+            const keyJson = await keyRes.json().catch(() => null);
+            if (!keyJson || !keyJson.configured || !keyJson.publicKey) return;
+
+            let reg = await navigator.serviceWorker.getRegistration("/");
+            if (!reg) {
+                reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => null);
+            }
+            if (!reg) return;
+            await navigator.serviceWorker.ready;
+
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(keyJson.publicKey)
+                });
+            }
+            if (!sub) return;
+            await fetch("/api/push-and-usage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: bearer },
+                body: JSON.stringify({
+                    action: "push_subscribe",
+                    channel: detectIuChannel(),
+                    subscription: sub.toJSON()
+                })
+            });
+        } catch (_) {}
+    };
+
+    function fmtDur(sec) {
+        const s = Math.max(0, Number(sec) || 0);
+        if (s < 60) return s > 0 ? `${s}s` : "< 1m";
+        const mins = Math.floor(s / 60);
+        if (mins < 60) return `${mins}m`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m ? `${h}h ${m}m` : `${h}h`;
+    }
+
+    function fmtIstTime(iso) {
+        if (!iso) return "—";
+        try {
+            return new Date(iso).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+                day: "2-digit",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true
+            });
+        } catch (_) {
+            return String(iso).slice(0, 16);
+        }
+    }
+
+    function fmtChannelLabel(ch) {
+        if (ch === "android_apk") return "📱 Android App";
+        if (ch === "pwa_app") return "📲 Installed App";
+        return "🌐 Website";
+    }
+
+    function renderAdminAppAlertsKpis() {
+        const grid = document.getElementById("aa-kpi-grid");
+        if (!grid) return;
+        const today = _aaState.todayIst || new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+        const todaySess = _aaState.sessions.filter(s => s && s.dateIst === today);
+        const uniqueToday = new Set(todaySess.map(s => s.memberId || s.email)).size;
+        const totalDur = _aaState.sessions.reduce((sum, s) => sum + (Number(s.durationSec) || 0), 0);
+        const avgDur = _aaState.sessions.length ? Math.round(totalDur / _aaState.sessions.length) : 0;
+        grid.innerHTML = `
+            <div class="admin-summary-kpi"><span class="kpi-label">Logged In Today</span><span class="kpi-val">${uniqueToday}</span></div>
+            <div class="admin-summary-kpi"><span class="kpi-label">Total Sessions</span><span class="kpi-val">${_aaState.sessions.length}</span></div>
+            <div class="admin-summary-kpi"><span class="kpi-label">Avg Session Time</span><span class="kpi-val">${fmtDur(avgDur)}</span></div>
+            <div class="admin-summary-kpi"><span class="kpi-label">Push Devices Ready</span><span class="kpi-val" style="color:#0f766e;">${_aaState.subscribers.length}</span></div>
+            <div class="admin-summary-kpi"><span class="kpi-label">Missing 24h Update</span><span class="kpi-val" style="color:#dc2626;">${_aaState.missingToday.length}</span></div>
+        `;
+    }
+
+    function renderAdminAppAlertsSessions() {
+        const tbody = document.getElementById("aa-sessions-tbody");
+        const totalsEl = document.getElementById("aa-member-totals");
+        if (!tbody) return;
+        const q = String(document.getElementById("aa-sess-search")?.value || "").trim().toLowerCase();
+        const grp = document.getElementById("aa-sess-filter-group")?.value || "all";
+        const ch = document.getElementById("aa-sess-filter-channel")?.value || "all";
+
+        const filtered = _aaState.sessions.filter(s => {
+            if (!s) return false;
+            if (grp !== "all" && s.memberGroup !== grp) return false;
+            if (ch !== "all" && s.channel !== ch) return false;
+            if (q && !`${s.memberName || ""} ${s.email || ""}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        if (totalsEl) {
+            const today = _aaState.todayIst || new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+            const map = new Map();
+            _aaState.sessions.filter(s => s && s.dateIst === today).forEach(s => {
+                const key = s.memberName || s.email || "Unknown";
+                map.set(key, (map.get(key) || 0) + (Number(s.durationSec) || 0));
+            });
+            totalsEl.innerHTML = map.size
+                ? Array.from(map.entries()).map(([name, secs]) =>
+                    `<span style="font-size:0.74rem;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(15,118,110,0.1);color:#0f766e;border:1px solid rgba(15,118,110,0.25);">${escapeHtml(name)}: ${fmtDur(secs)} today</span>`
+                ).join("")
+                : `<span style="font-size:0.76rem;color:var(--text-muted);">No sessions logged today yet.</span>`;
+        }
+
+        if (!filtered.length) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">No matching login sessions recorded yet.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = filtered.map(s => `
+            <tr>
+                <td><strong>${escapeHtml(s.memberName || "Member")}</strong><div style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(s.email || "")}</div></td>
+                <td>${s.memberGroup === "external" ? "Volunteer" : "Core"}</td>
+                <td>${escapeHtml(fmtChannelLabel(s.channel))}</td>
+                <td style="white-space:nowrap;">${escapeHtml(fmtIstTime(s.loginAt))}</td>
+                <td style="white-space:nowrap;">${escapeHtml(fmtIstTime(s.lastSeenAt))}</td>
+                <td style="white-space:nowrap;"><strong>${fmtDur(s.durationSec)}</strong></td>
+            </tr>
+        `).join("");
+    }
+
+    function renderAdminAppAlertsPush() {
+        const pills = document.getElementById("aa-status-pills");
+        if (pills) {
+            const wpOk = Boolean(_aaState.status && _aaState.status.webPushConfigured);
+            const cronOk = Boolean(_aaState.status && _aaState.status.cronSecretConfigured);
+            pills.innerHTML = `
+                <span style="font-size:0.75rem;font-weight:800;padding:4px 10px;border-radius:999px;background:${wpOk ? "rgba(16,185,129,0.14)" : "rgba(245,158,11,0.16)"};color:${wpOk ? "#047857" : "#92400e"};">${wpOk ? "✓ Web Push Active" : "⚠ Web Push Keys Needed (see setup below)"}</span>
+                <span style="font-size:0.75rem;font-weight:800;padding:4px 10px;border-radius:999px;background:${cronOk ? "rgba(16,185,129,0.14)" : "rgba(100,116,139,0.15)"};color:${cronOk ? "#047857" : "#475569"};">${cronOk ? "✓ 9 PM IST Auto-Cron Ready" : "○ Auto-Cron Secret Optional"}</span>
+                <span style="font-size:0.75rem;font-weight:800;padding:4px 10px;border-radius:999px;background:rgba(239,68,68,0.12);color:#b91c1c;">Missing Today: ${_aaState.missingToday.length}</span>
+            `;
+        }
+
+        const selMember = document.getElementById("aa-push-member");
+        if (selMember) {
+            const core = Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : [];
+            const ext = Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers : [];
+            selMember.innerHTML = core.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (Core)</option>`).concat(
+                ext.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Volunteer")})</option>`)
+            ).join("");
+        }
+
+        const st = _aaState.settings || {};
+        const autoChk = document.getElementById("aa-auto-enabled");
+        const autoTitle = document.getElementById("aa-auto-title");
+        const autoBody = document.getElementById("aa-auto-body");
+        if (autoChk) autoChk.checked = st.autoEnabled !== false;
+        if (autoTitle) autoTitle.value = st.reminderTitle || "InteractUp — Daily 24h Update Reminder";
+        if (autoBody) autoBody.value = st.reminderBody || "Please submit your daily update before 12:00 AM IST to avoid -1 negative mark.";
+
+        const subCnt = document.getElementById("aa-sub-count");
+        const subList = document.getElementById("aa-subscribers-list");
+        if (subCnt) subCnt.textContent = String(_aaState.subscribers.length);
+        if (subList) {
+            subList.innerHTML = _aaState.subscribers.length
+                ? _aaState.subscribers.map(d => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-light);"><span><strong>${escapeHtml(d.memberName || d.email)}</strong> (${d.memberGroup === "external" ? "Vol" : "Core"})</span><span style="color:var(--text-muted);">${escapeHtml(fmtChannelLabel(d.channel))}</span></div>`).join("")
+                : `<div style="color:var(--text-muted);padding:10px 0;">No devices subscribed yet. Once members enable reminders and VAPID keys are set, they appear here.</div>`;
+        }
+
+        const logList = document.getElementById("aa-logs-list");
+        if (logList) {
+            logList.innerHTML = _aaState.logs.length
+                ? _aaState.logs.map(l => `<div style="padding:7px 0;border-bottom:1px solid var(--border-light);"><div style="display:flex;justify-content:space-between;gap:8px;"><strong>${escapeHtml(l.title)}</strong><span style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(fmtIstTime(l.sentAt))}</span></div><div style="color:var(--text-secondary);font-size:0.78rem;">${escapeHtml(l.body)}</div><div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">To: ${escapeHtml(l.target)} • Sent: <strong>${l.sentCount || 0}</strong> / ${l.matchedDevices || 0}${l.skippedReason ? ` (${escapeHtml(l.skippedReason)})` : ""}</div></div>`).join("")
+                : `<div style="color:var(--text-muted);padding:10px 0;">No notifications sent yet.</div>`;
+        }
+    }
+
+    window.loadAdminAppAlertsTab = async function () {
+        const bearer = await getAuthBearer();
+        if (!bearer) return;
+        const tbody = document.getElementById("aa-sessions-tbody");
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Loading live sessions &amp; alerts...</td></tr>`;
+        try {
+            const res = await fetch("/api/push-and-usage?action=overview", { headers: { Authorization: bearer } });
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json || !json.ok) {
+                if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:16px;">Could not load App &amp; Alerts data (deploy latest backend first).</td></tr>`;
+                return;
+            }
+            _aaState = json;
+            renderAdminAppAlertsKpis();
+            renderAdminAppAlertsSessions();
+            renderAdminAppAlertsPush();
+        } catch (_) {
+            if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#dc2626;padding:16px;">Network error loading App &amp; Alerts.</td></tr>`;
+        }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+        document.querySelectorAll("#aa-subtabs .admin-subtab-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const sub = btn.getAttribute("data-aa-subtab");
+                document.querySelectorAll("#aa-subtabs .admin-subtab-btn").forEach(b => b.classList.toggle("active", b === btn));
+                const tr = document.getElementById("aa-pane-tracker");
+                const pu = document.getElementById("aa-pane-push");
+                if (tr) tr.style.display = sub === "tracker" ? "" : "none";
+                if (pu) pu.style.display = sub === "push" ? "" : "none";
+            });
+        });
+
+        document.getElementById("btn-aa-refresh")?.addEventListener("click", () => window.loadAdminAppAlertsTab());
+        document.getElementById("aa-sess-search")?.addEventListener("input", renderAdminAppAlertsSessions);
+        document.getElementById("aa-sess-filter-group")?.addEventListener("change", renderAdminAppAlertsSessions);
+        document.getElementById("aa-sess-filter-channel")?.addEventListener("change", renderAdminAppAlertsSessions);
+
+        document.getElementById("aa-push-target")?.addEventListener("change", (e) => {
+            const w = document.getElementById("aa-push-member-wrap");
+            if (w) w.style.display = e.target.value === "member" ? "" : "none";
+        });
+
+        document.getElementById("btn-aa-export-csv")?.addEventListener("click", () => {
+            const rows = [["Member", "Email", "Group", "Channel", "Date IST", "Login Time IST", "Last Seen IST", "Time Spent"]];
+            _aaState.sessions.forEach(s => {
+                rows.push([s.memberName || "", s.email || "", s.memberGroup || "", s.channel || "", s.dateIst || "", fmtIstTime(s.loginAt), fmtIstTime(s.lastSeenAt), fmtDur(s.durationSec)]);
+            });
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `InteractUp_App_Logins_${_aaState.todayIst || "export"}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        });
+
+        document.getElementById("aa-send-push-form")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const fb = document.getElementById("aa-send-feedback");
+            const btn = document.getElementById("btn-aa-send-push");
+            const bearer = await getAuthBearer();
+            if (!bearer) return;
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch("/api/push-and-usage", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: bearer },
+                    body: JSON.stringify({
+                        action: "send_push",
+                        target: document.getElementById("aa-push-target")?.value || "all",
+                        memberId: document.getElementById("aa-push-member")?.value || "",
+                        title: document.getElementById("aa-push-title")?.value || "",
+                        body: document.getElementById("aa-push-body")?.value || ""
+                    })
+                });
+                const j = await res.json().catch(() => null);
+                if (fb) {
+                    fb.style.display = "block";
+                    if (res.ok && j && j.ok) {
+                        const r = j.result || {};
+                        fb.style.color = "#059669";
+                        fb.textContent = r.skippedReason
+                            ? `Logged (${r.skippedReason}). Add VAPID keys in Vercel to deliver to phones.`
+                            : `✓ Sent to ${r.sentCount || 0} / ${r.matchedDevices || 0} subscribed device(s).`;
+                    } else {
+                        fb.style.color = "#dc2626";
+                        fb.textContent = (j && j.error) || "Could not send notification.";
+                    }
+                }
+                window.loadAdminAppAlertsTab();
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        });
+
+        document.getElementById("aa-settings-form")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const fb = document.getElementById("aa-settings-feedback");
+            const bearer = await getAuthBearer();
+            if (!bearer) return;
+            const res = await fetch("/api/push-and-usage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: bearer },
+                body: JSON.stringify({
+                    action: "save_settings",
+                    autoEnabled: Boolean(document.getElementById("aa-auto-enabled")?.checked),
+                    reminderTimeIst: "21:00",
+                    reminderTitle: document.getElementById("aa-auto-title")?.value || "",
+                    reminderBody: document.getElementById("aa-auto-body")?.value || ""
+                })
+            });
+            if (fb) {
+                fb.style.display = "block";
+                fb.style.color = res.ok ? "#059669" : "#dc2626";
+                fb.textContent = res.ok ? "✓ Nightly reminder settings saved!" : "Could not save settings.";
+            }
+        });
+
+        document.getElementById("btn-aa-test-auto")?.addEventListener("click", async () => {
+            const fb = document.getElementById("aa-settings-feedback");
+            const bearer = await getAuthBearer();
+            if (!bearer) return;
+            const res = await fetch("/api/push-and-usage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: bearer },
+                body: JSON.stringify({ action: "run_daily_reminders", force: true })
+            });
+            const j = await res.json().catch(() => null);
+            if (fb) {
+                fb.style.display = "block";
+                if (res.ok && j && j.ok) {
+                    fb.style.color = "#059669";
+                    fb.textContent = j.skipped
+                        ? "Everyone has already submitted today (or is paused / on leave)."
+                        : `✓ Reminder triggered for ${j.missingCount || 0} missing member(s).`;
+                } else {
+                    fb.style.color = "#dc2626";
+                    fb.textContent = "Could not trigger reminder.";
+                }
+            }
+            window.loadAdminAppAlertsTab();
+        });
+    });
 })();

@@ -124,6 +124,7 @@
                             <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-work-logs">⏱️ Work Logs</button>
                             <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-daily-checkins">📅 Daily Check-Ins</button>
                             <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-responsibilities">🎯 Responsibilities</button>
+                            <button type="button" class="admin-tab-btn" data-workspace="team" data-tab="tab-app-alerts">📲 App &amp; Alerts</button>
                         </div>
                         <div class="admin-sidebar-group" data-workspace-group="team">
                             <span class="admin-sidebar-label">Points &amp; Tasks</span>
@@ -195,6 +196,156 @@
                             <!-- Populated dynamically -->
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- TAB: APP LOGIN & TIME TRACKER + PUSH NOTIFICATIONS CENTER -->
+            <div class="admin-tab-content" id="tab-app-alerts">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+                    <div>
+                        <h4 style="margin:0;font-size:1.12rem;">📲 App Login Tracker &amp; Push Notifications</h4>
+                        <p class="admin-list-subtitle" style="margin:4px 0 0 0;">See who logged into the app/portal, at what time, how long they stayed, and send instant or automatic daily reminders.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-aa-refresh">↻ Refresh</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-aa-export-csv">⬇ Export Login CSV</button>
+                    </div>
+                </div>
+
+                <div class="admin-summary-kpi-grid" id="aa-kpi-grid" style="margin-bottom:14px;"></div>
+
+                <!-- Sub-tab switcher -->
+                <div class="admin-subtabs-bar" id="aa-subtabs" role="tablist" style="margin-bottom:14px;">
+                    <button type="button" class="admin-subtab-btn active" data-aa-subtab="tracker">📊 App Login &amp; Time Tracker</button>
+                    <button type="button" class="admin-subtab-btn" data-aa-subtab="push">🔔 Push Notifications Center</button>
+                </div>
+
+                <!-- SUB-TAB 1: APP LOGIN & TIME TRACKER -->
+                <div id="aa-pane-tracker">
+                    <div class="admin-list-pane" style="margin-bottom:14px;">
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                            <input type="search" id="aa-sess-search" class="demerit-search-input" placeholder="🔍 Search member name or email..." style="margin:0;flex:1;min-width:180px;">
+                            <select id="aa-sess-filter-group" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                                <option value="all">All People</option>
+                                <option value="core">Core Committee</option>
+                                <option value="external">Volunteers &amp; Roles</option>
+                            </select>
+                            <select id="aa-sess-filter-channel" style="padding:7px 10px;border-radius:8px;border:1.5px solid var(--border-bold);background:var(--bg-white);color:var(--text-primary);font-size:0.78rem;font-weight:700;">
+                                <option value="all">All Channels</option>
+                                <option value="android_apk">Android App (.apk)</option>
+                                <option value="pwa_app">Installed PWA</option>
+                                <option value="web">Website Browser</option>
+                            </select>
+                        </div>
+                        <div id="aa-member-totals" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;"></div>
+                        <div class="admin-table-scroll" style="max-height:420px;">
+                            <table class="admin-mini-table">
+                                <thead>
+                                    <tr>
+                                        <th>Member</th>
+                                        <th>Group</th>
+                                        <th>Channel</th>
+                                        <th>Login Time (IST)</th>
+                                        <th>Last Seen (IST)</th>
+                                        <th>Time Spent</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="aa-sessions-tbody">
+                                    <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">Open this tab after signing in to load live app sessions.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 2: PUSH NOTIFICATIONS CENTER -->
+                <div id="aa-pane-push" style="display:none;">
+                    <div id="aa-status-pills" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+
+                    <div class="admin-split-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px;">
+                        <!-- Send Instant Notification -->
+                        <div class="admin-form-pane">
+                            <h4 style="margin:0 0 4px 0;font-size:0.98rem;">🚀 Send Instant Notification</h4>
+                            <p class="admin-list-subtitle" style="margin:0 0 12px 0;">Send an immediate reminder to subscribed phones right now.</p>
+                            <form id="aa-send-push-form" onsubmit="return false;" style="display:flex;flex-direction:column;gap:10px;">
+                                <div class="form-field" style="margin:0;">
+                                    <label for="aa-push-target">Send To *</label>
+                                    <select id="aa-push-target">
+                                        <option value="missing_today">⚠️ Missing Today's 24h Update</option>
+                                        <option value="all">All Subscribed Team</option>
+                                        <option value="core">Core Committee Only</option>
+                                        <option value="external">Volunteers &amp; Roles Only</option>
+                                        <option value="member">Specific Person...</option>
+                                    </select>
+                                </div>
+                                <div class="form-field" id="aa-push-member-wrap" style="display:none;margin:0;">
+                                    <label for="aa-push-member">Choose Person</label>
+                                    <select id="aa-push-member"></select>
+                                </div>
+                                <div class="form-field" style="margin:0;">
+                                    <label for="aa-push-title">Notification Title *</label>
+                                    <input type="text" id="aa-push-title" maxlength="100" value="InteractUp Reminder" required>
+                                </div>
+                                <div class="form-field" style="margin:0;">
+                                    <label for="aa-push-body">Message *</label>
+                                    <textarea id="aa-push-body" rows="3" maxlength="260" placeholder="Please submit your daily update before 12:00 AM IST." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary" id="btn-aa-send-push" style="background:#0f766e;border-color:#0f766e;font-weight:800;">🚀 Send Notification Now</button>
+                                <div id="aa-send-feedback" style="display:none;font-size:0.82rem;font-weight:800;"></div>
+                            </form>
+                        </div>
+
+                        <!-- Automated Daily Reminder Settings -->
+                        <div class="admin-form-pane">
+                            <h4 style="margin:0 0 4px 0;font-size:0.98rem;">🕘 Automatic Daily 24h Update Reminder</h4>
+                            <p class="admin-list-subtitle" style="margin:0 0 12px 0;">Runs automatically every night at <strong>9:00 PM IST</strong> via GitHub Actions — skips anyone paused, on leave, or already submitted today.</p>
+                            <form id="aa-settings-form" onsubmit="return false;" style="display:flex;flex-direction:column;gap:10px;">
+                                <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:800;cursor:pointer;margin:0;">
+                                    <input type="checkbox" id="aa-auto-enabled" style="width:17px;height:17px;accent-color:#0f766e;" checked>
+                                    <span>Enable nightly automatic reminders</span>
+                                </label>
+                                <div class="form-field" style="margin:0;">
+                                    <label for="aa-auto-title">Daily Reminder Title</label>
+                                    <input type="text" id="aa-auto-title" maxlength="100">
+                                </div>
+                                <div class="form-field" style="margin:0;">
+                                    <label for="aa-auto-body">Daily Reminder Message</label>
+                                    <textarea id="aa-auto-body" rows="3" maxlength="260"></textarea>
+                                </div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                    <button type="submit" class="btn btn-primary btn-sm" id="btn-aa-save-settings" style="flex:1;font-weight:800;">💾 Save Reminder Settings</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" id="btn-aa-test-auto">▶ Send Missing-Today Now</button>
+                                </div>
+                                <div id="aa-settings-feedback" style="display:none;font-size:0.82rem;font-weight:800;"></div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Subscribed Devices + Sent History -->
+                    <div class="admin-split-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px;">
+                        <div class="admin-list-pane">
+                            <h5 style="margin:0 0 8px 0;font-size:0.94rem;">📱 Devices Ready for Push (<span id="aa-sub-count">0</span>)</h5>
+                            <div id="aa-subscribers-list" style="font-size:0.82rem;max-height:240px;overflow-y:auto;"></div>
+                        </div>
+                        <div class="admin-list-pane">
+                            <h5 style="margin:0 0 8px 0;font-size:0.94rem;">📜 Recent Sent Notifications</h5>
+                            <div id="aa-logs-list" style="font-size:0.82rem;max-height:240px;overflow-y:auto;"></div>
+                        </div>
+                    </div>
+
+                    <!-- One-Time Free Setup Checklist -->
+                    <details class="admin-vault-collapsible">
+                        <summary style="cursor:pointer;font-weight:800;font-size:0.88rem;padding:10px 14px;background:var(--bg-surface);border:1.5px solid var(--border-light);border-radius:10px;">
+                            ⚙️ One-Time Free Push Key Setup (3 Minutes — Required Only Once)
+                        </summary>
+                        <div style="background:var(--bg-surface);border:1.5px solid var(--border-light);border-top:0;border-radius:0 0 10px 10px;padding:14px 16px;font-size:0.83rem;line-height:1.6;">
+                            <ol style="margin:0;padding-left:18px;">
+                                <li>Run <code>npx web-push generate-vapid-keys</code> once on your computer to get a free <strong>Public Key</strong> and <strong>Private Key</strong>.</li>
+                                <li>In <strong>Vercel Dashboard → Settings → Environment Variables</strong>, add: <code>VAPID_PUBLIC_KEY</code>, <code>VAPID_PRIVATE_KEY</code>, and a random <code>CRON_SECRET</code> (then redeploy).</li>
+                                <li>In <strong>GitHub Repo → Settings → Secrets and variables → Actions</strong>, add the exact same <code>CRON_SECRET</code> so the <strong>9:00 PM IST</strong> automatic reminder workflow can run daily for free.</li>
+                            </ol>
+                        </div>
+                    </details>
                 </div>
             </div>
 

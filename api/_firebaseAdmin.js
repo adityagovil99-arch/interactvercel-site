@@ -426,6 +426,24 @@ function belongsToMember(record, member) {
   return false;
 }
 
+function offerRequestBelongsToMember(record, member, data) {
+  if (!record || !member) return false;
+  if (belongsToMember(record, member)) return true;
+  const rEmail = String(record.email || '').trim().toLowerCase();
+  const mEmail = String(member.email || '').trim().toLowerCase();
+  if (rEmail && mEmail && rEmail === mEmail) return true;
+  const rName = String(record.memberName || '').trim().toLowerCase();
+  const mName = String(member.name || '').trim().toLowerCase();
+  if (rName && mName && rName === mName) {
+    const all = []
+      .concat(Array.isArray(data && data.committeeMembers) ? data.committeeMembers : [])
+      .concat(Array.isArray(data && data.externalMembers) ? data.externalMembers : []);
+    const sameNameCount = all.filter(x => x && String(x.name || '').trim().toLowerCase() === mName).length;
+    if (sameNameCount <= 1) return true;
+  }
+  return false;
+}
+
 function getIstDateString(dateObj) {
   const base = dateObj instanceof Date ? dateObj : new Date();
   const istMs = base.getTime() + (5.5 * 60 * 60 * 1000);
@@ -611,5 +629,6 @@ module.exports = {
   runDailyCheckinAudit,
   runOverdueTaskAudit,
   belongsToMember,
+  offerRequestBelongsToMember,
   readTeamDataDoc
 };

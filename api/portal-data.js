@@ -14,7 +14,8 @@ const {
   getMemberTerminationLimit,
   runDailyCheckinAudit,
   runOverdueTaskAudit,
-  belongsToMember
+  belongsToMember,
+  offerRequestBelongsToMember
 } = require('./_firebaseAdmin');
 
 module.exports = async function handler(req, res) {
@@ -24,13 +25,21 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const authResult = await verifyBearerToken(req, { checkRevoked: true });
-  if (authResult.error) {
-    return res.status(authResult.status).json({ error: authResult.error });
-  }
-
   try {
-    const docResult = await readTeamDataDoc();
+    // Reject missing/malformed Bearer header immediately without touching Firestore
+    const authHeader = String((req.headers && req.headers.authorization) || '');
+    if (!authHeader.startsWith('Bearer ') || authHeader.length < 8) {
+      return res.status(401).json({ error: 'missing_token' });
+    }
+    // Run token verification and read-only Firestore fetch in parallel to cut load latency in half.
+    // Auth result is checked strictly BEFORE inspecting, auditing, or returning any data.
+    const [authResult, docResult] = await Promise.all([
+      verifyBearerToken(req, { checkRevoked: true }),
+      readTeamDataDoc()
+    ]);
+    if (authResult.error) {
+      return res.status(authResult.status).json({ error: authResult.error });
+    }
     if (docResult.error) {
       return res.status(docResult.status).json({ error: docResult.error });
     }
@@ -126,7 +135,7 @@ module.exports = async function handler(req, res) {
       : [];
 
     const memberOffers = Array.isArray(cleanData.offerLetterRequests)
-      ? cleanData.offerLetterRequests.filter(o => belongsToMember(o, matchedMember))
+      ? cleanData.offerLetterRequests.filter(o => offerRequestBelongsToMember(o, matchedMember, cleanData))
       : [];
 
     const memberRatings = memberGroup === 'core' && Array.isArray(cleanData.peerRatings)

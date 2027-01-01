@@ -12,7 +12,8 @@ const {
   getIstDateString,
   getMemberMonthlyLeaveLimit,
   runDailyCheckinAudit,
-  belongsToMember
+  belongsToMember,
+  offerRequestBelongsToMember
 } = require('./_firebaseAdmin');
 const { sanitizeText, validateEmail, parseJsonBody, HttpError } = require('./_arenaLedger');
 
@@ -109,7 +110,7 @@ module.exports = async function handler(req, res) {
           : (vc.exemptPastSubmitters === true || vc.exemptPastSubmitters === 'true');
 
         if (!Array.isArray(data.offerLetterRequests)) data.offerLetterRequests = [];
-        const existing = data.offerLetterRequests.find(r => belongsToMember(r, targetMember));
+        const existing = data.offerLetterRequests.find(r => offerRequestBelongsToMember(r, targetMember, data));
         const isExempt = Boolean(existing && exemptPastSubmitters);
 
         if (!isExempt && !isAdmin) {
@@ -131,6 +132,8 @@ module.exports = async function handler(req, res) {
         });
 
         if (existing) {
+          existing.memberId = targetMember.id;
+          existing.memberName = targetMember.name;
           existing.email = emailVal;
           existing.requestedAt = nowFormatted;
           existing.status = 'Pending Dispatch';

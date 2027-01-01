@@ -10383,10 +10383,13 @@ if (typeof renderMemberVaultTab === "function") {
                 ? currentLoggedInMember.offerLockMessageOverride
                 : (offerCfg.lockMessage || "")).trim();
         const requests = Array.isArray(appTeamData.offerLetterRequests) ? appTeamData.offerLetterRequests : [];
+        const meEmail = String(currentLoggedInMember.email || "").trim().toLowerCase();
+        const meName = String(currentLoggedInMember.name || "").trim().toLowerCase();
         const myReq = requests.find(r =>
             r && (
                 (r.memberId && r.memberId === currentLoggedInMember.id) ||
-                (!r.memberId && r.memberName && r.memberName.trim().toLowerCase() === currentLoggedInMember.name.trim().toLowerCase())
+                (meEmail && r.email && String(r.email).trim().toLowerCase() === meEmail) ||
+                (meName && r.memberName && String(r.memberName).trim().toLowerCase() === meName)
             )
         );
         const vcOffer = appTeamData.vaultContent || {};
@@ -10437,19 +10440,19 @@ if (typeof renderMemberVaultTab === "function") {
             if (offerBadge) {
                 offerBadge.className = "vault-badge unlocked";
                 offerBadge.textContent = myReq
-                    ? "🔓 Unlocked (Request On File)"
+                    ? "✓ Requested"
                     : (effMode === "points_required" ? `🔓 Unlocked (${myPts}/${effMin} pts)` : "🔓 Available Now");
             }
             if (offerStatusTxt) {
                 offerStatusTxt.innerHTML = myReq
-                    ? `<span style="color:#10b981;font-weight:700;">✓ Requested (${escapeHtml(myReq.email || "")}) &bull; ${escapeHtml(myReq.status || "Pending Dispatch")}</span>`
+                    ? `<span style="color:#10b981;font-weight:700;">✓ Already Requested (${escapeHtml(myReq.email || "")}) &bull; ${escapeHtml(myReq.status || "Pending Dispatch")}</span>`
                     : (effMode === "points_required"
                         ? `<span style="color:#10b981;font-weight:700;">✓ Threshold Met (${myPts}/${effMin} pts) &bull; Ready</span>`
                         : `<span style="color:#10b981;font-weight:700;">Ready to Dispatch</span>`);
             }
             if (reqBtn) {
                 reqBtn.style.display = "";
-                reqBtn.className = "btn-vault-action primary";
+                reqBtn.className = myReq ? "btn-vault-action locked-btn" : "btn-vault-action primary";
                 reqBtn.style.cursor = "pointer";
                 reqBtn.textContent = myReq ? "Update Email 📨" : "Request Letter 📨";
                 reqBtn.onclick = openOfferLetterModal;

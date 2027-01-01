@@ -14600,11 +14600,15 @@ document.addEventListener("DOMContentLoaded", () => {
         return Notification.permission || "default";
     }
 
+    function isNativeCapacitorApp() {
+        return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+    }
+
     function syncNotifBellBtn() {
         const bell = document.getElementById("btn-member-notif-bell");
         if (!bell) return;
         const st = getNotifPermissionState();
-        if (st === "unsupported" && !isIos) {
+        if (isNativeCapacitorApp() || (st === "unsupported" && !isIos)) {
             bell.style.display = "none";
             return;
         }
@@ -14761,7 +14765,10 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
         const st = getNotifPermissionState();
-        // Mandatory whenever notification permission is not yet granted
+        // Mandatory only where notifications are actually supported (never show confusing "unsupported browser" popup inside the Android APK!)
+        if (isNativeCapacitorApp() || st === "unsupported") {
+            return;
+        }
         if (st !== "granted") {
             openNotifPromptModal(false);
         }

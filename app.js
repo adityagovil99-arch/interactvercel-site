@@ -14544,8 +14544,9 @@ document.addEventListener("DOMContentLoaded", () => {
     function syncInstallBtnVisibility() {
         const btn = getInstallBtn();
         if (!btn) return;
+        const isNativeApp = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
         const isAppLink = document.documentElement.classList.contains("iu-team-app-only");
-        if (isStandalone || !isAppLink) {
+        if (isStandalone || isNativeApp || !isAppLink) {
             btn.style.display = "none";
             return;
         }

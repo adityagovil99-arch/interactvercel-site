@@ -1,0 +1,22 @@
+{
+  "appId": "in.interactup.teamportal",
+  "appName": "InteractUp Team Portal",
+  "webDir": "www",
+  "server": {
+    "url": "https://interactup.in/committee?app=1",
+    "cleartext": false,
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "interactup.in",
+      "*.interactup.in",
+      "*.firebaseapp.com",
+      "*.googleapis.com"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#0f172a",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

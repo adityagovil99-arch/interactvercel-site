@@ -47,10 +47,37 @@ const gradlePath = path.join(androidDir, 'app', 'build.gradle');
 if (fs.existsSync(gradlePath)) {
   let gradle = fs.readFileSync(gradlePath, 'utf8');
   gradle = gradle
-    .replace(/versionCode\s+\d+/, 'versionCode 2')
-    .replace(/versionName\s+"[^"]*"/, 'versionName "1.1"');
+    .replace(/versionCode\s+\d+/, 'versionCode 3')
+    .replace(/versionName\s+"[^"]*"/, 'versionName "1.2"');
   fs.writeFileSync(gradlePath, gradle, 'utf8');
-  console.log('✓ Bumped build.gradle to v1.1 (versionCode 2)');
+  console.log('✓ Bumped build.gradle to v1.2 (versionCode 3)');
+}
+
+// 4b. Copy Firebase google-services.json into android/app/ if present (enables native FCM closed-app push)
+const gsSrc = path.join(process.cwd(), 'google-services.json');
+const gsDst = path.join(androidDir, 'app', 'google-services.json');
+if (fs.existsSync(gsSrc)) {
+  fs.copyFileSync(gsSrc, gsDst);
+  console.log('✓ Copied google-services.json -> android/app/google-services.json (native FCM ENABLED)');
+} else {
+  console.log('⚠ google-services.json not found in android-app/ yet — native FCM will activate once you add it and rebuild.');
+}
+
+// 4c. Add default high-priority FCM notification channel & icon metadata to AndroidManifest.xml
+manifest = fs.readFileSync(manifestPath, 'utf8');
+const fcmChannelMeta = 'com.google.firebase.messaging.default_notification_channel_id';
+const fcmIconMeta = 'com.google.firebase.messaging.default_notification_icon';
+const fcmExtras = [];
+if (!manifest.includes(fcmChannelMeta)) {
+  fcmExtras.push(`        <meta-data android:name="${fcmChannelMeta}" android:value="interactup_reminders" />`);
+}
+if (!manifest.includes(fcmIconMeta)) {
+  fcmExtras.push(`        <meta-data android:name="${fcmIconMeta}" android:resource="@mipmap/ic_launcher_round" />`);
+}
+if (fcmExtras.length > 0 && manifest.includes('</application>')) {
+  manifest = manifest.replace('</application>', fcmExtras.join('\n') + '\n    </application>');
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
+  console.log('✓ Added FCM default notification channel & icon metadata to AndroidManifest.xml');
 }
 
 // 5. Enforce mandatory native Android notification permission gate in MainActivity.java
@@ -81,6 +108,8 @@ const pkgLine = pkgMatch ? `package ${pkgMatch[1]};` : 'package in.interactup.te
 const mainActivityCode = `${pkgLine}
 
 import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -113,8 +142,26 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        createReminderNotificationChannel();
         buildNotifGateOverlay();
         enforceNotificationGate(true);
+    }
+
+    private void createReminderNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    "interactup_reminders",
+                    "InteractUp Reminders",
+                    NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("Daily 24-hour update reminders, overdue task alerts, and team notices.");
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[]{0, 220, 120, 220});
+            channel.enableLights(true);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
     }
 
     @Override

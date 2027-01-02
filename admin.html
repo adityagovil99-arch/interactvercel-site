@@ -272,9 +272,10 @@
                                     <label for="aa-push-target">Send To *</label>
                                     <select id="aa-push-target">
                                         <option value="missing_today">⚠️ Missing Today's 24h Update</option>
-                                        <option value="all">All Subscribed Team</option>
+                                        <option value="all">All Team (Core + Volunteers)</option>
                                         <option value="core">Core Committee Only</option>
                                         <option value="external">Volunteers &amp; Roles Only</option>
+                                        <option value="selected">☑️ Select Multiple People...</option>
                                         <option value="member">Specific Person...</option>
                                     </select>
                                 </div>
@@ -282,9 +283,20 @@
                                     <label for="aa-push-member">Choose Person</label>
                                     <select id="aa-push-member"></select>
                                 </div>
+                                <div class="form-field" id="aa-push-multi-wrap" style="display:none;margin:0;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">
+                                        <label style="margin:0;">Select People (<span id="aa-push-multi-count">0</span> selected)</label>
+                                        <div style="display:flex;gap:6px;">
+                                            <button type="button" class="btn-tiny" id="btn-aa-multi-all">All</button>
+                                            <button type="button" class="btn-tiny" id="btn-aa-multi-clear">Clear</button>
+                                        </div>
+                                    </div>
+                                    <input type="search" id="aa-push-multi-search" placeholder="Search member..." style="margin-bottom:6px;padding:6px 8px;font-size:0.78rem;">
+                                    <div id="aa-push-multi-list" style="max-height:170px;overflow-y:auto;border:1.5px solid var(--border-bold);border-radius:8px;padding:6px 8px;background:var(--bg-white);display:flex;flex-direction:column;gap:4px;"></div>
+                                </div>
                                 <div class="form-field" style="margin:0;">
-                                    <label for="aa-push-title">Notification Title *</label>
-                                    <input type="text" id="aa-push-title" maxlength="100" value="InteractUp Reminder" required>
+                                    <label for="aa-push-title">Notification Title (Optional)</label>
+                                    <input type="text" id="aa-push-title" maxlength="100" placeholder="Optional — leave blank if not needed">
                                 </div>
                                 <div class="form-field" style="margin:0;">
                                     <label for="aa-push-body">Message *</label>

@@ -131,7 +131,7 @@ async function loadSettings(db) {
   }
 }
 
-async function dispatchNotifications(db, { tokens, title, body, targetLabel, mode, teamData }) {
+async function dispatchNotifications(db, { tokens, title, body, targetLabel, targetMemberIds, mode }) {
   const vapid = getVapidConfig();
   const webpush = getWebPush();
   const adminSdk = getLocalAdminSdk();
@@ -141,9 +141,12 @@ async function dispatchNotifications(db, { tokens, title, body, targetLabel, mod
   let failedCount = 0;
   let skippedReason = '';
 
+  const cleanTitle = String(title || '').trim().slice(0, 100);
+  const pushTitle = cleanTitle || 'InteractUp Team Portal';
+  const cleanBody = String(body || '').trim().slice(0, 260);
   const payload = JSON.stringify({
-    title: String(title || 'InteractUp Team Portal').slice(0, 100),
-    body: String(body || '').slice(0, 260),
+    title: pushTitle,
+    body: cleanBody,
     url: '/committee?app=1',
     tag: `iu-reminder-${Date.now()}`
   });
@@ -175,7 +178,15 @@ async function dispatchNotifications(db, { tokens, title, body, targetLabel, mod
       tasks.push(
         adminSdk.messaging(app).send({
           token: t.fcmToken,
-          notification: { title: String(title || 'InteractUp Team Portal').slice(0, 100), body: String(body || '').slice(0, 260) },
+          notification: { title: pushTitle, body: cleanBody },
+          android: {
+            priority: 'high',
+            notification: {
+              channelId: 'interactup_reminders',
+              sound: 'default',
+              defaultVibrateTimings: true
+            }
+          },
           data: { url: '/committee?app=1' }
         }).then(() => {
           sentCount++;
@@ -191,11 +202,23 @@ async function dispatchNotifications(db, { tokens, title, body, targetLabel, mod
   }
   await Promise.all(tasks);
 
+  if (tokens.length === 0 && !skippedReason) {
+    skippedReason = '0 push devices registered yet (delivered to In-App Inbox)';
+  }
+
+  const uniqueRecipientIds = Array.from(new Set(
+    (Array.isArray(targetMemberIds) ? targetMemberIds : [])
+      .map(id => String(id || '').trim())
+      .filter(Boolean)
+  )).slice(0, 300);
+
   const logDoc = {
     id: `push-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
-    title: String(title || '').slice(0, 100),
-    body: String(body || '').slice(0, 260),
-    target: String(targetLabel || 'all').slice(0, 80),
+    title: cleanTitle,
+    body: cleanBody,
+    target: String(targetLabel || 'all').slice(0, 120),
+    targetMemberIds: uniqueRecipientIds,
+    readByMemberIds: [],
     mode: mode === 'auto_daily' ? 'auto_daily' : 'manual',
     matchedDevices: tokens.length,
     sentCount,
@@ -225,6 +248,34 @@ module.exports = async function handler(req, res) {
         configured: vapid.configured,
         publicKey: vapid.configured ? vapid.pub : ''
       });
+    }
+
+    // Logged-in Member / Volunteer: fetch their own In-App Notification Inbox
+    if (action === 'my_notifications') {
+      const mAuth = await verifyBearerToken(req);
+      if (mAuth.error) return res.status(mAuth.status).json({ error: mAuth.error });
+      const mDoc = await readTeamDataDoc();
+      if (mDoc.error) return res.status(mDoc.status).json({ error: mDoc.error });
+      const mDb = getDb(mDoc);
+      if (!mDb) return res.status(503).json({ error: 'firestore_unavailable' });
+      const found = resolveMemberByEmailAnyGroup(mDoc.data || {}, mAuth.decoded.email);
+      if (!found || !found.member || found.member.portalLocked) {
+        return res.status(403).json({ error: 'no_committee_profile' });
+      }
+      const meId = found.member.id;
+      const snap = await mDb.collection(col(LOGS_COL)).orderBy('sentAt', 'desc').limit(40).get().catch(() => ({ docs: [] }));
+      const items = (snap.docs || [])
+        .map(d => d.data())
+        .filter(l => l && Array.isArray(l.targetMemberIds) && l.targetMemberIds.includes(meId))
+        .map(l => ({
+          id: l.id,
+          title: l.title || '',
+          body: l.body || '',
+          sentAt: l.sentAt || '',
+          mode: l.mode || 'manual',
+          read: Array.isArray(l.readByMemberIds) && l.readByMemberIds.includes(meId)
+        }));
+      return res.status(200).json({ ok: true, notifications: items });
     }
 
     // Overview requires Master Admin auth
@@ -340,8 +391,8 @@ module.exports = async function handler(req, res) {
       title: settings.reminderTitle,
       body: settings.reminderBody,
       targetLabel: `Missing Today (${missing.length} people)`,
-      mode: 'auto_daily',
-      teamData
+      targetMemberIds: missing.map(m => m.id),
+      mode: 'auto_daily'
     });
     return res.status(200).json({ ok: true, result, missingCount: missing.length });
   }
@@ -453,6 +504,35 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'missing_subscription' });
   }
 
+  // Member/Volunteer marks In-App notification(s) as read (live read receipts for Admin!)
+  if (action === 'mark_notif_read') {
+    const found = resolveMemberByEmailAnyGroup(teamData, decoded.email);
+    if (!found || !found.member || found.member.portalLocked) {
+      return res.status(403).json({ error: 'no_committee_profile' });
+    }
+    const meId = found.member.id;
+    const ids = Array.isArray(body.notificationIds)
+      ? body.notificationIds.map(x => safeId(x, 'push')).slice(0, 40)
+      : (body.notificationId ? [safeId(body.notificationId, 'push')] : []);
+    if (!ids.length) return res.status(400).json({ error: 'missing_notification_id' });
+
+    await Promise.all(ids.map(async (id) => {
+      try {
+        const ref = db.collection(col(LOGS_COL)).doc(id);
+        const snap = await ref.get();
+        if (!snap || !snap.exists) return;
+        const d = snap.data() || {};
+        if (!Array.isArray(d.targetMemberIds) || !d.targetMemberIds.includes(meId)) return;
+        const reads = Array.isArray(d.readByMemberIds) ? [...d.readByMemberIds] : [];
+        if (!reads.includes(meId)) {
+          reads.push(meId);
+          await ref.set({ readByMemberIds: reads }, { merge: true });
+        }
+      } catch (_) {}
+    }));
+    return res.status(200).json({ ok: true, marked: ids.length });
+  }
+
   // Admin-only actions below
   if (!isAdmin) {
     return res.status(403).json({ error: 'admin_only' });
@@ -462,7 +542,7 @@ module.exports = async function handler(req, res) {
     const next = {
       autoEnabled: Boolean(body.autoEnabled),
       reminderTimeIst: String(body.reminderTimeIst || '21:00').slice(0, 10),
-      reminderTitle: String(body.reminderTitle || DEFAULT_SETTINGS.reminderTitle).trim().slice(0, 100),
+      reminderTitle: String(body.reminderTitle || '').trim().slice(0, 100),
       reminderBody: String(body.reminderBody || DEFAULT_SETTINGS.reminderBody).trim().slice(0, 260),
       updatedAt: new Date().toISOString()
     };
@@ -475,38 +555,60 @@ module.exports = async function handler(req, res) {
     const message = String(body.body || '').trim().slice(0, 260);
     const target = String(body.target || 'all').trim();
     const memberId = String(body.memberId || '').trim();
-    if (!title || !message) {
-      return res.status(400).json({ error: 'title_and_body_required' });
+    const memberIdsInput = Array.isArray(body.memberIds)
+      ? body.memberIds.map(x => String(x || '').trim()).filter(Boolean)
+      : [];
+    if (!message) {
+      return res.status(400).json({ error: 'message_required' });
     }
+
+    const coreList = Array.isArray(teamData.committeeMembers) ? teamData.committeeMembers.filter(m => m && m.id && !m.portalLocked) : [];
+    const extList = Array.isArray(teamData.externalMembers) ? teamData.externalMembers.filter(m => m && m.id && !m.portalLocked) : [];
+    const allMembers = coreList.concat(extList);
+    const byId = new Map(allMembers.map(m => [m.id, m]));
 
     const tokSnap = await db.collection(col(TOKENS_COL)).limit(300).get().catch(() => ({ docs: [] }));
     const allTokens = (tokSnap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
     const todayIst = getIstDateString();
 
-    let targetTokens = allTokens;
-    let targetLabel = 'All Subscribed Team';
+    let recipientMembers = allMembers;
+    let targetLabel = `All Team (${allMembers.length} people)`;
+
     if (target === 'core') {
-      targetTokens = allTokens.filter(t => t.memberGroup === 'core');
-      targetLabel = 'Core Committee';
+      recipientMembers = coreList;
+      targetLabel = `Core Committee (${coreList.length} people)`;
     } else if (target === 'external') {
-      targetTokens = allTokens.filter(t => t.memberGroup === 'external');
-      targetLabel = 'Volunteers & Roles';
+      recipientMembers = extList;
+      targetLabel = `Volunteers & Roles (${extList.length} people)`;
     } else if (target === 'missing_today') {
-      const missingIds = new Set(collectMissingTodayMembers(teamData, todayIst).map(m => m.id));
-      targetTokens = allTokens.filter(t => missingIds.has(t.memberId));
-      targetLabel = `Missing Today (${missingIds.size} people)`;
+      recipientMembers = collectMissingTodayMembers(teamData, todayIst);
+      targetLabel = `Missing Today (${recipientMembers.length} people)`;
+    } else if (target === 'selected') {
+      const uniqueIds = Array.from(new Set(memberIdsInput));
+      if (uniqueIds.length === 0) {
+        return res.status(400).json({ error: 'select_at_least_one_person' });
+      }
+      recipientMembers = uniqueIds.map(id => byId.get(id)).filter(Boolean);
+      const names = recipientMembers.map(m => m.name).filter(Boolean);
+      targetLabel = names.length <= 3
+        ? names.join(', ')
+        : `${names.slice(0, 3).join(', ')} +${names.length - 3} more`;
     } else if (target === 'member' && memberId) {
-      targetTokens = allTokens.filter(t => t.memberId === memberId);
-      targetLabel = (targetTokens[0] && targetTokens[0].memberName) || memberId;
+      recipientMembers = byId.has(memberId) ? [byId.get(memberId)] : [];
+      targetLabel = (recipientMembers[0] && recipientMembers[0].name) || memberId;
     }
+
+    const recipientIds = recipientMembers.map(m => m.id);
+    const recipientIdSet = new Set(recipientIds);
+    const targetTokens = allTokens.filter(t => recipientIdSet.has(t.memberId));
 
     const result = await dispatchNotifications(db, {
       tokens: targetTokens,
       title,
       body: message,
       targetLabel,
-      mode: 'manual',
-      teamData
+      targetMemberIds: recipientIds,
+      mode: 'manual'
     });
     return res.status(200).json({ ok: true, result });
   }

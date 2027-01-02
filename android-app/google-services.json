@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "318701080525",
+    "project_id": "interactup-3881b",
+    "storage_bucket": "interactup-3881b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:318701080525:android:c0371624b780309fdd3e84",
+        "android_client_info": {
+          "package_name": "in.interactup.teamportal"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCcvbXy7ItI8y-pTMYdfe5Nb7U0s_H7o7k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

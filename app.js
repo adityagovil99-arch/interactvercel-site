@@ -5226,6 +5226,9 @@ function openMemberPortal(member) {
     if (typeof window.syncInteractUpPushSubscription === "function") {
         setTimeout(() => window.syncInteractUpPushSubscription(), 900);
     }
+    if (typeof window.loadMemberInAppInbox === "function") {
+        setTimeout(() => window.loadMemberInAppInbox(true), 1100);
+    }
 }
 
 function closeMemberPortal() {
@@ -14941,12 +14944,61 @@ document.addEventListener("DOMContentLoaded", () => {
         return outputArray;
     }
 
+    let _nativePushWired = false;
+    async function registerNativeAndroidFcmToken(bearer) {
+        const cap = window.Capacitor;
+        const pushPlugin = cap && cap.Plugins && cap.Plugins.PushNotifications;
+        if (!pushPlugin || typeof pushPlugin.register !== "function") return;
+        try {
+            if (!_nativePushWired) {
+                _nativePushWired = true;
+                pushPlugin.addListener("registration", async (tokenObj) => {
+                    const tok = tokenObj && tokenObj.value ? String(tokenObj.value).trim() : "";
+                    if (!tok) return;
+                    const liveBearer = await getAuthBearer();
+                    if (!liveBearer) return;
+                    try {
+                        await fetch("/api/push-and-usage", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json", Authorization: liveBearer },
+                            body: JSON.stringify({
+                                action: "push_subscribe",
+                                channel: "android_apk",
+                                fcmToken: tok
+                            })
+                        });
+                    } catch (_) {}
+                });
+                pushPlugin.addListener("pushNotificationReceived", () => {
+                    if (typeof window.loadMemberInAppInbox === "function") {
+                        window.loadMemberInAppInbox(true);
+                    }
+                });
+                pushPlugin.addListener("pushNotificationActionPerformed", () => {
+                    if (typeof window.loadMemberInAppInbox === "function") {
+                        window.loadMemberInAppInbox(true);
+                    }
+                });
+            }
+            const perm = await pushPlugin.checkPermissions();
+            if (perm && perm.receive !== "granted") {
+                const req = await pushPlugin.requestPermissions();
+                if (!req || req.receive !== "granted") return;
+            }
+            await pushPlugin.register();
+        } catch (_) {}
+    }
+
     window.syncInteractUpPushSubscription = async function () {
         if (!isHttpOrigin() || document.body.classList.contains("admin-standalone-body")) return;
-        if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-        if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
         const bearer = await getAuthBearer();
         if (!bearer) return;
+        if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+            await registerNativeAndroidFcmToken(bearer);
+            return;
+        }
+        if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
         try {
             const keyRes = await fetch("/api/push-and-usage?action=vapid_public_key");
             const keyJson = await keyRes.json().catch(() => null);
@@ -15087,12 +15139,29 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const selMember = document.getElementById("aa-push-member");
+        const core = Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers.filter(m => m && m.id && !m.portalLocked) : [];
+        const ext = Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers.filter(m => m && m.id && !m.portalLocked) : [];
+        const allPeople = core.map(m => ({ id: m.id, name: m.name, tag: "Core" }))
+            .concat(ext.map(m => ({ id: m.id, name: m.name, tag: m.role || "Volunteer" })));
         if (selMember) {
-            const core = Array.isArray(appTeamData.committeeMembers) ? appTeamData.committeeMembers : [];
-            const ext = Array.isArray(appTeamData.externalMembers) ? appTeamData.externalMembers : [];
-            selMember.innerHTML = core.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (Core)</option>`).concat(
-                ext.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.role || "Volunteer")})</option>`)
-            ).join("");
+            selMember.innerHTML = allPeople.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.tag)})</option>`).join("");
+        }
+
+        // Populate multi-select checkboxes (preserve checked selection across refreshes)
+        const multiList = document.getElementById("aa-push-multi-list");
+        if (multiList) {
+            const prevChecked = new Set(Array.from(multiList.querySelectorAll("input.aa-multi-chk:checked")).map(el => el.value));
+            const mq = String(document.getElementById("aa-push-multi-search")?.value || "").trim().toLowerCase();
+            const filteredPeople = mq ? allPeople.filter(p => `${p.name} ${p.tag}`.toLowerCase().includes(mq)) : allPeople;
+            multiList.innerHTML = filteredPeople.length
+                ? filteredPeople.map(p => `<label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:700;cursor:pointer;padding:3px 2px;margin:0;"><input type="checkbox" class="aa-multi-chk" value="${escapeHtml(p.id)}"${prevChecked.has(p.id) ? " checked" : ""} style="width:15px;height:15px;accent-color:#0f766e;"><span>${escapeHtml(p.name)}</span><span style="margin-left:auto;font-size:0.7rem;color:var(--text-muted);">${escapeHtml(p.tag)}</span></label>`).join("")
+                : `<div style="font-size:0.76rem;color:var(--text-muted);padding:6px;">No matching people.</div>`;
+            const updateCnt = () => {
+                const cntEl = document.getElementById("aa-push-multi-count");
+                if (cntEl) cntEl.textContent = String(multiList.querySelectorAll("input.aa-multi-chk:checked").length);
+            };
+            multiList.querySelectorAll("input.aa-multi-chk").forEach(chk => chk.addEventListener("change", updateCnt));
+            updateCnt();
         }
 
         const st = _aaState.settings || {};
@@ -15100,7 +15169,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const autoTitle = document.getElementById("aa-auto-title");
         const autoBody = document.getElementById("aa-auto-body");
         if (autoChk) autoChk.checked = st.autoEnabled !== false;
-        if (autoTitle) autoTitle.value = st.reminderTitle || "InteractUp — Daily 24h Update Reminder";
+        if (autoTitle) autoTitle.value = st.reminderTitle !== undefined ? st.reminderTitle : "InteractUp — Daily 24h Update Reminder";
         if (autoBody) autoBody.value = st.reminderBody || "Please submit your daily update before 12:00 AM IST to avoid -1 negative mark.";
 
         const subCnt = document.getElementById("aa-sub-count");
@@ -15109,13 +15178,31 @@ document.addEventListener("DOMContentLoaded", () => {
         if (subList) {
             subList.innerHTML = _aaState.subscribers.length
                 ? _aaState.subscribers.map(d => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-light);"><span><strong>${escapeHtml(d.memberName || d.email)}</strong> (${d.memberGroup === "external" ? "Vol" : "Core"})</span><span style="color:var(--text-muted);">${escapeHtml(fmtChannelLabel(d.channel))}</span></div>`).join("")
-                : `<div style="color:var(--text-muted);padding:10px 0;">No devices subscribed yet. Once members enable reminders and VAPID keys are set, they appear here.</div>`;
+                : `<div style="color:var(--text-muted);padding:8px 0;line-height:1.5;"><strong>0 push devices registered yet.</strong><br>All messages still deliver immediately to every member's <strong>In-App 📬 Inbox</strong> (with live Read receipts below).<br><span style="font-size:0.75rem;">• Browser/PWA users auto-register once VAPID keys are live in Vercel.<br>• Standalone Android APK users need Firebase <code>google-services.json</code> added for closed-app phone push alerts.</span></div>`;
         }
 
+        const nameById = new Map(allPeople.map(p => [p.id, p.name]));
         const logList = document.getElementById("aa-logs-list");
         if (logList) {
             logList.innerHTML = _aaState.logs.length
-                ? _aaState.logs.map(l => `<div style="padding:7px 0;border-bottom:1px solid var(--border-light);"><div style="display:flex;justify-content:space-between;gap:8px;"><strong>${escapeHtml(l.title)}</strong><span style="font-size:0.72rem;color:var(--text-muted);">${escapeHtml(fmtIstTime(l.sentAt))}</span></div><div style="color:var(--text-secondary);font-size:0.78rem;">${escapeHtml(l.body)}</div><div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;">To: ${escapeHtml(l.target)} • Sent: <strong>${l.sentCount || 0}</strong> / ${l.matchedDevices || 0}${l.skippedReason ? ` (${escapeHtml(l.skippedReason)})` : ""}</div></div>`).join("")
+                ? _aaState.logs.map(l => {
+                    const recCount = Array.isArray(l.targetMemberIds) ? l.targetMemberIds.length : 0;
+                    const readIds = Array.isArray(l.readByMemberIds) ? l.readByMemberIds : [];
+                    const readNames = readIds.map(id => nameById.get(id) || id).filter(Boolean);
+                    const pushOk = (l.sentCount || 0) > 0;
+                    const titleRow = l.title ? `<strong>${escapeHtml(l.title)}</strong>` : `<strong style="color:var(--text-muted);font-style:italic;">(No title)</strong>`;
+                    return `<div style="padding:8px 0;border-bottom:1px solid var(--border-light);">
+                        <div style="display:flex;justify-content:space-between;gap:8px;">${titleRow}<span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap;">${escapeHtml(fmtIstTime(l.sentAt))}</span></div>
+                        <div style="color:var(--text-secondary);font-size:0.79rem;margin-top:2px;">${escapeHtml(l.body)}</div>
+                        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;line-height:1.45;">
+                            To: <strong>${escapeHtml(l.target)}</strong>
+                            ${recCount ? ` &bull; In-App Inbox: <strong>${recCount}</strong> &bull; Read: <strong style="color:${readIds.length ? "#059669" : "var(--text-muted)"};">${readIds.length}/${recCount}</strong>` : ""}
+                            &bull; Phone Push: <strong style="color:${pushOk ? "#059669" : "#b45309"};">${l.sentCount || 0}/${l.matchedDevices || 0}</strong>
+                            ${readNames.length ? `<div style="color:#047857;font-size:0.7rem;">✓ Read by: ${escapeHtml(readNames.join(", "))}</div>` : ""}
+                            ${l.skippedReason ? `<div style="color:#b45309;font-size:0.7rem;">ℹ ${escapeHtml(l.skippedReason)}</div>` : ""}
+                        </div>
+                    </div>`;
+                }).join("")
                 : `<div style="color:var(--text-muted);padding:10px 0;">No notifications sent yet.</div>`;
         }
     }
@@ -15159,8 +15246,101 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("aa-sess-filter-channel")?.addEventListener("change", renderAdminAppAlertsSessions);
 
         document.getElementById("aa-push-target")?.addEventListener("change", (e) => {
+            const val = e.target.value;
             const w = document.getElementById("aa-push-member-wrap");
-            if (w) w.style.display = e.target.value === "member" ? "" : "none";
+            const mw = document.getElementById("aa-push-multi-wrap");
+            if (w) w.style.display = val === "member" ? "" : "none";
+            if (mw) mw.style.display = val === "selected" ? "" : "none";
+        });
+        document.getElementById("aa-push-multi-search")?.addEventListener("input", renderAdminAppAlertsPush);
+        document.getElementById("btn-aa-multi-all")?.addEventListener("click", () => {
+            document.querySelectorAll("#aa-push-multi-list input.aa-multi-chk").forEach(c => { c.checked = true; });
+            const cntEl = document.getElementById("aa-push-multi-count");
+            if (cntEl) cntEl.textContent = String(document.querySelectorAll("#aa-push-multi-list input.aa-multi-chk:checked").length);
+        });
+        document.getElementById("btn-aa-multi-clear")?.addEventListener("click", () => {
+            document.querySelectorAll("#aa-push-multi-list input.aa-multi-chk").forEach(c => { c.checked = false; });
+            const cntEl = document.getElementById("aa-push-multi-count");
+            if (cntEl) cntEl.textContent = "0";
+        });
+
+        // Member In-App Notification Inbox (instant delivery inside Android APK, PWA & Web + live read receipts)
+        let _memberInboxItems = [];
+        function renderMemberInboxUi(autoOpenIfUnread) {
+            const badge = document.getElementById("member-inbox-badge");
+            const list = document.getElementById("iu-member-inbox-list");
+            const modal = document.getElementById("iu-member-inbox-modal");
+            const unread = _memberInboxItems.filter(x => !x.read).length;
+            if (badge) {
+                badge.textContent = unread > 9 ? "9+" : String(unread);
+                badge.style.display = unread > 0 ? "inline-flex" : "none";
+            }
+            if (list) {
+                list.innerHTML = _memberInboxItems.length
+                    ? _memberInboxItems.map(n => `<div style="padding:10px 12px;border-radius:12px;border:1.5px solid ${n.read ? "var(--border-light,#e2e8f0)" : "rgba(15,118,110,0.45)"};background:${n.read ? "var(--bg-white,#fff)" : "rgba(15,118,110,0.06)"};">
+                        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+                            <strong style="font-size:0.86rem;">${escapeHtml(n.title || "InteractUp Reminder")}</strong>
+                            ${n.read ? `<span style="font-size:0.68rem;color:var(--text-muted);">Read</span>` : `<span style="font-size:0.68rem;font-weight:800;color:#0f766e;">NEW</span>`}
+                        </div>
+                        <div style="font-size:0.84rem;color:var(--text-secondary,#334155);margin-top:4px;line-height:1.45;">${escapeHtml(n.body)}</div>
+                        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:5px;">${escapeHtml(fmtIstTime(n.sentAt))}</div>
+                    </div>`).join("")
+                    : `<div style="text-align:center;color:var(--text-muted);font-size:0.84rem;padding:22px 10px;">No notifications yet.</div>`;
+            }
+            if (autoOpenIfUnread && unread > 0 && modal) {
+                const notifGate = document.getElementById("iu-pwa-notif-modal");
+                if (!notifGate || notifGate.style.display === "none") {
+                    modal.style.display = "flex";
+                }
+            }
+        }
+        window.loadMemberInAppInbox = async function (autoOpenIfUnread) {
+            if (!isHttpOrigin() || document.body.classList.contains("admin-standalone-body")) return;
+            const bearer = await getAuthBearer();
+            if (!bearer) return;
+            try {
+                const res = await fetch("/api/push-and-usage?action=my_notifications", { headers: { Authorization: bearer }, cache: "no-store" });
+                const json = await res.json().catch(() => null);
+                if (res.ok && json && json.ok && Array.isArray(json.notifications)) {
+                    _memberInboxItems = json.notifications;
+                    renderMemberInboxUi(Boolean(autoOpenIfUnread));
+                }
+            } catch (_) {}
+        };
+        document.getElementById("btn-member-inbox")?.addEventListener("click", () => {
+            const modal = document.getElementById("iu-member-inbox-modal");
+            renderMemberInboxUi(false);
+            if (modal) modal.style.display = "flex";
+            window.loadMemberInAppInbox(false);
+        });
+        document.getElementById("iu-member-inbox-close")?.addEventListener("click", () => {
+            const modal = document.getElementById("iu-member-inbox-modal");
+            if (modal) modal.style.display = "none";
+        });
+        document.getElementById("iu-member-inbox-modal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "iu-member-inbox-modal") e.target.style.display = "none";
+        });
+        document.getElementById("iu-member-inbox-mark-all")?.addEventListener("click", async () => {
+            const unreadIds = _memberInboxItems.filter(x => !x.read).map(x => x.id);
+            const modal = document.getElementById("iu-member-inbox-modal");
+            if (!unreadIds.length) {
+                if (modal) modal.style.display = "none";
+                return;
+            }
+            const bearer = await getAuthBearer();
+            if (!bearer) return;
+            try {
+                const res = await fetch("/api/push-and-usage", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: bearer },
+                    body: JSON.stringify({ action: "mark_notif_read", notificationIds: unreadIds })
+                });
+                if (res.ok) {
+                    _memberInboxItems.forEach(x => { x.read = true; });
+                    renderMemberInboxUi(false);
+                }
+            } catch (_) {}
+            if (modal) modal.style.display = "none";
         });
 
         document.getElementById("btn-aa-export-csv")?.addEventListener("click", () => {
@@ -15185,14 +15365,28 @@ document.addEventListener("DOMContentLoaded", () => {
             const bearer = await getAuthBearer();
             if (!bearer) return;
             if (btn) btn.disabled = true;
+            const targetVal = document.getElementById("aa-push-target")?.value || "all";
+            const selectedIds = targetVal === "selected"
+                ? Array.from(document.querySelectorAll("#aa-push-multi-list input.aa-multi-chk:checked")).map(c => c.value)
+                : [];
+            if (targetVal === "selected" && !selectedIds.length) {
+                if (fb) {
+                    fb.style.display = "block";
+                    fb.style.color = "#dc2626";
+                    fb.textContent = "Please check at least one person.";
+                }
+                if (btn) btn.disabled = false;
+                return;
+            }
             try {
                 const res = await fetch("/api/push-and-usage", {
                     method: "POST",
                     headers: { "Content-Type": "application/json", Authorization: bearer },
                     body: JSON.stringify({
                         action: "send_push",
-                        target: document.getElementById("aa-push-target")?.value || "all",
+                        target: targetVal,
                         memberId: document.getElementById("aa-push-member")?.value || "",
+                        memberIds: selectedIds,
                         title: document.getElementById("aa-push-title")?.value || "",
                         body: document.getElementById("aa-push-body")?.value || ""
                     })
@@ -15202,10 +15396,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     fb.style.display = "block";
                     if (res.ok && j && j.ok) {
                         const r = j.result || {};
+                        const inboxN = Array.isArray(r.targetMemberIds) ? r.targetMemberIds.length : 0;
                         fb.style.color = "#059669";
-                        fb.textContent = r.skippedReason
-                            ? `Logged (${r.skippedReason}). Add VAPID keys in Vercel to deliver to phones.`
-                            : `✓ Sent to ${r.sentCount || 0} / ${r.matchedDevices || 0} subscribed device(s).`;
+                        fb.textContent = (r.sentCount || 0) > 0
+                            ? `✓ Sent phone push to ${r.sentCount}/${r.matchedDevices || 0} device(s) + In-App Inbox (${inboxN} people).`
+                            : `✓ Delivered to In-App 📬 Inbox for ${inboxN} person(s). (Phone push: ${r.sentCount || 0}/${r.matchedDevices || 0} — ${r.skippedReason || "no devices subscribed yet"}.)`;
                     } else {
                         fb.style.color = "#dc2626";
                         fb.textContent = (j && j.error) || "Could not send notification.";

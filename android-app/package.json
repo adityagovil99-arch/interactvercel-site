@@ -5,7 +5,8 @@
   "description": "Capacitor Android wrapper for the live InteractUp Team Portal (https://interactup.in/committee?app=1)",
   "dependencies": {
     "@capacitor/android": "^7.0.0",
-    "@capacitor/core": "^7.0.0"
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/push-notifications": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.0.0"

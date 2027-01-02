@@ -248,10 +248,28 @@ module.exports = async function handler(req, res) {
 
     if (action === 'vapid_public_key') {
       const vapid = getVapidConfig();
+      let appUpdate = null;
+      try {
+        const docRes = await readTeamDataDoc();
+        const dbTmp = getDb(docRes);
+        if (dbTmp) {
+          const st = await loadSettings(dbTmp);
+          if (st.appLatestVersion > 0 && st.appDownloadUrl) {
+            appUpdate = {
+              versionCode: st.appLatestVersion,
+              versionLabel: st.appLatestLabel || `v${st.appLatestVersion}`,
+              downloadUrl: st.appDownloadUrl,
+              note: st.appUpdateNote || '',
+              required: Boolean(st.appUpdateRequired)
+            };
+          }
+        }
+      } catch (_) {}
       return res.status(200).json({
         ok: true,
         configured: vapid.configured,
-        publicKey: vapid.configured ? vapid.pub : ''
+        publicKey: vapid.configured ? vapid.pub : '',
+        appUpdate
       });
     }
 

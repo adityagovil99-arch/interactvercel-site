@@ -15305,6 +15305,36 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
         }
+        function maybeShowApkUpdateModal(u) {
+            if (!u || !window.Capacitor || typeof window.Capacitor.isNativePlatform !== "function" || !window.Capacitor.isNativePlatform()) return;
+            const uaMatch = String(navigator.userAgent || "").match(/IUApkV\/(\d+)/);
+            const hasPushPlugin = Boolean(window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications);
+            const currentCode = uaMatch ? Number(uaMatch[1]) : (hasPushPlugin ? 3 : 2);
+            if (u.versionCode > currentCode && u.downloadUrl && /^https:\/\//i.test(u.downloadUrl)) {
+                const m = document.getElementById("iu-apk-update-modal");
+                const t = document.getElementById("iu-apk-update-title");
+                const n = document.getElementById("iu-apk-update-note");
+                const dl = document.getElementById("iu-apk-update-download");
+                const lt = document.getElementById("iu-apk-update-later");
+                if (m && dl) {
+                    if (t) t.textContent = `New App Update (${u.versionLabel || ("v" + u.versionCode)})`;
+                    if (n) n.textContent = u.note || "A newer version of InteractUp Team Portal is available. Download & install right over your current app — no uninstall needed.";
+                    dl.href = u.downloadUrl;
+                    if (lt) {
+                        lt.style.display = u.required ? "none" : "inline-flex";
+                        lt.onclick = () => { m.style.display = "none"; };
+                    }
+                    m.style.display = "flex";
+                }
+            }
+        }
+        // Check for mandatory APK update immediately on app launch (even before login)
+        if (isHttpOrigin() && !document.body.classList.contains("admin-standalone-body") && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+            fetch("/api/push-and-usage?action=vapid_public_key", { cache: "no-store" })
+                .then(r => r.json())
+                .then(j => { if (j && j.appUpdate) maybeShowApkUpdateModal(j.appUpdate); })
+                .catch(() => {});
+        }
         window.loadMemberInAppInbox = async function (autoOpenIfUnread) {
             if (!isHttpOrigin() || document.body.classList.contains("admin-standalone-body")) return;
             const bearer = await getAuthBearer();
@@ -15316,28 +15346,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     _memberInboxItems = json.notifications;
                     renderMemberInboxUi(Boolean(autoOpenIfUnread));
                 }
-                if (res.ok && json && json.appUpdate && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
-                    const u = json.appUpdate;
-                    const uaMatch = String(navigator.userAgent || "").match(/IUApkV\/(\d+)/);
-                    const hasPushPlugin = Boolean(window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications);
-                    const currentCode = uaMatch ? Number(uaMatch[1]) : (hasPushPlugin ? 3 : 2);
-                    if (u.versionCode > currentCode && u.downloadUrl && /^https:\/\//i.test(u.downloadUrl)) {
-                        const m = document.getElementById("iu-apk-update-modal");
-                        const t = document.getElementById("iu-apk-update-title");
-                        const n = document.getElementById("iu-apk-update-note");
-                        const dl = document.getElementById("iu-apk-update-download");
-                        const lt = document.getElementById("iu-apk-update-later");
-                        if (m && dl) {
-                            if (t) t.textContent = `New App Update (${u.versionLabel || ("v" + u.versionCode)})`;
-                            if (n) n.textContent = u.note || "A newer version of InteractUp Team Portal is available. Download & install right over your current app — no uninstall needed.";
-                            dl.href = u.downloadUrl;
-                            if (lt) {
-                                lt.style.display = u.required ? "none" : "inline-flex";
-                                lt.onclick = () => { m.style.display = "none"; };
-                            }
-                            m.style.display = "flex";
-                        }
-                    }
+                if (res.ok && json && json.appUpdate) {
+                    maybeShowApkUpdateModal(json.appUpdate);
                 }
             } catch (_) {}
         };

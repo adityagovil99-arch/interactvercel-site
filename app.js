@@ -15172,6 +15172,17 @@ document.addEventListener("DOMContentLoaded", () => {
         if (autoTitle) autoTitle.value = st.reminderTitle !== undefined ? st.reminderTitle : "InteractUp — Daily 24h Update Reminder";
         if (autoBody) autoBody.value = st.reminderBody || "Please submit your daily update before 12:00 AM IST to avoid -1 negative mark.";
 
+        const updVer = document.getElementById("aa-upd-ver");
+        const updLbl = document.getElementById("aa-upd-label");
+        const updUrl = document.getElementById("aa-upd-url");
+        const updNote = document.getElementById("aa-upd-note");
+        const updReq = document.getElementById("aa-upd-req");
+        if (updVer) updVer.value = st.appLatestVersion ? String(st.appLatestVersion) : "3";
+        if (updLbl) updLbl.value = st.appLatestLabel || "";
+        if (updUrl) updUrl.value = st.appDownloadUrl || "";
+        if (updNote) updNote.value = st.appUpdateNote || "";
+        if (updReq) updReq.checked = Boolean(st.appUpdateRequired);
+
         const subCnt = document.getElementById("aa-sub-count");
         const subList = document.getElementById("aa-subscribers-list");
         if (subCnt) subCnt.textContent = String(_aaState.subscribers.length);
@@ -15304,6 +15315,29 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (res.ok && json && json.ok && Array.isArray(json.notifications)) {
                     _memberInboxItems = json.notifications;
                     renderMemberInboxUi(Boolean(autoOpenIfUnread));
+                }
+                if (res.ok && json && json.appUpdate && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+                    const u = json.appUpdate;
+                    const uaMatch = String(navigator.userAgent || "").match(/IUApkV\/(\d+)/);
+                    const hasPushPlugin = Boolean(window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications);
+                    const currentCode = uaMatch ? Number(uaMatch[1]) : (hasPushPlugin ? 3 : 2);
+                    if (u.versionCode > currentCode && u.downloadUrl && /^https:\/\//i.test(u.downloadUrl)) {
+                        const m = document.getElementById("iu-apk-update-modal");
+                        const t = document.getElementById("iu-apk-update-title");
+                        const n = document.getElementById("iu-apk-update-note");
+                        const dl = document.getElementById("iu-apk-update-download");
+                        const lt = document.getElementById("iu-apk-update-later");
+                        if (m && dl) {
+                            if (t) t.textContent = `New App Update (${u.versionLabel || ("v" + u.versionCode)})`;
+                            if (n) n.textContent = u.note || "A newer version of InteractUp Team Portal is available. Download & install right over your current app — no uninstall needed.";
+                            dl.href = u.downloadUrl;
+                            if (lt) {
+                                lt.style.display = u.required ? "none" : "inline-flex";
+                                lt.onclick = () => { m.style.display = "none"; };
+                            }
+                            m.style.display = "flex";
+                        }
+                    }
                 }
             } catch (_) {}
         };
@@ -15458,6 +15492,37 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
             window.loadAdminAppAlertsTab();
+        });
+
+        document.getElementById("aa-app-update-form")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const fb = document.getElementById("aa-upd-feedback");
+            const bearer = await getAuthBearer();
+            if (!bearer) return;
+            const url = String(document.getElementById("aa-upd-url")?.value || "").trim();
+            if (url && !/^https:\/\//i.test(url)) {
+                if (fb) { fb.style.display = "block"; fb.style.color = "#dc2626"; fb.textContent = "Download link must start with https://"; }
+                return;
+            }
+            const res = await fetch("/api/push-and-usage", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: bearer },
+                body: JSON.stringify({
+                    action: "save_settings",
+                    appLatestVersion: Number(document.getElementById("aa-upd-ver")?.value || 0),
+                    appLatestLabel: String(document.getElementById("aa-upd-label")?.value || "").trim(),
+                    appDownloadUrl: url,
+                    appUpdateNote: String(document.getElementById("aa-upd-note")?.value || "").trim(),
+                    appUpdateRequired: Boolean(document.getElementById("aa-upd-req")?.checked)
+                })
+            });
+            if (fb) {
+                fb.style.display = "block";
+                fb.style.color = res.ok ? "#059669" : "#dc2626";
+                fb.textContent = res.ok
+                    ? (url ? "✓ Saved! Older Android apps will now show the Download Update prompt automatically." : "✓ Update prompt cleared.")
+                    : "Could not save app update settings.";
+            }
         });
     });
 })();

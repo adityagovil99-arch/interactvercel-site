@@ -345,6 +345,36 @@
                         </div>
                     </div>
 
+                    <!-- Android App Update Prompt Control -->
+                    <div class="admin-form-pane" style="margin-bottom:14px;">
+                        <h4 style="margin:0 0 4px 0;font-size:0.96rem;">📲 Automatic Android App Update Prompt</h4>
+                        <p class="admin-list-subtitle" style="margin:0 0 12px 0;">Paste your latest <code>.apk</code> share link (Google Drive / GitHub) — anyone on an older Android app automatically sees a <strong>Download Update</strong> popup when they open it.</p>
+                        <form id="aa-app-update-form" onsubmit="return false;" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
+                            <div class="form-field" style="margin:0;">
+                                <label for="aa-upd-ver">Latest Version #</label>
+                                <input type="number" id="aa-upd-ver" min="0" value="3" placeholder="e.g. 3">
+                            </div>
+                            <div class="form-field" style="margin:0;">
+                                <label for="aa-upd-label">Version Label</label>
+                                <input type="text" id="aa-upd-label" maxlength="30" placeholder="e.g. v1.2">
+                            </div>
+                            <div class="form-field" style="margin:0;grid-column:1 / -1;">
+                                <label for="aa-upd-url">APK Download Link (https://...)</label>
+                                <input type="url" id="aa-upd-url" placeholder="https://drive.google.com/...">
+                            </div>
+                            <div class="form-field" style="margin:0;grid-column:1 / -1;">
+                                <label for="aa-upd-note">Update Note (Optional)</label>
+                                <input type="text" id="aa-upd-note" maxlength="260" placeholder="e.g. Adds closed-app push notification alerts &amp; sound.">
+                            </div>
+                            <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;cursor:pointer;margin:0;">
+                                <input type="checkbox" id="aa-upd-req" style="width:16px;height:16px;accent-color:#dc2626;">
+                                <span>Required (hide "Later" button)</span>
+                            </label>
+                            <button type="submit" class="btn btn-primary btn-sm" id="btn-aa-save-upd" style="font-weight:800;">💾 Save App Update</button>
+                        </form>
+                        <div id="aa-upd-feedback" style="display:none;font-size:0.8rem;font-weight:800;margin-top:8px;"></div>
+                    </div>
+
                     <!-- One-Time Free Setup Checklist -->
                     <details class="admin-vault-collapsible">
                         <summary style="cursor:pointer;font-weight:800;font-size:0.88rem;padding:10px 14px;background:var(--bg-surface);border:1.5px solid var(--border-light);border-radius:10px;">

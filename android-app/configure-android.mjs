@@ -142,6 +142,15 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                String ua = getBridge().getWebView().getSettings().getUserAgentString();
+                if (ua != null && !ua.contains("IUApkV/")) {
+                    int vCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                    getBridge().getWebView().getSettings().setUserAgentString(ua + " IUApkV/" + vCode);
+                }
+            }
+        } catch (Exception ignored) {}
         createReminderNotificationChannel();
         buildNotifGateOverlay();
         enforceNotificationGate(true);

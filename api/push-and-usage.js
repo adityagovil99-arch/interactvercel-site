@@ -124,7 +124,12 @@ async function loadSettings(db) {
       autoEnabled: raw.autoEnabled !== undefined ? Boolean(raw.autoEnabled) : DEFAULT_SETTINGS.autoEnabled,
       reminderTimeIst: String(raw.reminderTimeIst || DEFAULT_SETTINGS.reminderTimeIst).slice(0, 10),
       reminderTitle: String(raw.reminderTitle || DEFAULT_SETTINGS.reminderTitle).trim().slice(0, 100),
-      reminderBody: String(raw.reminderBody || DEFAULT_SETTINGS.reminderBody).trim().slice(0, 260)
+      reminderBody: String(raw.reminderBody || DEFAULT_SETTINGS.reminderBody).trim().slice(0, 260),
+      appLatestVersion: Number.isFinite(Number(raw.appLatestVersion)) ? Math.max(0, Math.floor(Number(raw.appLatestVersion))) : 0,
+      appLatestLabel: String(raw.appLatestLabel || '').trim().slice(0, 30),
+      appDownloadUrl: isValidPushEndpoint(raw.appDownloadUrl) ? String(raw.appDownloadUrl).trim() : '',
+      appUpdateNote: String(raw.appUpdateNote || '').trim().slice(0, 260),
+      appUpdateRequired: Boolean(raw.appUpdateRequired)
     };
   } catch (_) {
     return { ...DEFAULT_SETTINGS };
@@ -263,7 +268,10 @@ module.exports = async function handler(req, res) {
         return res.status(403).json({ error: 'no_committee_profile' });
       }
       const meId = found.member.id;
-      const snap = await mDb.collection(col(LOGS_COL)).orderBy('sentAt', 'desc').limit(40).get().catch(() => ({ docs: [] }));
+      const [snap, settings] = await Promise.all([
+        mDb.collection(col(LOGS_COL)).orderBy('sentAt', 'desc').limit(40).get().catch(() => ({ docs: [] })),
+        loadSettings(mDb)
+      ]);
       const items = (snap.docs || [])
         .map(d => d.data())
         .filter(l => l && Array.isArray(l.targetMemberIds) && l.targetMemberIds.includes(meId))
@@ -275,7 +283,16 @@ module.exports = async function handler(req, res) {
           mode: l.mode || 'manual',
           read: Array.isArray(l.readByMemberIds) && l.readByMemberIds.includes(meId)
         }));
-      return res.status(200).json({ ok: true, notifications: items });
+      const appUpdate = (settings.appLatestVersion > 0 && settings.appDownloadUrl)
+        ? {
+            versionCode: settings.appLatestVersion,
+            versionLabel: settings.appLatestLabel || `v${settings.appLatestVersion}`,
+            downloadUrl: settings.appDownloadUrl,
+            note: settings.appUpdateNote || '',
+            required: Boolean(settings.appUpdateRequired)
+          }
+        : null;
+      return res.status(200).json({ ok: true, notifications: items, appUpdate });
     }
 
     // Overview requires Master Admin auth
@@ -539,11 +556,21 @@ module.exports = async function handler(req, res) {
   }
 
   if (action === 'save_settings') {
+    const existing = await loadSettings(db);
+    const rawDl = body.appDownloadUrl !== undefined ? String(body.appDownloadUrl || '').trim() : existing.appDownloadUrl;
+    if (rawDl && !isValidPushEndpoint(rawDl)) {
+      return res.status(400).json({ error: 'download_url_must_be_https' });
+    }
     const next = {
-      autoEnabled: Boolean(body.autoEnabled),
-      reminderTimeIst: String(body.reminderTimeIst || '21:00').slice(0, 10),
-      reminderTitle: String(body.reminderTitle || '').trim().slice(0, 100),
-      reminderBody: String(body.reminderBody || DEFAULT_SETTINGS.reminderBody).trim().slice(0, 260),
+      autoEnabled: body.autoEnabled !== undefined ? Boolean(body.autoEnabled) : existing.autoEnabled,
+      reminderTimeIst: String(body.reminderTimeIst || existing.reminderTimeIst || '21:00').slice(0, 10),
+      reminderTitle: body.reminderTitle !== undefined ? String(body.reminderTitle || '').trim().slice(0, 100) : existing.reminderTitle,
+      reminderBody: body.reminderBody !== undefined ? String(body.reminderBody || DEFAULT_SETTINGS.reminderBody).trim().slice(0, 260) : existing.reminderBody,
+      appLatestVersion: body.appLatestVersion !== undefined ? Math.max(0, Math.floor(Number(body.appLatestVersion) || 0)) : existing.appLatestVersion,
+      appLatestLabel: body.appLatestLabel !== undefined ? String(body.appLatestLabel || '').trim().slice(0, 30) : existing.appLatestLabel,
+      appDownloadUrl: rawDl,
+      appUpdateNote: body.appUpdateNote !== undefined ? String(body.appUpdateNote || '').trim().slice(0, 260) : existing.appUpdateNote,
+      appUpdateRequired: body.appUpdateRequired !== undefined ? Boolean(body.appUpdateRequired) : existing.appUpdateRequired,
       updatedAt: new Date().toISOString()
     };
     await db.collection(col(SETTINGS_COL)).doc(SETTINGS_DOC).set(next);
